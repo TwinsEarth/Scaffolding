@@ -15,16 +15,16 @@ export function createRunbook() {
   const completed = new Set()
   return {
     complete(stepId) {
-      if (!RUNBOOK_STEPS.some((step) => step.id === stepId)) return { ok: false, code: 'unknown-step' }
+      if (!RUNBOOK_STEPS.some(step => step.id === stepId)) return { ok: false, code: 'unknown-step' }
       completed.add(stepId)
       return { ok: true }
     },
     dryRun() {
-      const missing = RUNBOOK_STEPS.filter((step) => !completed.has(step.id)).map((step) => step.id)
-      return { ok: missing.length === 0, missing, steps: RUNBOOK_STEPS.map((step) => ({ ...step })) }
+      const missing = RUNBOOK_STEPS.filter(step => !completed.has(step.id)).map(step => step.id)
+      return { ok: missing.length === 0, missing, steps: RUNBOOK_STEPS.map(step => ({ ...step })) }
     },
     render() {
-      return RUNBOOK_STEPS.map((step) => `${step.id}: ${step.action}（证据：${step.evidence}）`).join('\n')
+      return RUNBOOK_STEPS.map(step => `${step.id}: ${step.action}（证据：${step.evidence}）`).join('\n')
     },
   }
 }

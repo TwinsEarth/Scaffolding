@@ -109,10 +109,10 @@ export function createV27Hub(): TrainHub {
       const currentBatch = Array.isArray(sections.sampling?.batch) ? sections.sampling.batch as number[] : []
       sections.compare = retained.previousBatch
         ? compareRuns(retained.previousBatch, currentBatch, {
-            beforeMachine: machineKey(ctx),
-            afterMachine: machineKey(ctx),
-            requiredRepeats: 3,
-          })
+          beforeMachine: machineKey(ctx),
+          afterMachine: machineKey(ctx),
+          requiredRepeats: 3,
+        })
         : { ok: false, code: 'no-baseline' }
     } catch (error) {
       sections.compare = { ok: false, code: 'compare-failed', error: String(error?.message ?? error).slice(0, 120) }
@@ -218,7 +218,7 @@ export function createV27Hub(): TrainHub {
     const currentBatch = Array.isArray(sections.sampling?.batch) ? sections.sampling.batch as number[] : []
     if (currentBatch.length > 0) retained.previousBatch = currentBatch
 
-    const failed = Object.values(sections).some((section) => section?.ok === false || section?.pass === false)
+    const failed = Object.values(sections).some(section => section?.ok === false || section?.pass === false)
     return {
       ok: !failed,
       train: 'v2.7',

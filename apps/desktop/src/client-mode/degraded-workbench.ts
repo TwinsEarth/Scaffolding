@@ -22,8 +22,8 @@ export function createDegradedWorkbench(options = {}) {
         })
       }
     },
-    list() { return [...items.values()].map((item) => ({ ...item })) },
-    pending() { return this.list().filter((item) => item.status !== 'recovered') },
+    list() { return [...items.values()].map(item => ({ ...item })) },
+    pending() { return this.list().filter(item => item.status !== 'recovered') },
 
     async retry(id, fn) {
       const key = String(id)
@@ -48,10 +48,10 @@ export function createDegradedWorkbench(options = {}) {
     },
 
     async recoverAll(fn) {
-      const ids = this.pending().map((item) => item.id)
+      const ids = this.pending().map(item => item.id)
       const outcomes = []
       for (const id of ids) outcomes.push(await this.retry(id, fn))
-      return { ok: outcomes.every((outcome) => outcome.ok), outcomes }
+      return { ok: outcomes.every(outcome => outcome.ok), outcomes }
     },
 
     exportEvidence() {

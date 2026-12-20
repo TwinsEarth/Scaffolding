@@ -14,7 +14,10 @@ function check(peerDependencies: object) {
   return evaluatePluginCompatibility({ ...identity, peerDependencies }, {}, runtime)
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
 
 describe('dsh runtime version', () => {
   it('reads the exact version with a string path accepted by executable virtual filesystems', () => {
@@ -125,6 +128,43 @@ describe('plugin compatibility', () => {
 
   it('rejects array plugin manifests', () => {
     expect(() => evaluatePluginCompatibility([], {}, runtime)).toThrow('Plugin manifest must be an object')
+  })
+})
+
+describe('distribution platform compatibility', () => {
+  const product = (JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version
+  const platform = '0.2.3-alpha.4'
+
+  it('keeps first-party product peers while accepting upstream third-party peers', () => {
+    expect(evaluatePluginCompatibility({
+      name: '@deepseek-ai/dsh-web-app', version: product,
+      peerDependencies: { '@deepseek-ai/dsh-shell-env': product },
+    }, {}, product, platform)).toBeUndefined()
+    expect(evaluatePluginCompatibility({
+      name: '@example/upstream-plugin', version: '1.0.0',
+      peerDependencies: { '@deepseek-ai/dsh-shell-env': '>=0.2.0 <0.3.0' },
+    }, {}, product, platform)).toBeUndefined()
+  })
+
+  it('uses DSH_PLATFORM_VERSION for engines without changing the installed package version', () => {
+    vi.stubEnv('DSH_PLATFORM_VERSION', platform)
+    expect(getDshRuntimeVersion()).toBe(product)
+    expect(evaluatePluginCompatibility({
+      name: '@deepseek-ai/dsh-web-app', version: product,
+      peerDependencies: { '@deepseek-ai/dsh-shell-env': product },
+    })).toBeUndefined()
+    expect(evaluatePluginCompatibility({
+      name: '@twinsearth/timemachine-dsh-plugin', version: '0.2.9',
+      engines: { dsh: '>=0.2.0 <0.3.0' },
+    })).toBeUndefined()
+  })
+
+  it('reports an engines mismatch against the upstream platform', () => {
+    expect(evaluatePluginCompatibility({
+      name: '@example/plugin', version: '1.0.0', engines: { dsh: '<0.2.0' },
+    }, {}, product, platform)).toMatchObject({
+      runtimeVersion: platform, requirements: { 'engines.dsh': '<0.2.0' }, exempted: false,
+    })
   })
 })
 

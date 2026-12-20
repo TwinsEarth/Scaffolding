@@ -13,7 +13,7 @@ export function createDispatchQueue(options = {}) {
   return {
     enqueue(task) {
       if (!task?.id || !task?.idempotencyKey) return { ok: false, code: 'invalid-task' }
-      if (pending.some((item) => item.idempotencyKey === task.idempotencyKey)) {
+      if (pending.some(item => item.idempotencyKey === task.idempotencyKey)) {
         return { ok: false, code: 'duplicate-idempotency-key' }
       }
       if (pending.length >= maxPending) return { ok: false, code: 'queue-full' }
@@ -30,7 +30,7 @@ export function createDispatchQueue(options = {}) {
       return { dispatched }
     },
     checkpoint() {
-      return { paused, sequence, pending: pending.map((item) => ({ ...item })) }
+      return { paused, sequence, pending: pending.map(item => ({ ...item })) }
     },
     restore(state) {
       paused = state?.paused === true

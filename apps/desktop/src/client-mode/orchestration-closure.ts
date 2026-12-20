@@ -30,7 +30,7 @@ export function createOrchestrationClosure(platforms = ['win32', 'darwin']) {
       return { ok: true }
     },
     closure() {
-      const gaps = [...cells.values()].filter((cell) => cell.status !== 'pass')
+      const gaps = [...cells.values()].filter(cell => cell.status !== 'pass')
       return { closed: gaps.length === 0, gaps }
     },
     describeUnsupported() {

@@ -21,15 +21,15 @@ export function auditVersionCoverage(input = {}) {
   const expected = expectedVersions()
   const implemented = new Set((Array.isArray(input.implemented) ? input.implemented : []).map(String))
   const tested = new Set((Array.isArray(input.tested) ? input.tested : []).map(String))
-  const missing = expected.filter((version) => !implemented.has(version))
-  const untested = expected.filter((version) => implemented.has(version) && !tested.has(version))
-  const milestones = TRAIN_MILESTONES.map((version) => ({ version, hasMilestoneEvidence: Boolean(input.milestones?.[version]) }))
+  const missing = expected.filter(version => !implemented.has(version))
+  const untested = expected.filter(version => implemented.has(version) && !tested.has(version))
+  const milestones = TRAIN_MILESTONES.map(version => ({ version, hasMilestoneEvidence: Boolean(input.milestones?.[version]) }))
   return {
     expectedCount: expected.length,
     implementedCount: expected.length - missing.length,
     missing,
     untested,
     milestones,
-    complete: missing.length === 0 && untested.length === 0 && milestones.every((entry) => entry.hasMilestoneEvidence),
+    complete: missing.length === 0 && untested.length === 0 && milestones.every(entry => entry.hasMilestoneEvidence),
   }
 }

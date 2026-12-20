@@ -56,7 +56,7 @@ export function createPressureMonitor(options = {}) {
           }
         }
       }
-      return { at, metrics: { ...state }, alarms, changed: results.filter((result) => result.changed).map((result) => result.metric) }
+      return { at, metrics: { ...state }, alarms, changed: results.filter(result => result.changed).map(result => result.metric) }
     },
     snapshot() { return { ...state } },
   }

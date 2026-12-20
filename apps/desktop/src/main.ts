@@ -29,7 +29,7 @@ import {
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
-import { resolveDesktopPaths } from './paths.ts'
+import { SCAFFOLD_USER_DATA_DIR_NAME, resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager } from './project-manager.ts'
 import { createClientModeRuntime, unsupportedClientModeStatus } from './client-mode/index.ts'
 import { createDesktopSharedTextures } from './shared-texture/main.ts'
@@ -64,6 +64,8 @@ import { desktopErrorState } from './startup-error.ts'
 import { readDesktopLoginShellEnvironment, resolveDesktopLoginShellConfig } from './login-shell-environment.ts'
 import { DesktopMandatoryUpdatePolicy, resolveDesktopPolicyConfig, type DesktopPolicyState } from './mandatory-update-policy.ts'
 import { desktopClientMetadata, desktopClientVersion } from './client-metadata.ts'
+import { DSH_PLATFORM_VERSION } from './platform-version.ts'
+import { seedDefaultPlugins } from './default-plugins.ts'
 import { DesktopMandatoryUpdateWindow } from './mandatory-update-window.ts'
 import { DesktopPolicyTestAuth } from './policy-test-auth.ts'
 import { readDesktopSettings } from './settings.ts'
@@ -269,6 +271,12 @@ function platformLoginUrl(authorizeUrl: string): string {
   return url.href
 }
 
+function applicationIconFile(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'tray.ico')
+    : join(app.getAppPath(), 'resources', 'tray-windows.ico')
+}
+
 function createWindow(preload: string, show = false, primary = false): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -276,6 +284,10 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     minWidth: 520,
     minHeight: 600,
     show,
+    // Windows takes the taskbar and Alt+Tab icon from the window. Name the
+    // multi-size brand icon explicitly so a stale executable icon or the shell
+    // icon cache cannot fall back to a previous black mark.
+    ...(process.platform === 'win32' ? { icon: applicationIconFile() } : {}),
     ...(process.platform === 'win32' && primary ? {
       backgroundColor: chromeFallbackFill(),
       titleBarStyle: 'hidden' as const,
@@ -553,12 +565,17 @@ async function main(): Promise<void> {
     return next.promise
   }
   const platformView = new DesktopPlatformView(join(app.getAppPath(), 'lib', 'preload-platform-account.cjs'),
-    () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' ? 'win32' : 'darwin',
+    () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' || process.platform === 'linux' ? process.platform : 'darwin',
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   const backend = new DesktopBackendController((onFailure) => {
     const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject, {
       inspectPort: developmentHostInspectPort(development),
-      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
+      environment: {
+        ...hostEnvironment,
+        DSH_HOME: paths.home,
+        DSH_CLIENT_VERSION: desktopClientVersion(),
+        DSH_PLATFORM_VERSION,
+      },
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,
@@ -724,6 +741,13 @@ async function main(): Promise<void> {
       await navigateMain(applicationUrl)
       await backend.start(async () => {
         await Promise.all([manager.applyRelease(), prepareHostEnvironment()])
+        await seedDefaultPlugins({
+          profileDir: paths.profile,
+          node: resources.node,
+          nodeBin: resources.nodeBin,
+          pnpm: resources.pnpm,
+          environment: hostEnvironment,
+        })
       })
       if (backend.host !== undefined) await openInitialWindow()
       if (backend.host !== undefined) updateJournal?.action('workspace-ready')
@@ -1754,10 +1778,10 @@ async function main(): Promise<void> {
         () => mandatoryUI?.confirmationWindow ?? currentDialogWindow(),
         (event) => { console.info(`desktop policy authentication: ${event}`); updateJournal?.action(`policy-login-${event}`) })
     }
-    if (!['win32', 'darwin'].includes(process.platform) || !['x64', 'arm64'].includes(process.arch)) throw new Error('desktop policy: unsupported platform')
+    if ((process.platform !== 'win32' && process.platform !== 'darwin' && process.platform !== 'linux') || (process.arch !== 'x64' && process.arch !== 'arm64')) throw new Error('desktop policy: unsupported platform')
     let wasBlocking = false
     mandatoryPolicy = new DesktopMandatoryUpdatePolicy(policyConfig, {
-      platform: process.platform as 'win32' | 'darwin', arch: process.arch as 'x64' | 'arm64',
+      platform: process.platform, arch: process.arch,
       get channel() { return updates.selectedChannel },
       bundledDshVersion: readBundledDshVersion(),
     }, (state) => {
@@ -1799,6 +1823,10 @@ async function main(): Promise<void> {
   }
   publishUpdate(updateState)
 }
+
+// Scaffold 是独立第三方客户端：Electron 的 userData 也必须独立，否则与官方客户端
+// 共用同一目录会互相覆盖设置、缓存、更新状态，并让单实例锁误判对方进程。
+app.setPath('userData', join(app.getPath('appData'), SCAFFOLD_USER_DATA_DIR_NAME))
 
 const ownsDesktopInstance = claimDesktopSingleInstance(app, () => { focusPrimaryWindow() })
 

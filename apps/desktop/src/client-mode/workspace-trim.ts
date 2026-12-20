@@ -35,6 +35,6 @@ export function recordTrimResult(plan, result = {}) {
       pageFaultDelta: Number.isFinite(result.pageFaultDelta) ? result.pageFaultDelta : null,
       diskIoDelta: Number.isFinite(result.diskIoDelta) ? result.diskIoDelta : null,
     },
-    unselectedExecutions: unselectedExecutions(plan.selected.map((item) => `${item.image}|${item.pathHash}`), result.executed ?? []),
+    unselectedExecutions: unselectedExecutions(plan.selected.map(item => `${item.image}|${item.pathHash}`), result.executed ?? []),
   }
 }

@@ -17,6 +17,8 @@ vi.mock('../src/preload-platform.ts', () => ({ markDocumentPlatform: vi.fn(), sy
 vi.mock('../src/preload-theme.ts', () => ({ syncNativeTheme: vi.fn() }))
 vi.mock('../src/preload-windows.ts', () => ({ syncWindowsAppearance: vi.fn() }))
 vi.mock('../src/preload-mandatory-overlay.ts', () => ({ installMandatoryUpdateOverlay: vi.fn() }))
+vi.mock('../src/preload-mode-pill.ts', () => ({ installClientModePill: vi.fn() }))
+vi.mock('../src/preload-client-update-notice.ts', () => ({ installClientUpdateNotice: vi.fn() }))
 
 beforeEach(() => {
   vi.stubGlobal('process', { ...process, isMainFrame: true })

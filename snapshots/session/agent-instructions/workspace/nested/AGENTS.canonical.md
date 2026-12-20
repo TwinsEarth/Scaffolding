@@ -1,1 +1,1 @@
-Nested snapshot instruction.
+Root snapshot instruction.

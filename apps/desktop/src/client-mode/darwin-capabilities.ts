@@ -24,7 +24,7 @@ export function planSigstop(target = {}, allowlist = []) {
   const pid = Number(target.pid)
   const path = String(target.path ?? '')
   if (!Number.isInteger(pid) || pid <= 0) return { ok: false, code: 'invalid-pid' }
-  const entry = (Array.isArray(allowlist) ? allowlist : []).find((item) => String(item.path) === path)
+  const entry = (Array.isArray(allowlist) ? allowlist : []).find(item => String(item.path) === path)
   if (!entry) return { ok: false, code: 'not-allowlisted', path }
   if (entry.resumeCommand !== 'SIGCONT') return { ok: false, code: 'resume-not-declared' }
   return { ok: true, signal: 'SIGSTOP', resume: 'SIGCONT', pid, path }

@@ -8,10 +8,10 @@ export const HIBERNATE_STEPS = ['进入休眠', '退出休眠', '睡眠唤醒', 
 export function createHibernateClosure(platforms = ['win32', 'darwin']) {
   const rows = new Map()
   for (const platform of platforms) {
-    rows.set(platform, HIBERNATE_STEPS.map((step) => ({ step, status: 'NOT_RUN', evidence: null })))
+    rows.set(platform, HIBERNATE_STEPS.map(step => ({ step, status: 'NOT_RUN', evidence: null })))
   }
   function entry(platform, step) {
-    return (rows.get(platform) ?? []).find((row) => row.step === step)
+    return (rows.get(platform) ?? []).find(row => row.step === step)
   }
   return {
     record(platform, step, status, evidence = null) {

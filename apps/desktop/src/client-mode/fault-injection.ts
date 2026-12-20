@@ -37,7 +37,7 @@ export async function simulateFault(fault, handlers = {}) {
 
 export function describeFaultMatrix(results) {
   return FAULT_SCENARIOS.map((fault) => {
-    const result = results?.find((item) => item.fault === fault)
+    const result = results?.find(item => item.fault === fault)
     const label = result ? (result.ok ? '符合预期' : '不符合预期') : 'NOT_RUN'
     return `${fault}: ${label}（模拟，非真实断电）`
   }).join('\n')

@@ -29,7 +29,7 @@ export function createObservabilityClosure(metrics = []) {
       return { closed: gaps.length === 0, gaps, metrics: [...rows.keys()] }
     },
     render() {
-      return [...rows.values()].map((row) => `${row.metric}: def=${row.definition} sample=${row.sample} assert=${row.assertion} evidence=${row.evidence ?? 'NOT_RUN'}`).join('\n')
+      return [...rows.values()].map(row => `${row.metric}: def=${row.definition} sample=${row.sample} assert=${row.assertion} evidence=${row.evidence ?? 'NOT_RUN'}`).join('\n')
     },
   }
 }

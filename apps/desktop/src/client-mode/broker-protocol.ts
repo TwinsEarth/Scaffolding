@@ -24,7 +24,7 @@ export function parseBrokerFrame(input) {
   if (!BROKER_OPS.includes(value.op)) return { ok: false, code: 'unknown-op' }
 
   const allowed = new Set(OP_FIELDS[value.op])
-  const extra = Object.keys(value).filter((key) => !allowed.has(key))
+  const extra = Object.keys(value).filter(key => !allowed.has(key))
   if (extra.length > 0) return { ok: false, code: 'schema-extra-field', fields: extra }
   if (value.op !== 'ping' && !/^[A-Za-z0-9_-]{1,128}$/.test(String(value.txId ?? ''))) {
     if (value.op !== 'evaluate') return { ok: false, code: 'schema-invalid' }

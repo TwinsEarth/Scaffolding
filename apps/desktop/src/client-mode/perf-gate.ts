@@ -29,6 +29,6 @@ export function evaluatePerformanceGate(results, options = {}) {
     else if (ratio <= threshold.maxRegressionRatio) rows.push({ metric: result.metric, status: 'pass', ratio, note: 'within-budget' })
     else rows.push({ metric: result.metric, status: 'fail', code: 'regression', ratio })
   }
-  const failed = rows.filter((row) => row.status === 'fail')
-  return { pass: failed.length === 0, rows, failed: failed.map((row) => row.metric) }
+  const failed = rows.filter(row => row.status === 'fail')
+  return { pass: failed.length === 0, rows, failed: failed.map(row => row.metric) }
 }

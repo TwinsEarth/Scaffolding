@@ -22,10 +22,10 @@ function ruleMatches(rule, request) {
 export function evaluatePolicy(policy, request = {}) {
   if (!policy || !Array.isArray(policy.rules)) return { ok: false, code: 'invalid-policy' }
   if (!request.action) return { ok: false, code: 'missing-action' }
-  const matching = policy.rules.filter((rule) => rule.action === request.action && ruleMatches(rule, request))
-  const deny = matching.find((rule) => rule.effect === 'deny')
+  const matching = policy.rules.filter(rule => rule.action === request.action && ruleMatches(rule, request))
+  const deny = matching.find(rule => rule.effect === 'deny')
   if (deny) return { ok: true, allowed: false, reason: 'explicit-deny', ruleId: deny.id }
-  const allow = matching.find((rule) => rule.effect === 'allow')
+  const allow = matching.find(rule => rule.effect === 'allow')
   if (allow) return { ok: true, allowed: true, reason: 'explicit-allow', ruleId: allow.id }
   return { ok: true, allowed: false, reason: 'default-deny', ruleId: null }
 }

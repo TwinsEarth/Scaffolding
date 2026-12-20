@@ -48,6 +48,6 @@ export function scanMemoryCopy(text) {
 
 export function assertMemoryCopy(text) {
   const result = scanMemoryCopy(text)
-  if (!result.ok) throw new Error(`misleading memory copy: ${result.violations.map((item) => item.phrase).join(', ')}`)
+  if (!result.ok) throw new Error(`misleading memory copy: ${result.violations.map(item => item.phrase).join(', ')}`)
   return true
 }

@@ -22,9 +22,9 @@ export function validateMetricSample(sample = {}) {
   }
   if (def.kind !== 'counter' && sample.value < 0) return { ok: false, code: 'negative-value', name: sample.name }
   const labels = sample.labels ?? {}
-  const unknown = Object.keys(labels).filter((key) => !def.labels.includes(key))
+  const unknown = Object.keys(labels).filter(key => !def.labels.includes(key))
   if (unknown.length > 0) return { ok: false, code: 'unknown-label', fields: unknown }
-  const missing = def.labels.filter((key) => labels[key] === undefined)
+  const missing = def.labels.filter(key => labels[key] === undefined)
   if (missing.length > 0) return { ok: false, code: 'missing-label', fields: missing }
   return { ok: true, name: sample.name, unit: def.unit }
 }

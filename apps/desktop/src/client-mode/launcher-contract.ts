@@ -9,7 +9,7 @@ export const LEGACY_MODE_ENDPOINT = '/fang/api/dsh-mode'
 
 export function parseLauncherInvocation(argv: string[] = [], env: Record<string, string | undefined> = {}) {
   const args = Array.isArray(argv) ? argv : []
-  const legacy = args.find((arg) => String(arg).includes(LEGACY_MODE_ENDPOINT))
+  const legacy = args.find(arg => String(arg).includes(LEGACY_MODE_ENDPOINT))
   if (legacy) return { ok: false, code: 'legacy-endpoint-removed', arg: legacy }
 
   const fromCli = []

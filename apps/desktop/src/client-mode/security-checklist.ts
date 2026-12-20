@@ -12,7 +12,7 @@ const SECRET_PATTERNS = [
 
 export function scanSecrets(text) {
   const content = String(text ?? '')
-  const hits = SECRET_PATTERNS.filter((pattern) => pattern.test(content)).length
+  const hits = SECRET_PATTERNS.filter(pattern => pattern.test(content)).length
   return { clean: hits === 0, hits }
 }
 
@@ -23,5 +23,5 @@ export function runSecurityChecklist(input = {}) {
     { id: 'no-unsigned-binary', ok: input.unsignedBinaries !== true, evidence: input.signing ?? 'NOT_RUN' },
     { id: 'audit-chain-present', ok: input.auditChainVerified === true, evidence: input.auditChainEvidence ?? 'NOT_RUN' },
   ]
-  return { ok: checks.every((check) => check.ok), checks, failed: checks.filter((check) => !check.ok).map((check) => check.id) }
+  return { ok: checks.every(check => check.ok), checks, failed: checks.filter(check => !check.ok).map(check => check.id) }
 }

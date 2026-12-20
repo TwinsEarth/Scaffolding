@@ -80,7 +80,7 @@ export function createWorkerChannel(options = {}) {
   }
 
   function sessionSnapshot() {
-    return [...sessions.values()].map((session) => ({
+    return [...sessions.values()].map(session => ({
       instanceId: session.instanceId,
       pid: session.pid,
       taskId: session.taskId,
@@ -108,7 +108,7 @@ export function createWorkerChannel(options = {}) {
     sockets.add(socket)
     let buffer = ''
     let bound = null
-    let helloTimer = setTimeout(() => {
+    const helloTimer = setTimeout(() => {
       if (bound === null) { record('hello-timeout'); socket.destroy() }
     }, WORKER_HELLO_TIMEOUT_MS)
     helloTimer.unref?.()
@@ -203,20 +203,20 @@ export function createWorkerChannel(options = {}) {
   async function command(name, options = {}) {
     const timeoutMs = Math.max(1, Number(options.timeoutMs ?? WORKER_COMMAND_TIMEOUT_MS))
     const key = String(options.idempotencyKey ?? randomBytes(9).toString('hex'))
-    const targets = [...sessions.values()].filter((session) => options.taskId === undefined
+    const targets = [...sessions.values()].filter(session => options.taskId === undefined
       || session.taskId === String(options.taskId))
     if (targets.length === 0) {
       lastCommand = { command: name, key, at: now(), targeted: 0, acknowledged: 0, timedOut: 0, states: [] }
       return { ok: true, command: name, key, targeted: 0, acknowledged: [], timedOut: [], states: [], noWorkers: true }
     }
     const results = new Map()
-    const pending = new Set(targets.map((session) => session.instanceId))
+    const pending = new Set(targets.map(session => session.instanceId))
     for (const session of targets) {
       send(session.socket, { type: 'command', command: name, idempotencyKey: key, timeoutMs, taskId: session.taskId })
     }
     const deadline = now() + timeoutMs
     while (pending.size > 0 && now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, Math.min(50, Math.max(1, deadline - now()))))
+      await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(1, deadline - now()))))
       for (const instanceId of [...pending]) {
         const entry = ledger.get(`${key}:${instanceId}`)
         if (entry) {
@@ -234,7 +234,7 @@ export function createWorkerChannel(options = {}) {
       if (entry) acknowledged.push({ instanceId: session.instanceId, pid: session.pid, taskId: session.taskId, ...entry })
       else timedOut.push({ instanceId: session.instanceId, pid: session.pid, taskId: session.taskId, state: session.state })
     }
-    const states = [...new Set(acknowledged.map((item) => item.state))]
+    const states = [...new Set(acknowledged.map(item => item.state))]
     lastCommand = { command: name, key, at: now(), targeted: targets.length, acknowledged: acknowledged.length, timedOut: timedOut.length, states }
     record('command', lastCommand)
     return { ok: true, command: name, key, targeted: targets.length, acknowledged, timedOut, states }
@@ -250,7 +250,7 @@ export function createWorkerChannel(options = {}) {
       attach(socket)
     })
     const started = await new Promise((resolve) => {
-      server.once('error', (error) => resolve({ ok: false, code: error?.code ?? 'listen-failed', message: String(error?.message ?? error) }))
+      server.once('error', error => resolve({ ok: false, code: error?.code ?? 'listen-failed', message: String(error?.message ?? error) }))
       server.listen(pipe, () => resolve({ ok: true }))
     })
     if (!started.ok) {
@@ -273,7 +273,7 @@ export function createWorkerChannel(options = {}) {
     sockets = new Set()
     sessions.clear()
     if (server) {
-      await new Promise((resolve) => server.close(() => resolve(null)))
+      await new Promise(resolve => server.close(() => resolve(null)))
       server = null
     }
     listening = false

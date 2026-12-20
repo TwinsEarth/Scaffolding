@@ -200,7 +200,7 @@ export function createV29Hub(): TrainHub {
         let chainVerified = false
         if (auditText.ok === true) {
           bundleText = auditText.text ?? ''
-          const lines = bundleText.split(/\r?\n/).filter((line) => line.trim() !== '')
+          const lines = bundleText.split(/\r?\n/).filter(line => line.trim() !== '')
           auditLines = lines.length
           chainVerified = lines.every((line) => {
             try {
@@ -316,9 +316,9 @@ export function createV29Hub(): TrainHub {
 
         // ── v2.9.9 production closure: aggregate this hub's nine real verdicts ──
         const closure = createProductionClosure()
-        const v29Train = TRAINS.find((train) => train.startsWith('v2.9'))
+        const v29Train = TRAINS.find(train => train.startsWith('v2.9'))
         const sections = [manifest, lts, migration, uninstall, security, releaseGate, limitations, runbookStatus, auditStatus]
-        const sourceWired = sections.every((section) => section?.ran === true)
+        const sourceWired = sections.every(section => section?.ran === true)
         const testsRecorded = auditStatus.implementedCount > 0 && auditStatus.untestedCount === 0
         const realRunRecorded = security.ok === true && manifest.ok === true && runtime.activeResources >= 0
         if (v29Train) {

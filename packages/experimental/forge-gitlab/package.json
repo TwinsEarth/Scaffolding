@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-forge-gitlab",
   "description": "GitLab provider for the experimental forge registry, read and written through the GitLab CLI on the host",
-  "version": "2.9.9",
+  "version": "3.1.3",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-util-ripgrep",
   "description": "Packaged ripgrep resolution and subprocess streaming helpers",
-  "version": "2.9.9",
+  "version": "3.1.3",
   "publishConfig": {
     "access": "public"
   },

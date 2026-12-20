@@ -1,5 +1,5 @@
 /** Apply electron-builder's dependency metadata cleanup before sealing runtime bytes. */
-import { readdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 
@@ -11,6 +11,10 @@ const { createTransformer } = createRequire(import.meta.url)('app-builder-lib/ou
 
 /**
  * Materialize the same manifest bytes electron-builder will put in the archive.
+ *
+ * The transformer drops fields it considers packaging-only, including `dsh`.
+ * The Host still reads `dsh.bundle` from installation-owned packages to list
+ * and enable their bundles, so that field is restored after the rewrite.
  * @param root Prepared application dependency tree.
  * @returns Resolves after dependency manifests are ready for integrity inventory.
  */
@@ -20,7 +24,11 @@ export async function prepareRuntimeManifests(root: string): Promise<void> {
   for (const entry of await readdir(modules, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || entry.name !== 'package.json') continue
     const path = join(entry.parentPath, entry.name)
+    const original = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>
     const transformed = await transform(path)
-    if (transformed != null) await writeFile(path, transformed)
+    if (transformed == null) continue
+    const next = JSON.parse(transformed) as Record<string, unknown>
+    if (original.dsh !== undefined) next.dsh = original.dsh
+    await writeFile(path, `${JSON.stringify(next, undefined, 2)}\n`)
   }
 }

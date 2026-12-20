@@ -12,7 +12,7 @@ export function parseWorkerCommand(message, knownTaskIds = []) {
   if (!message || typeof message !== 'object') return { ok: false, code: 'malformed-message' }
   if (!WORKER_COMMANDS.includes(message.command)) return { ok: false, code: 'unsupported-command' }
   const allowed = new Set(['command', 'taskId', 'idempotencyKey', 'timeoutMs'])
-  const extra = Object.keys(message).filter((key) => !allowed.has(key))
+  const extra = Object.keys(message).filter(key => !allowed.has(key))
   if (extra.length > 0) return { ok: false, code: 'schema-extra-field', fields: extra }
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(String(message.idempotencyKey ?? ''))) {
     return { ok: false, code: 'missing-idempotency-key' }

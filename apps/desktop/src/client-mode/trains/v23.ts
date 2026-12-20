@@ -70,7 +70,7 @@ function driveProtocol(ctx: TrainContext) {
     parseBrokerFrame('{nope'),
     parseBrokerFrame(JSON.stringify({ op: 'ping', pid: 42 })),
     parseBrokerFrame(JSON.stringify({ op: 'drop' })),
-  ].map((result) => ({ code: result.code, fields: result.fields ?? null }))
+  ].map(result => ({ code: result.code, fields: result.fields ?? null }))
 
   const gate = createConnectionGate()
   const closedBeforeOpen = gate.begin('tx-before-open')

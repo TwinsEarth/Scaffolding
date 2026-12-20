@@ -25,10 +25,10 @@ export function planWorkloadBudget(request = {}) {
   }
   if (used > totalRatio) return { ok: false, code: 'oversubscribed', used, totalRatio }
   if (used > 1) return { ok: false, code: 'invalid-budget' }
-  const interactive = allocations.find((allocation) => allocation.class === 'interactive')
+  const interactive = allocations.find(allocation => allocation.class === 'interactive')
   const reserve = Number(WORKLOAD_CLASSES.interactive.reserveRatio)
   if (interactive && interactive.ratio < reserve) {
     return { ok: false, code: 'interactive-reserve-breach', required: reserve, actual: interactive.ratio }
   }
-  return { ok: true, used, totalRatio, headroom: Number((totalRatio - used).toFixed(3)), allocations: allocations.map((allocation) => ({ ...allocation })) }
+  return { ok: true, used, totalRatio, headroom: Number((totalRatio - used).toFixed(3)), allocations: allocations.map(allocation => ({ ...allocation })) }
 }

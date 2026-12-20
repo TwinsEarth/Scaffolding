@@ -8,7 +8,7 @@ import os from 'node:os'
 export const PERF_LOAD_VERSION = 'weng-perf-load-v1'
 
 export function median(values) {
-  const list = values.map(Number).filter((value) => Number.isFinite(value)).sort((a, b) => a - b)
+  const list = values.map(Number).filter(value => Number.isFinite(value)).sort((a, b) => a - b)
   if (list.length === 0) return null
   const middle = Math.floor(list.length / 2)
   return list.length % 2 === 0 ? (list[middle - 1] + list[middle]) / 2 : list[middle]
@@ -43,7 +43,7 @@ export function createPerfCollector(options = {}) {
       return sample
     },
 
-    raw() { return samples.map((sample) => ({ ...sample })) },
+    raw() { return samples.map(sample => ({ ...sample })) },
 
     summarize(baseline) {
       const context = { loadVersion, machine, repeats: samples.length }
@@ -59,8 +59,8 @@ export function createPerfCollector(options = {}) {
       if (Number(baseline.repeats) !== samples.length) {
         return { ok: false, code: 'baseline-repeat-mismatch', context, samples: this.raw(), percent: null, deltaMs: null }
       }
-      const currentMedian = median(samples.map((sample) => sample.lagMs))
-      const baselineMedian = median(baseline.samples.map((sample) => sample.lagMs))
+      const currentMedian = median(samples.map(sample => sample.lagMs))
+      const baselineMedian = median(baseline.samples.map(sample => sample.lagMs))
       if (currentMedian === null || baselineMedian === null || baselineMedian <= 0) {
         return { ok: false, code: 'baseline-unusable', context, samples: this.raw(), percent: null, deltaMs: null }
       }

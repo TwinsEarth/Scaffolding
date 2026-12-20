@@ -13,7 +13,7 @@ export function buildEvidenceBundle(input = {}) {
   const files = Array.isArray(input.files) ? input.files : []
   const commands = Array.isArray(input.commands) ? input.commands : []
   if (commands.length === 0) return { ok: false, code: 'missing-commands' }
-  const entries = files.map((file) => ({
+  const entries = files.map(file => ({
     name: String(file.name),
     sha256: sha256(file.content ?? ''),
     bytes: Buffer.byteLength(String(file.content ?? ''), 'utf8'),

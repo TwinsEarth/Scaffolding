@@ -45,6 +45,6 @@ export function createAuditChain() {
       return verifyAuditEntries(records)
     },
     get length() { return records.length },
-    toJSON() { return records.map((entry) => ({ ...entry })) },
+    toJSON() { return records.map(entry => ({ ...entry })) },
   }
 }

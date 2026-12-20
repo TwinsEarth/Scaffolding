@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-action-cards",
   "description": "Optional action cards below answers: card state, user actions and status notices",
-  "version": "2.9.9",
+  "version": "3.1.3",
   "publishConfig": {
     "access": "public"
   },

@@ -22,7 +22,7 @@ export function createLimitationRegister(entries = []) {
     ok: true,
     entries: register,
     count: register.length,
-    openCount: register.filter((entry) => entry.status !== 'closed').length,
-    render: () => register.map((entry) => `${entry.id} [${entry.status}] ${entry.impact} → ${entry.mitigation}（${entry.owner}）`).join('\n'),
+    openCount: register.filter(entry => entry.status !== 'closed').length,
+    render: () => register.map(entry => `${entry.id} [${entry.status}] ${entry.impact} → ${entry.mitigation}（${entry.owner}）`).join('\n'),
   }
 }

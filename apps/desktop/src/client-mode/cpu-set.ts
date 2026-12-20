@@ -7,16 +7,16 @@
 export function selectPerformanceCpuSets(topology) {
   const cpus = Array.isArray(topology?.cpus) ? topology.cpus : []
   if (cpus.length === 0) return { ok: false, code: 'cpu-set-unsupported', reason: 'no-topology' }
-  const withClass = cpus.filter((cpu) => Number.isInteger(Number(cpu?.efficiencyClass)))
+  const withClass = cpus.filter(cpu => Number.isInteger(Number(cpu?.efficiencyClass)))
   if (withClass.length !== cpus.length) {
     return { ok: false, code: 'cpu-set-unsupported', reason: 'no-efficiency-data' }
   }
-  const best = Math.max(...withClass.map((cpu) => Number(cpu.efficiencyClass)))
-  const worst = Math.min(...withClass.map((cpu) => Number(cpu.efficiencyClass)))
+  const best = Math.max(...withClass.map(cpu => Number(cpu.efficiencyClass)))
+  const worst = Math.min(...withClass.map(cpu => Number(cpu.efficiencyClass)))
   if (best === worst) {
     return { ok: false, code: 'cpu-set-unsupported', reason: 'homogeneous-topology' }
   }
-  const ids = withClass.filter((cpu) => Number(cpu.efficiencyClass) === best).map((cpu) => Number(cpu.id)).sort((a, b) => a - b)
+  const ids = withClass.filter(cpu => Number(cpu.efficiencyClass) === best).map(cpu => Number(cpu.id)).sort((a, b) => a - b)
   if (ids.length === 0 || ids.length === cpus.length) {
     return { ok: false, code: 'cpu-set-unsupported', reason: 'degenerate-selection' }
   }

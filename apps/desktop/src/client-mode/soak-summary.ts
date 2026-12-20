@@ -21,12 +21,12 @@ export function analyzeSoak(samples, options = {}) {
   const minDurationMs = Math.max(60_000, Number(options.minDurationMs ?? 30 * 60_000))
   const thresholdBytesPerHour = Number(options.thresholdBytesPerHour ?? 32 * 1024 * 1024)
   const series = (Array.isArray(samples) ? samples : [])
-    .map((sample) => ({ at: Number(sample.at), bytes: Number(sample.workingSetBytes) }))
-    .filter((sample) => Number.isFinite(sample.at) && Number.isFinite(sample.bytes))
+    .map(sample => ({ at: Number(sample.at), bytes: Number(sample.workingSetBytes) }))
+    .filter(sample => Number.isFinite(sample.at) && Number.isFinite(sample.bytes))
   if (series.length < minSamples) return { ok: false, code: 'insufficient-samples', count: series.length, minSamples }
   const duration = series[series.length - 1].at - series[0].at
   if (duration < minDurationMs) return { ok: false, code: 'insufficient-duration', durationMs: duration, minDurationMs }
-  const points = series.map((sample) => ({ x: (sample.at - series[0].at) / 3_600_000, y: sample.bytes }))
+  const points = series.map(sample => ({ x: (sample.at - series[0].at) / 3_600_000, y: sample.bytes }))
   const bytesPerHour = slope(points)
   const first = series[0].bytes
   const last = series[series.length - 1].bytes

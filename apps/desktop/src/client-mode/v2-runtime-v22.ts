@@ -38,8 +38,8 @@ function osFamilyFromBuild(osBuild) {
 
 function topologyFromCpus(cpus) {
   const classes = (Array.isArray(cpus) ? cpus : [])
-    .map((cpu) => Number(cpu?.efficiencyClass))
-    .filter((value) => Number.isFinite(value))
+    .map(cpu => Number(cpu?.efficiencyClass))
+    .filter(value => Number.isFinite(value))
   return new Set(classes).size > 1 ? 'hybrid' : 'homogeneous'
 }
 
@@ -49,7 +49,7 @@ function realMatrixEvidence(snapshot = {}) {
   if (!os || typeof admin !== 'boolean') return []
   const cpus = Array.isArray(snapshot.cpuTopology) ? snapshot.cpuTopology : []
   const topology = topologyFromCpus(cpus)
-  const classes = [...new Set(cpus.map((cpu) => Number(cpu?.efficiencyClass)).filter((value) => Number.isFinite(value)))].sort()
+  const classes = [...new Set(cpus.map(cpu => Number(cpu?.efficiencyClass)).filter(value => Number.isFinite(value)))].sort()
   return [{
     os,
     topology,
@@ -63,7 +63,7 @@ export function describeV22Runtime(status = {}, options = {}) {
   const platform = String(status.platform ?? options.platform ?? process.platform)
   const cpuPlan = selectPerformanceCpuSets(cpuTopologyFromStatus(status))
   const capabilityMap = status.capabilities?.capabilities ?? status.capabilities
-  const capabilityRows = CAPABILITY_NAMES.map((name) => ({
+  const capabilityRows = CAPABILITY_NAMES.map(name => ({
     name,
     label: describeCapability({ capabilities: capabilityMap }, name),
   }))
@@ -89,11 +89,11 @@ export function describeV22Runtime(status = {}, options = {}) {
     platform,
     probe: status.capabilities
       ? {
-          probedAt: status.probedAt ?? null,
-          expiresAt: status.expiresAt ?? null,
-          osBuild: status.osBuild ?? null,
-          cpu: status.cpu ?? null,
-        }
+        probedAt: status.probedAt ?? null,
+        expiresAt: status.expiresAt ?? null,
+        osBuild: status.osBuild ?? null,
+        cpu: status.cpu ?? null,
+      }
       : null,
     priorityLadder: describePriorityLadder(),
     selfPriority: describeSelfPriorityPlan('performance'),
@@ -177,7 +177,7 @@ export function createV22Runtime(options = {}) {
   }
 
   async function applyCpuSet(cpuIds) {
-    const ids = (Array.isArray(cpuIds) ? cpuIds : []).map(Number).filter((value) => Number.isInteger(value) && value >= 0)
+    const ids = (Array.isArray(cpuIds) ? cpuIds : []).map(Number).filter(value => Number.isInteger(value) && value >= 0)
     if (ids.length === 0) return { ok: false, code: 'cpu-set-empty' }
     const target = await identity()
     if (!target.startTicks || !target.image) return { ok: false, code: 'identity-unavailable' }

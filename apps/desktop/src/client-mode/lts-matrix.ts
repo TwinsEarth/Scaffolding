@@ -6,16 +6,16 @@
 export const LTS_PLATFORMS = Object.freeze(['win32', 'darwin'])
 
 export function createSupportMatrix(entries = []) {
-  const versions = (Array.isArray(entries) ? entries : []).map((entry) => ({
+  const versions = (Array.isArray(entries) ? entries : []).map(entry => ({
     version: String(entry.version),
     from: String(entry.from ?? ''),
     until: String(entry.until ?? ''),
     platforms: Array.isArray(entry.platforms) ? entry.platforms : [...LTS_PLATFORMS],
   }))
   return {
-    lookup(version) { return versions.find((entry) => entry.version === version) ?? null },
+    lookup(version) { return versions.find(entry => entry.version === version) ?? null },
     supports(version, platform, atDate) {
-      const entry = versions.find((item) => item.version === version)
+      const entry = versions.find(item => item.version === version)
       if (!entry) return { ok: false, code: 'version-not-listed' }
       if (!entry.platforms.includes(platform)) return { ok: false, code: 'platform-unsupported', platform }
       const at = String(atDate ?? '')
@@ -23,6 +23,6 @@ export function createSupportMatrix(entries = []) {
       if (entry.until && at > entry.until) return { ok: false, code: 'support-expired', until: entry.until }
       return { ok: true, version, platform, until: entry.until }
     },
-    list() { return versions.map((entry) => ({ ...entry, platforms: [...entry.platforms] })) },
+    list() { return versions.map(entry => ({ ...entry, platforms: [...entry.platforms] })) },
   }
 }

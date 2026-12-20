@@ -14,7 +14,7 @@ export function evaluateSimulatedVectors(vectors = MEMORY_VECTORS_GB) {
     return {
       physicalGB,
       budget,
-      results: requests.map((requestedGB) => ({ requestedGB, ...evaluateBudgetRequest(requestedGB, budget) })),
+      results: requests.map(requestedGB => ({ requestedGB, ...evaluateBudgetRequest(requestedGB, budget) })),
       simulated: true,
     }
   })
@@ -22,7 +22,7 @@ export function evaluateSimulatedVectors(vectors = MEMORY_VECTORS_GB) {
 
 export function buildMemoryReport(input = {}) {
   const simulated = evaluateSimulatedVectors(input.vectors)
-  const real = (Array.isArray(input.realHardware) ? input.realHardware : []).map((row) => ({ ...row, simulated: false }))
+  const real = (Array.isArray(input.realHardware) ? input.realHardware : []).map(row => ({ ...row, simulated: false }))
   return {
     simulated,
     real,

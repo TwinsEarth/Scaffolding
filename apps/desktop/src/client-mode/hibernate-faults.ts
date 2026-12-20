@@ -33,7 +33,7 @@ export function runHibernateFaultScenario(name) {
 export function evaluateHibernateReplay(plan = {}) {
   const unknown = (Array.isArray(plan.unknownTasks) ? plan.unknownTasks : []).map(String)
   if (unknown.length === 0) return { ok: true, replayed: [] }
-  const replayed = (Array.isArray(plan.wouldReplay) ? plan.wouldReplay : []).map(String).filter((id) => unknown.includes(id))
+  const replayed = (Array.isArray(plan.wouldReplay) ? plan.wouldReplay : []).map(String).filter(id => unknown.includes(id))
   if (replayed.length > 0) return { ok: false, code: 'unknown-task-replayed', replayed }
   return { ok: true, replayed: [] }
 }

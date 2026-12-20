@@ -20,7 +20,7 @@ function normalizeCapability(raw) {
 
 function cpuSummary(cpuInfo) {
   const list = Array.isArray(cpuInfo) ? cpuInfo : []
-  const models = new Set(list.map((cpu) => String(cpu?.model ?? '')))
+  const models = new Set(list.map(cpu => String(cpu?.model ?? '')))
   return {
     logicalCount: list.length,
     modelCount: models.size,

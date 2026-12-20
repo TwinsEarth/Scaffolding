@@ -22,11 +22,11 @@ export function mergeEvidence(reports) {
     }
   }
   const bySource = {}
-  for (const source of EVIDENCE_SOURCES) bySource[source] = rows.filter((row) => row.source === source).length
+  for (const source of EVIDENCE_SOURCES) bySource[source] = rows.filter(row => row.source === source).length
   return { ok: true, rows, bySource }
 }
 
 export function renderEvidenceMatrix(result) {
   if (!result.ok) return `证据表不可用：${result.code}`
-  return EVIDENCE_SOURCES.map((source) => `${source}: ${result.bySource[source]}`).join('\n')
+  return EVIDENCE_SOURCES.map(source => `${source}: ${result.bySource[source]}`).join('\n')
 }

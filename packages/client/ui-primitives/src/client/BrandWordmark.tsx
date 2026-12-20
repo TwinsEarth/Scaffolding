@@ -26,12 +26,12 @@ export function BrandWordmark({ size = 24, className, includeMark = true }: Bran
     >
       {includeMark && (
         <>
-          <g stroke="currentColor" strokeWidth="1.45">
+          <g stroke="#630C9E" strokeWidth="1.45">
             <circle cx="12" cy="12" r="9.4" />
             <circle cx="9.2" cy="12" r="5.2" />
             <circle cx="14.8" cy="12" r="5.2" />
           </g>
-          <circle cx="12" cy="12" r="1.35" fill="currentColor" />
+          <circle cx="12" cy="12" r="1.35" fill="#630C9E" />
         </>
       )}
       <text

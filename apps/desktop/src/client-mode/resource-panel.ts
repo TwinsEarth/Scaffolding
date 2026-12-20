@@ -7,7 +7,7 @@ export function buildResourcePanel(snapshot, options = {}) {
   const at = snapshot?.at ?? null
   const rows = Array.isArray(snapshot?.processes) ? snapshot.processes : []
   const ranked = rows
-    .map((row) => ({
+    .map(row => ({
       pid: Number(row.pid),
       image: String(row.image ?? ''),
       workingSetBytes: Number.isFinite(row.workingSetBytes) ? row.workingSetBytes : null,
@@ -26,8 +26,8 @@ export function buildResourcePanel(snapshot, options = {}) {
   return {
     at,
     rows: ranked,
-    unknownCount: ranked.filter((row) => row.workingSetBytes === null || row.running === false).length,
-    sampledAtConsistent: rows.every((row) => row.at === undefined || row.at === at),
+    unknownCount: ranked.filter(row => row.workingSetBytes === null || row.running === false).length,
+    sampledAtConsistent: rows.every(row => row.at === undefined || row.at === at),
   }
 }
 

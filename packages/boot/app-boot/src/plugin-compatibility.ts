@@ -48,16 +48,24 @@ export function getDshRuntimeVersion(): string {
   return runtimeVersionOf(Object.hasOwn(manifest, 'version') ? manifest.version : undefined)
 }
 
+/** Upstream DSH contract for third-party plugins, independent of the distribution's package version. */
+export function getDshPlatformVersion(fallback = getDshRuntimeVersion()): string {
+  const platform = process.env.DSH_PLATFORM_VERSION
+  return platform !== undefined && platform.trim() !== '' ? runtimeVersionOf(platform) : runtimeVersionOf(fallback)
+}
+
 function satisfies(runtimeVersion: string, range: string): boolean {
   return range.trim() !== '' && semver.satisfies(runtimeVersion, range, { includePrerelease: true })
 }
 
-function unmetRequirements(fields: Record<string, unknown>, runtimeVersion: string): Record<string, string> {
+function unmetRequirements(
+  fields: Record<string, unknown>, runtimeVersion: string, platformVersion: string,
+): Record<string, string> {
   const engines = Object.hasOwn(fields, 'engines') ? objectOf(fields.engines, 'Plugin manifest engines') : {}
   if (Object.hasOwn(engines, 'dsh')) {
     const range = engines.dsh
     if (typeof range !== 'string') throw new Error('Plugin manifest engines.dsh must be a string')
-    return satisfies(runtimeVersion, range) ? {} : { 'engines.dsh': range }
+    return satisfies(platformVersion, range) ? {} : { 'engines.dsh': range }
   }
   if (!Object.hasOwn(fields, 'peerDependencies')) return {}
   const dependencies = objectOf(fields.peerDependencies, 'Plugin manifest peerDependencies')
@@ -67,8 +75,14 @@ function unmetRequirements(fields: Record<string, unknown>, runtimeVersion: stri
       throw new Error(`Plugin manifest peerDependencies[${JSON.stringify(name)}] must be a string`)
     }
     if (name !== '@deepseek-ai/dsh' && !name.startsWith('@deepseek-ai/dsh-')) continue
-    const requirement = ['workspace:^', 'workspace:~', 'workspace:*'].includes(range) ? runtimeVersion : range
-    if (!satisfies(runtimeVersion, requirement)) unmet[name] = range
+    const workspace = ['workspace:^', 'workspace:~', 'workspace:*'].includes(range)
+    const requirement = workspace ? runtimeVersion : range
+    // First-party packages use exact product-version peers, while third-party
+    // packages declare peers against the upstream platform. Accept the matching
+    // contract without weakening engines.dsh or malformed-range rejection.
+    if (!satisfies(runtimeVersion, requirement) && (workspace || !satisfies(platformVersion, requirement))) {
+      unmet[name] = range
+    }
   }
   return unmet
 }
@@ -88,17 +102,21 @@ export function evaluatePluginCompatibility(
   manifest: object,
   exemptions: Readonly<Record<string, readonly string[]>> = {},
   runtimeVersion = getDshRuntimeVersion(),
+  platformVersion = getDshPlatformVersion(runtimeVersion),
 ): PluginCompatibility | undefined {
   runtimeVersionOf(runtimeVersion)
+  runtimeVersionOf(platformVersion)
   const fields = objectOf(manifest, 'Plugin manifest')
-  const requirements = unmetRequirements(fields, runtimeVersion)
+  const requirements = unmetRequirements(fields, runtimeVersion, platformVersion)
   if (Object.keys(requirements).length === 0) return undefined
   const name = identityField(fields, 'name')
   const version = identityField(fields, 'version')
   const key = `${name}@${version}`
+  const engines = Object.hasOwn(fields, 'engines') ? objectOf(fields.engines, 'Plugin manifest engines') : {}
+  const compatibilityVersion = Object.hasOwn(engines, 'dsh') ? platformVersion : runtimeVersion
   const exemptedVersions = Object.hasOwn(exemptions, key) ? exemptions[key] : undefined
-  const exempted = exemptedVersions?.includes(runtimeVersion) === true
-  return { name, version, runtimeVersion, requirements, exempted }
+  const exempted = exemptedVersions?.includes(compatibilityVersion) === true
+  return { name, version, runtimeVersion: compatibilityVersion, requirements, exempted }
 }
 
 /**

@@ -280,7 +280,7 @@ export type IntentParseResult =
 export function parseModeIntent(payload: unknown): IntentParseResult {
   const validation = validateAgainstSchema(MODE_INTENT_SCHEMA as JsonSchema, payload)
   if (!validation.ok) {
-    const modeIssue = validation.issues.some((issue) => issue.field === '$.mode' && issue.rule === 'enum')
+    const modeIssue = validation.issues.some(issue => issue.field === '$.mode' && issue.rule === 'enum')
     return { ok: false, code: modeIssue ? 'invalid-mode' : 'invalid-request', issues: validation.issues }
   }
   const record = payload as Record<string, unknown>
@@ -291,7 +291,7 @@ export function parseModeIntent(payload: unknown): IntentParseResult {
 export function forbiddenIntentFields(payload: unknown): readonly string[] {
   if (schemaTypeOf(payload) !== 'object') return []
   const record = payload as Record<string, unknown>
-  return FORBIDDEN_INTENT_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(record, field))
+  return FORBIDDEN_INTENT_FIELDS.filter(field => Object.prototype.hasOwnProperty.call(record, field))
 }
 
 export interface AcceptedEnvelope {

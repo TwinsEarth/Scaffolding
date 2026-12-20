@@ -43,6 +43,6 @@ export function createServiceController(declared = []) {
       if (!resolved.ok) return resolved
       return { ok: true, service: resolved.service.name, next: 'running' }
     },
-    list() { return [...registry.values()].map((item) => ({ ...item })) },
+    list() { return [...registry.values()].map(item => ({ ...item })) },
   }
 }

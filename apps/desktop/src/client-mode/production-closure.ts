@@ -16,7 +16,7 @@ export const TRAINS = Object.freeze([
 ])
 
 export function createProductionClosure() {
-  const state = new Map(TRAINS.map((train) => [train, { train, source: false, tests: false, realRun: false }]))
+  const state = new Map(TRAINS.map(train => [train, { train, source: false, tests: false, realRun: false }]))
   return {
     record(train, field, value = true) {
       const row = state.get(train)
@@ -42,7 +42,7 @@ export function createProductionClosure() {
     },
     render() {
       return [...state.values()]
-        .map((row) => `${row.train}: source=${row.source} tests=${row.tests} realRun=${row.realRun}`)
+        .map(row => `${row.train}: source=${row.source} tests=${row.tests} realRun=${row.realRun}`)
         .join('\n')
     },
   }

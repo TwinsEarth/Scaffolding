@@ -7,7 +7,7 @@ export const ROLLOUT_STAGES = Object.freeze([0, 5, 25, 100])
 
 export function createRollout(options = {}) {
   const stages = Array.isArray(options.stages) ? options.stages : [...ROLLOUT_STAGES]
-  if (stages.some((stage) => !Number.isFinite(stage) || stage < 0 || stage > 100)) {
+  if (stages.some(stage => !Number.isFinite(stage) || stage < 0 || stage > 100)) {
     return { ok: false, code: 'invalid-stage' }
   }
   let stageIndex = 0

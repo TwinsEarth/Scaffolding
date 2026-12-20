@@ -112,7 +112,7 @@ export function createV24Hub() {
       if (!lastRun) {
         return { ok: false, code: 'fault-matrix-not-run', versions: V24_VERSIONS, scenarios: FAULT_SCENARIOS, simulated: true }
       }
-      const failing = lastRun.results.filter((item) => item.ok !== true).map((item) => item.fault)
+      const failing = lastRun.results.filter(item => item.ok !== true).map(item => item.fault)
       return {
         ok: failing.length === 0,
         versions: V24_VERSIONS,
@@ -120,7 +120,7 @@ export function createV24Hub() {
           simulated: lastRun.simulated,
           seed: lastRun.seed,
           seedEntries: lastRun.seedEntries,
-          results: lastRun.results.map((item) => ({
+          results: lastRun.results.map(item => ({
             fault: item.fault,
             ok: item.ok === true,
             code: item.code ?? null,

@@ -38,14 +38,14 @@ export function evaluateMatrix(evidence) {
       evidence: found?.evidence ?? null,
     }
   })
-  const missing = cells.filter((cell) => cell.status === 'not-run')
-  const failed = cells.filter((cell) => cell.status === 'fail')
+  const missing = cells.filter(cell => cell.status === 'not-run')
+  const failed = cells.filter(cell => cell.status === 'fail')
   return {
     ok: missing.length === 0 && failed.length === 0,
     cells,
     missing: missing.map(cellKey),
     failed: failed.map(cellKey),
-    passed: cells.filter((cell) => cell.status === 'pass').length,
+    passed: cells.filter(cell => cell.status === 'pass').length,
     total: cells.length,
   }
 }

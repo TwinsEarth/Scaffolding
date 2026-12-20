@@ -16,7 +16,7 @@ export function redactLogRecord(record = {}) {
   const removed = []
   for (const [key, value] of Object.entries(record)) {
     if (!LOG_ALLOWLIST.includes(key)) { removed.push(key); continue }
-    if (typeof value === 'string' && SENSITIVE_PATTERNS.some((pattern) => pattern.test(value))) {
+    if (typeof value === 'string' && SENSITIVE_PATTERNS.some(pattern => pattern.test(value))) {
       output[key] = '[redacted]'
       removed.push(key)
       continue
@@ -29,7 +29,7 @@ export function redactLogRecord(record = {}) {
 export function scanLogRecord(record = {}) {
   const encoded = JSON.stringify(record)
   return {
-    ok: !SENSITIVE_PATTERNS.some((pattern) => pattern.test(encoded)),
+    ok: !SENSITIVE_PATTERNS.some(pattern => pattern.test(encoded)),
     fields: Object.keys(record),
   }
 }

@@ -10,7 +10,7 @@ export const JOURNAL_VERSION = 2
 const IDENTITY_FIELDS = ['pid', 'startTicks', 'image', 'phase', 'action', 'operationId', 'originalPriority', 'suspendedAt', 'reason']
 
 export function entryChecksum(entry) {
-  const material = IDENTITY_FIELDS.map((field) => String(entry?.[field] ?? '')).join('|')
+  const material = IDENTITY_FIELDS.map(field => String(entry?.[field] ?? '')).join('|')
   return createHash('sha256').update(material).digest('hex').slice(0, 16)
 }
 
@@ -19,7 +19,7 @@ export function packJournal(entries, now = new Date().toISOString()) {
   return {
     version: JOURNAL_VERSION,
     updatedAt: now,
-    entries: list.map((entry) => ({ ...entry, checksum: entryChecksum(entry) })),
+    entries: list.map(entry => ({ ...entry, checksum: entryChecksum(entry) })),
   }
 }
 

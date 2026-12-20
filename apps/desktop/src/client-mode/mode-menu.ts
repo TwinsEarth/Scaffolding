@@ -57,7 +57,7 @@ export function buildModeMenu(input: ModeMenuInput = {}): ModeMenu {
   const current = String(input.mode ?? 'standard')
   const queueDepth = Math.max(0, Number(input.queueDepth) || 0)
 
-  const items = MODE_IDS.map((mode) => ({
+  const items = MODE_IDS.map(mode => ({
     mode,
     label: MODE_MENU_LABELS[mode],
     checked: !degraded && current === mode,
@@ -107,7 +107,7 @@ export function menuKeyAction(
 
 export function initialMenuFocus(menu: ModeMenu): number {
   if (menu.recovery && !menu.recovery.disabled) return menu.items.length
-  const checked = menu.items.findIndex((item) => item.checked)
+  const checked = menu.items.findIndex(item => item.checked)
   return checked >= 0 ? checked : 0
 }
 
@@ -115,6 +115,6 @@ export function initialMenuFocus(menu: ModeMenu): number {
 export function menuAriaLabel(menu: ModeMenu): string {
   if (menu.busy) return 'DSH 模式菜单，正在切换'
   if (menu.degraded) return 'DSH 模式菜单，当前状态异常，可恢复到标准模式'
-  const active = menu.items.find((item) => item.checked)
+  const active = menu.items.find(item => item.checked)
   return `DSH 模式菜单，当前${active ? active.label : '标准'}模式`
 }

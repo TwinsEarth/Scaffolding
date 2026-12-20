@@ -110,4 +110,3 @@ test('hibernate still commits when no worker is connected', async () => {
   assert.equal(controller.status().hibernate.queue.paused, false)
   await controller.dispose()
 })
-

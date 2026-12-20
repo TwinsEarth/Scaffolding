@@ -69,7 +69,7 @@ export function installClientModePill(): void {
   let busy = false
   let pollTimer: number | null = null
   let noteTimer: number | null = null
-  let alive = true
+  const alive = true
   let loading = false
   let unsupported = false
   let retryTimer: number | null = null
@@ -347,7 +347,7 @@ export function installClientModePill(): void {
   async function waitForTerminal(_target: DshMode): Promise<void> {
     const deadline = Date.now() + 30000
     while (alive && busy && Date.now() < deadline) {
-      await new Promise((resolve) => window.setTimeout(resolve, 350))
+      await new Promise(resolve => window.setTimeout(resolve, 350))
       const next = await ipcRenderer.invoke(DESKTOP_IPC.dshModeStatus) as ModeState
       state = next
       paint()
@@ -445,7 +445,7 @@ export function installClientModePill(): void {
     }
     toggleMenu()
   })
-  menu.addEventListener('click', (event) => event.stopPropagation())
+  menu.addEventListener('click', event => event.stopPropagation())
   document.addEventListener('click', () => { if (menuOpen) closeMenu() })
   document.addEventListener('keydown', (event) => {
     if (!menuOpen) return

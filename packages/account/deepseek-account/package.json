@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-deepseek-account",
   "description": "Sign in to DeepSeek and manage account credentials and notifications",
-  "version": "2.9.9",
+  "version": "3.1.3",
   "publishConfig": {
     "access": "public"
   },

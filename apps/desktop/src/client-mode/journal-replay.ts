@@ -4,7 +4,7 @@
 // complete per operation, and the process always boots back to standard mode.
 
 export function replayJournal(entries, options = {}) {
-  const list = (Array.isArray(entries) ? entries : []).filter((entry) => entry && entry.phase !== 'completed')
+  const list = (Array.isArray(entries) ? entries : []).filter(entry => entry && entry.phase !== 'completed')
   const reversed = [...list].reverse()
   const replayed = []
   const skipped = []
@@ -22,14 +22,14 @@ export function replayJournal(entries, options = {}) {
     bootMode: 'standard',
     replayed,
     skipped,
-    order: reversed.map((entry) => entry?.pid),
-    completed: replayed.map((entry) => ({ ...entry, phase: 'completed' })),
+    order: reversed.map(entry => entry?.pid),
+    completed: replayed.map(entry => ({ ...entry, phase: 'completed' })),
     budgetMs: Number(options.budgetMs ?? 30_000),
   }
 }
 
 export function isReplayIdempotent(previous, next) {
-  const key = (entry) => `${entry?.pid}|${entry?.startTicks}|${entry?.action ?? 'suspend'}`
+  const key = entry => `${entry?.pid}|${entry?.startTicks}|${entry?.action ?? 'suspend'}`
   const a = new Set((previous ?? []).map(key))
   const b = new Set((next ?? []).map(key))
   if (a.size !== b.size) return false

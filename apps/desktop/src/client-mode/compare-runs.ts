@@ -5,7 +5,7 @@
 // reported as unavailable.
 
 export function median(values) {
-  const numbers = (Array.isArray(values) ? values : []).map(Number).filter((value) => Number.isFinite(value)).sort((a, b) => a - b)
+  const numbers = (Array.isArray(values) ? values : []).map(Number).filter(value => Number.isFinite(value)).sort((a, b) => a - b)
   if (numbers.length === 0) return null
   const middle = Math.floor(numbers.length / 2)
   return numbers.length % 2 === 0 ? (numbers[middle - 1] + numbers[middle]) / 2 : numbers[middle]

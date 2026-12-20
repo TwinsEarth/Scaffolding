@@ -28,7 +28,7 @@ export function createCpuSetSession(options = {}) {
       const valid = new Set((validCpuIds ?? []).map(Number))
       let invalidated = 0
       for (const [threadId, binding] of [...bindings]) {
-        if (binding.generation !== topologyGeneration || binding.cpuIds.some((id) => !valid.has(id))) {
+        if (binding.generation !== topologyGeneration || binding.cpuIds.some(id => !valid.has(id))) {
           bindings.delete(threadId)
           invalidated += 1
         }
@@ -41,7 +41,7 @@ export function createCpuSetSession(options = {}) {
       const valid = new Set((validCpuIds ?? []).map(Number))
       let removed = 0
       for (const [threadId, binding] of [...bindings]) {
-        if (binding.cpuIds.some((id) => !valid.has(id))) { bindings.delete(threadId); removed += 1 }
+        if (binding.cpuIds.some(id => !valid.has(id))) { bindings.delete(threadId); removed += 1 }
       }
       return removed
     },

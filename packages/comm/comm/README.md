@@ -1,0 +1,87 @@
+---
+description: "Scaffold main communication layer for agent messaging, external gateway access, audit verification, and Rattle proof gates."
+kind: "package-reference"
+---
+
+# `@deepseek-ai/dsh-comm`
+
+English | [中文](README.zh.md)
+
+Scaffold Main Communication Layer (MCL): internal agent-to-agent protocol, external SDK gateway, shared audit chain, and Rattle proof gate.
+
+This package is a Scaffold addition (not part of upstream `deepseek-harness`). It depends only on `@deepseek-ai/cordis` and Node built-ins.
+
+## Summary
+
+Use `@deepseek-ai/dsh-comm` to give a Scaffold composition an in-process agent communication layer. It provides tree-scoped routing, an externally gated SDK gateway, tamper-evident audit logs, and Rattle proof verification with promotion controls.
+
+## Table of Contents
+
+- [What is inside](#what-is-inside)
+- [Mount](#mount)
+- [External permission tiers](#external-permission-tiers)
+- [Rattle proof gate](#rattle-proof-gate)
+- [Dev Note](#dev-note)
+
+## What is inside
+
+| Module | Purpose |
+| --- | --- |
+| `types.ts` | Wire types, protocol ids (`scaffold.comm/1`, `scaffold.proof/1`), policy defaults |
+| `errors.ts` | Stable `COMM_*` / `EXT_*` error codes and `CommError` |
+| `audit.ts` | Canonical JSON, SHA-256 hash-chained `AuditLog`, `verifyAuditChain` |
+| `protocol.ts` | Envelope validation/construction and tree authorization helpers |
+| `hub.ts` | In-process `CommHub`: peer registry, unicast/broadcast routing, request/response correlation, rate/peer/pending limits, audit |
+| `external.ts` | `ExternalGateway`: tiered/scoped/session-limited SDK methods, JSON-RPC 2.0 adapter, default bounded catalog |
+| `proof-gate.ts` | `evaluateProofGate`, `createProofRef`, `RattleProofBundle` — "proof closed before promotion" |
+| `rattle.ts` | `RattleVerifier`: real `rattle`/`antt`/`x86-run` subprocess provider, version probe, allowed roots, compile cache, timeout/abort, audit |
+| `rattle-tools.ts` | Model-facing tool definitions: `rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers` |
+| `index.ts` | Cordis `CommService` exposing `ctx.comm`; registers tools, hooks, subagent bridge, and `promoteCandidate` promotion gate |
+
+## Mount
+
+```ts
+import { Context } from '@deepseek-ai/cordis'
+import CommService from '@deepseek-ai/dsh-comm'
+
+const ctx = new Context()
+await ctx.plugin(CommService, {
+  policy: { maxHops: 8, allowPeerMessaging: true },
+  externalMaxCallsPerMinute: 120,
+})
+ctx.comm.registerPeer({ peerId: 'tree-1', treeId: 'tree-1', role: 'lead' })
+```
+
+`ctx.comm` exposes `hub`, `external`, `registerPeer`, `send`, `request`, `respond`, `registerExternalMethod`, `invokeExternal`, `auditLog`, and `verifyAuditChain`.
+
+## External permission tiers
+
+`observe` < `session` < `mutate` < `admin`. A principal passes a method only when
+its tier is at least the method's tier, every required scope is held (or `*`),
+its per-minute rate window is not exhausted, and session-scoped handlers accept
+its `allowedSessions` allowlist.
+
+Default catalog: `comm.ping` (observe), `comm.peers.list` (observe, `comm.read`),
+`comm.audit.tail` (observe, `comm.audit`), `comm.inbox.read` (session, `comm.read`),
+`comm.message.send` (session, `comm.send`).
+
+## Rattle proof gate
+
+`evaluateProofGate(bundle, policy)` returns `{ allowed, violations, bundleHash? }`.
+Promotion is allowed only when the bundle protocol is `scaffold.proof/1`, the
+source hash is a SHA-256 hex digest, the toolchain is pinned, at least one proof
+obligation exists and all are `proved`, `antt === 'proved'`, and (unless
+`requireX86Model: false`) `x86Model === 'verified'`. The recorded environment
+must be `x86_64` with `abi: 'none'` and match `expectedEnvironment` when given.
+`createProofRef(bundle)` produces the compact `CommProofRef` carried on envelopes.
+
+`CommService` registers the tools through the `tools` capability seam and hooks `tools/pre-execute` (allowed-root policy), `tools/post-execute` (red-gate blocking and failure records), `agent/pre-step` (contract injection), and `agent/turn-stopping` (bounded steer on proof failure). It listens to `subagent/start`/`subagent/end`/`agent/disposed` to bridge messages between `CommHub` and the DSH runtime. `promoteCandidate(...)` re-evaluates the proof bundle, contract match, and environment configuration before promotion, and detects source-hash drift when `sourcePath` is given. Without `rattle.environment`, proving and promotion fail closed. See `docs/MCL-RATTLE.zh.md`.
+
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+This package is a Scaffold addition maintained outside the upstream DeepSeek Harness tree. Keep protocol identifiers, error codes, and audit formats backward compatible; update the bilingual README pair when behavior changes.
+
+</details>

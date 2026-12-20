@@ -18,10 +18,10 @@ export function planManagerLossRecovery(state = {}) {
   return {
     ok: true,
     restoreExternal: [
-      ...externalThrottles.map((item) => ({ ...item, action: 'restore-priority' })),
-      ...externalFreezes.map((item) => ({ ...item, action: 'resume' })),
+      ...externalThrottles.map(item => ({ ...item, action: 'restore-priority' })),
+      ...externalFreezes.map(item => ({ ...item, action: 'resume' })),
     ],
-    keepSelf: selfOptimizations.map((item) => ({ ...item, action: 'keep' })),
+    keepSelf: selfOptimizations.map(item => ({ ...item, action: 'keep' })),
     deferred,
     // Self optimization is intentionally not rolled back: it does not block the
     // user's input and restoring it would add risk during recovery.

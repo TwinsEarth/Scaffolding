@@ -69,7 +69,7 @@ export const HARD_PROTECTED_IMAGES = new Set([
   'textinputhost.exe', 'weng.exe', 'weng launcher.exe', '脚手架+.exe', '脚手架+ launcher.exe',
   'fang+.exe', 'fang+ launcher.exe', 'fangplus.exe', 'deepseek harness.exe',
   'weng-mode-helper.exe', 'conhost.exe', 'fontdrvhost.exe', 'dllhost.exe',
-].map((name) => name.toLowerCase()))
+].map(name => name.toLowerCase()))
 
 // macOS suspend defense-in-depth. The UI already excludes the main window and
 // only selects Fang worker processes, but a malformed row must never take down
@@ -79,7 +79,7 @@ export const HARD_PROTECTED_IMAGES_DARWIN = new Set([
   'controlcenter', 'notificationcenter', 'loginwindow', 'sshd', 'securityd',
   'opendirectoryd', 'configd', 'coreaudiod', 'mds', 'mdworker', 'mds_stores',
   'weng-mode-helper', '性能模式—启动器', '脚手架+', 'deepseek harness',
-].map((name) => name.toLowerCase()))
+].map(name => name.toLowerCase()))
 
 // Conservative default. These are optional user/search/gaming experiences, not
 // kernel, session, storage, audio, input or security services. System-directory
@@ -102,7 +102,7 @@ const EVENT_LOOP_LAG_LIMIT_MS = 1500
 function nowIso() { return new Date().toISOString() }
 function normalizeImage(value) { return String(value ?? '').trim().toLowerCase() }
 function validPid(value) { return Number.isInteger(Number(value)) && Number(value) > 4 }
-function suspendedCount(journal) { return (journal?.entries ?? []).filter((entry) => entry.action !== 'priority').length }
+function suspendedCount(journal) { return (journal?.entries ?? []).filter(entry => entry.action !== 'priority').length }
 
 export function nextDshMode(mode) {
   const index = DSH_MODES.indexOf(String(mode))
@@ -161,7 +161,7 @@ function isInsideWindows(executablePath, windowsRoot = process.env.SystemRoot ||
 }
 
 function protectedAncestors(rows, currentPid = process.pid) {
-  const byPid = new Map(rows.map((row) => [Number(row.pid), row]))
+  const byPid = new Map(rows.map(row => [Number(row.pid), row]))
   const protectedPids = new Set([Number(currentPid)])
   let row = byPid.get(Number(currentPid))
   const seen = new Set()
@@ -180,7 +180,7 @@ function looksLikeFangProcess(row, managedProfiles = []) {
   const imageRelevant = /^(node|dsh|dsh-x64|dsh-arm64|fang-job-host|deepseek harness)(\.exe)?$/.test(image)
   if (!imageRelevant) return false
   if (/\bfang-|fangplus|[\\/]\.fang-data[\\/]|dsh_fang_task_id/.test(command)) return true
-  return normalizeList(managedProfiles).some((profile) => profile && command.includes(profile))
+  return normalizeList(managedProfiles).some(profile => profile && command.includes(profile))
 }
 
 /** Pure candidate policy; no process is touched here. */
@@ -203,7 +203,7 @@ export function selectPerformanceCandidates(rows, options = {}) {
     if (/\bfang-dsh-plugin|fangplus|[\\/]\.fang-data[\\/]|deepseek-harness/.test(String(row?.commandLine ?? '').toLowerCase())) return false
     if (include.has(image)) return true
     return row?.mainWindow === true && Number(row.workingSetMB) >= thresholdMB
-  }).map((row) => ({ ...row, reason: include.has(normalizeImage(row.name)) ? 'included' : 'large-interactive-app' }))
+  }).map(row => ({ ...row, reason: include.has(normalizeImage(row.name)) ? 'included' : 'large-interactive-app' }))
 }
 
 export function selectHibernateCandidates(rows, options = {}) {
@@ -213,8 +213,8 @@ export function selectHibernateCandidates(rows, options = {}) {
     const pid = Number(row?.pid)
     if (protectedPids.has(pid) || isHardProtectedProcess(row) || !row?.createdAt) return false
     return looksLikeFangProcess(row, options.managedProfiles)
-  }).map((row) => ({ ...row, reason: 'remaining-fang-worker' }))
-  const selected = new Map(workers.map((row) => [Number(row.pid), row]))
+  }).map(row => ({ ...row, reason: 'remaining-fang-worker' }))
+  const selected = new Map(workers.map(row => [Number(row.pid), row]))
   // Hibernate freezes the same conservative large interactive-app set as
   // performance, but never opts non-essential system processes into suspension.
   for (const row of selectPerformanceCandidates(list, { ...options, systemAllowlist: [] })) {
@@ -232,7 +232,7 @@ export function selectDshPriorityCandidates(rows, options = {}) {
     if (!validPid(pid) || !row?.createdAt) return false
     if (/^(脚手架\+|deepseek harness)\.exe$/.test(image)) return row?.mainWindow === true
     return looksLikeFangProcess(row, options.managedProfiles)
-  }).map((row) => ({ ...row, reason: 'dsh-priority-host' }))
+  }).map(row => ({ ...row, reason: 'dsh-priority-host' }))
 }
 
 /** macOS performance never suspends other GUI apps: only DSH scheduling is raised. */
@@ -249,7 +249,7 @@ export function selectDarwinHibernateCandidates(rows, options = {}) {
     if (protectedPids.has(pid) || isHardProtectedProcess(row, 'darwin') || !row?.createdAt) return false
     if (row?.mainWindow === true) return false
     return looksLikeFangProcess(row, options.managedProfiles)
-  }).map((row) => ({ ...row, reason: 'hibernate-fang-worker' }))
+  }).map(row => ({ ...row, reason: 'hibernate-fang-worker' }))
 }
 
 /** macOS priority targets the main DSH app and its Fang workers. */
@@ -261,7 +261,7 @@ export function selectDarwinDshPriorityCandidates(rows, options = {}) {
     if (!validPid(pid) || !row?.createdAt) return false
     if (/^(deepseek harness|脚手架\+)$/.test(image)) return true
     return looksLikeFangProcess(row, options.managedProfiles)
-  }).map((row) => ({ ...row, reason: 'dsh-priority-host' }))
+  }).map(row => ({ ...row, reason: 'dsh-priority-host' }))
 }
 
 function errorFrom(code, detail = '', extra = {}) {
@@ -346,8 +346,8 @@ export function createDshModeController(options = {}) {
   const selfOptimizer = options.selfOptimizer === false
     ? null
     : (options.selfOptimizer ?? (options.selfOptimize === true && platform === 'win32'
-        ? createSelfOptimizer({ runHelper: defaultRunHelper, pid: process.pid })
-        : null))
+      ? createSelfOptimizer({ runHelper: defaultRunHelper, pid: process.pid })
+      : null))
   // v2.2 real probe/runtime. Production opts in; tests keep the old pure facade
   // unless they inject a runtime explicitly.
   const v22Runtime = options.v22Runtime ?? (options.enableV22Probe === true && platform === 'win32'
@@ -363,7 +363,7 @@ export function createDshModeController(options = {}) {
   let memoryPreflight = null
   const memoryPressure = createPressureMonitor({ cooldownMs: 30_000 })
   const traceRegistry = createTraceRegistry()
-  let state = readState(statePath)
+  const state = readState(statePath)
   let freezeSelections = loadFreezeSelections()
   let freezePolicy = buildFreezePolicy(freezeSelections)
   let lastFreezeExcluded = []
@@ -399,7 +399,7 @@ export function createDshModeController(options = {}) {
   // v2.4.6: per-entry stale classification produced during recovery, so a
   // "process not found / PID reused / path replaced" decision is auditable
   // instead of being inferred from an error string after the fact.
-  let lastStaleClassifications = []
+  const lastStaleClassifications = []
   let externalWatchdogState = null
   let hibernateHeartbeatTimer = null
   let crashPolicy = null
@@ -469,10 +469,10 @@ export function createDshModeController(options = {}) {
   function journalProgress(operationId) {
     if (!operationId) return null
     try {
-      const entries = loadJournal().entries.filter((entry) => entry.operationId === operationId)
-      const applied = entries.filter((entry) => entry.phase === 'applied').length
-      const failed = entries.filter((entry) => entry.phase === 'failed').length
-      const reverted = entries.filter((entry) => entry.phase === 'reverted').length
+      const entries = loadJournal().entries.filter(entry => entry.operationId === operationId)
+      const applied = entries.filter(entry => entry.phase === 'applied').length
+      const failed = entries.filter(entry => entry.phase === 'failed').length
+      const reverted = entries.filter(entry => entry.phase === 'reverted').length
       return { total: entries.length, applied, failed, reverted, done: applied + failed + reverted }
     } catch {
       return null
@@ -539,7 +539,7 @@ export function createDshModeController(options = {}) {
       journalCache = {
         version: 2,
         entries: unpacked.entries
-          .filter((entry) => validPid(entry?.pid) && String(entry?.startTicks ?? '') !== '' && normalizeImage(entry?.image))
+          .filter(entry => validPid(entry?.pid) && String(entry?.startTicks ?? '') !== '' && normalizeImage(entry?.image))
           .map(normalizeJournalEntry),
         migrated: unpacked.migrated,
       }
@@ -591,7 +591,7 @@ export function createDshModeController(options = {}) {
     freezePolicy = buildFreezePolicy(freezeSelections)
     persistFreezeSelections()
     audit('dsh-mode-freeze-selection', { selections: selections.length, rejected: rejected.length })
-    return { ...status(), ok: rejected.length === 0, selections: freezeSelections.map((item) => ({ ...item })), rejected }
+    return { ...status(), ok: rejected.length === 0, selections: freezeSelections.map(item => ({ ...item })), rejected }
   }
 
   function persist() {
@@ -751,7 +751,7 @@ export function createDshModeController(options = {}) {
         },
       },
       freeze: {
-        selections: freezeSelections.map((item) => ({ ...item })),
+        selections: freezeSelections.map(item => ({ ...item })),
         policyVersion: freezePolicy.version,
         policyDigest: freezePolicy.digest,
         strategy: lastFreezeStrategy,
@@ -802,8 +802,8 @@ export function createDshModeController(options = {}) {
         try {
           const journal = loadJournal()
           return planManagerLossRecovery({
-            externalFreezes: journal.entries.filter((entry) => entry.action === 'suspend'),
-            externalThrottles: journal.entries.filter((entry) => entry.action === 'priority'),
+            externalFreezes: journal.entries.filter(entry => entry.action === 'suspend'),
+            externalThrottles: journal.entries.filter(entry => entry.action === 'priority'),
             selfOptimizations: [],
           })
         } catch { return null }
@@ -812,13 +812,13 @@ export function createDshModeController(options = {}) {
       stage,
       degraded: state.phase === 'degraded'
         ? {
-            active: true,
-            items: [{
-              code: state.lastError ?? 'internal-error',
-              message: describeModeError(String(state.lastError))?.message ?? '状态异常',
-              retryable: describeModeError(String(state.lastError))?.retryable ?? false,
-            }],
-          }
+          active: true,
+          items: [{
+            code: state.lastError ?? 'internal-error',
+            message: describeModeError(String(state.lastError))?.message ?? '状态异常',
+            retryable: describeModeError(String(state.lastError))?.retryable ?? false,
+          }],
+        }
         : { active: false, items: [] },
       helperPath: supported ? helperPath : null,
       memorySemantics: platform === 'darwin'
@@ -877,18 +877,18 @@ export function createDshModeController(options = {}) {
     const availPageFile = Number(rawMemory?.availPageFileBytes)
     const systemInput = rawMemory
       ? {
-          workingSetBytes: Math.max(0, totalPhys - availPhys),
-          privateBytes: Math.max(0, totalPageFile - availPageFile),
-          commitBytes: Math.max(0, totalPageFile - availPageFile),
-          pageFileBytes: Math.max(0, totalPageFile - totalPhys),
-          osReserveBytes: null,
-        }
+        workingSetBytes: Math.max(0, totalPhys - availPhys),
+        privateBytes: Math.max(0, totalPageFile - availPageFile),
+        commitBytes: Math.max(0, totalPageFile - availPageFile),
+        pageFileBytes: Math.max(0, totalPageFile - totalPhys),
+        osReserveBytes: null,
+      }
       : {}
     const collected = await collectMemory({
       readSystem: async () => systemInput,
       readProcesses: async () => {
         const rows = Array.isArray(rowsArg) ? rowsArg : await readRows()
-        return (Array.isArray(rows) ? rows : []).map((row) => ({
+        return (Array.isArray(rows) ? rows : []).map(row => ({
           pid: row.pid,
           image: row.name ?? row.image,
           workingSetBytes: Number.isFinite(Number(row.workingSetMB))
@@ -961,7 +961,7 @@ export function createDshModeController(options = {}) {
       lastStaleClassifications.push({ pid: entry.pid, kind: verdict.kind, code: verdict.code ?? null, at: new Date().toISOString() })
       if (verdict.kind === 'reused' || verdict.kind === 'replaced') {
         // Keep the evidence, drop the entry: the process at this PID is not ours.
-        journal.entries = journal.entries.filter((item) => item !== entry)
+        journal.entries = journal.entries.filter(item => item !== entry)
         saveJournal(journal)
         audit('dsh-mode-stale-entry', { pid: entry.pid, verdict })
         return { ok: true, pid: entry.pid, action: entry.action, replaced: true }
@@ -979,7 +979,7 @@ export function createDshModeController(options = {}) {
       } else {
         await runHelper('resume', [entry.pid, entry.startTicks, entry.image])
       }
-      journal.entries = journal.entries.filter((item) => item !== entry && !(item.pid === entry.pid && item.startTicks === entry.startTicks))
+      journal.entries = journal.entries.filter(item => item !== entry && !(item.pid === entry.pid && item.startTicks === entry.startTicks))
       saveJournal(journal)
       return { ok: true, pid: entry.pid, action: entry.action, durationMs: Math.round((performance.now() - startedAt) * 100) / 100 }
     } catch (error) {
@@ -988,7 +988,7 @@ export function createDshModeController(options = {}) {
         // exited and Windows reused the PID). There is nothing left to restore:
         // never touch the new process, and drop the stale journal entry so a
         // mode switch is not blocked forever by yesterday's PID.
-        journal.entries = journal.entries.filter((item) => item !== entry)
+        journal.entries = journal.entries.filter(item => item !== entry)
         saveJournal(journal)
         return { ok: true, pid: entry.pid, action: entry.action, replaced: true }
       }
@@ -1000,7 +1000,7 @@ export function createDshModeController(options = {}) {
             if (inspectError?.code !== 'process-not-found') return { ok: false, pid: entry.pid, error: error.code }
           }
         }
-        journal.entries = journal.entries.filter((item) => item !== entry)
+        journal.entries = journal.entries.filter(item => item !== entry)
         saveJournal(journal)
         return { ok: true, pid: entry.pid, exited: true }
       }
@@ -1098,7 +1098,7 @@ export function createDshModeController(options = {}) {
       code: rejected.length > 0 ? 'partial-pause' : result.timedOut.length > 0 ? 'checkpoint-timeout' : (paused.length === 0 ? 'no-workers' : 'paused'),
       connected: before.total,
       paused,
-      timedOut: result.timedOut.map((item) => ({ pid: item.pid, taskId: item.taskId, state: item.state })),
+      timedOut: result.timedOut.map(item => ({ pid: item.pid, taskId: item.taskId, state: item.state })),
       rejected,
       states: result.states,
       key: result.key,
@@ -1107,7 +1107,7 @@ export function createDshModeController(options = {}) {
       audit('dsh-mode-worker-pause', { operationId, workerPause: workerPauseReport })
     } else {
       audit('dsh-mode-worker-pause-incomplete', { operationId, workerPause: workerPauseReport })
-      workbench.setItems((workerPauseReport.timedOut ?? []).map((item) => ({ id: `worker:${item.pid ?? 'unknown'}`, reason: 'checkpoint-timeout' })))
+      workbench.setItems((workerPauseReport.timedOut ?? []).map(item => ({ id: `worker:${item.pid ?? 'unknown'}`, reason: 'checkpoint-timeout' })))
     }
     return workerPauseReport
   }
@@ -1124,9 +1124,9 @@ export function createDshModeController(options = {}) {
       // v2.6.8: the hibernate replay verdict is computed from live queue/worker
       // state, not from a fixture. A task whose pause was never confirmed (its
       // state is unknown) must never be replayed automatically.
-      const pendingIds = dispatchQueue.checkpoint().pending.map((item) => String(item.id ?? item.idempotencyKey ?? '')).filter(Boolean)
-      const unknownIds = (workerPauseReport?.timedOut ?? []).map((item) => item.taskId).filter(Boolean)
-      const workerTaskIds = (workerChannel.workers?.() ?? []).map((worker) => worker.taskId).filter(Boolean)
+      const pendingIds = dispatchQueue.checkpoint().pending.map(item => String(item.id ?? item.idempotencyKey ?? '')).filter(Boolean)
+      const unknownIds = (workerPauseReport?.timedOut ?? []).map(item => item.taskId).filter(Boolean)
+      const workerTaskIds = (workerChannel.workers?.() ?? []).map(worker => worker.taskId).filter(Boolean)
       const replayVerdict = evaluateHibernateReplay({
         unknownTasks: unknownIds,
         wouldReplay: [...pendingIds, ...workerTaskIds],
@@ -1167,7 +1167,7 @@ export function createDshModeController(options = {}) {
     if (!watchdogOwnership.currentOwner) watchdogOwnership.acquire(`main:${process.pid}`)
     initializing = (async () => {
       try {
-        const channelStart = await Promise.resolve().then(() => workerChannel.start()).catch((error) => ({ ok: false, code: error?.code ?? 'listen-failed' }))
+        const channelStart = await Promise.resolve().then(() => workerChannel.start()).catch(error => ({ ok: false, code: error?.code ?? 'listen-failed' }))
         if (channelStart?.ok !== true) audit('dsh-mode-worker-channel-failed', channelStart)
         // The daemon watches the Electron main process. Plain-node runs (unit
         // tests, CI) opt in explicitly so they never leave detached daemons
@@ -1185,8 +1185,8 @@ export function createDshModeController(options = {}) {
             process.env.JIAOSHOUJIA_MODE = 'standard'
             state.phase = 'degraded'
             state.lastError = 'watchdog-recovered-after-crash'
-            workbench.setItems((recovery.results ?? []).filter((row) => row.ok !== true)
-              .map((row) => ({ id: `recovery:${row.pid ?? 'unknown'}`, reason: row.code ?? 'recovery-incomplete' })))
+            workbench.setItems((recovery.results ?? []).filter(row => row.ok !== true)
+              .map(row => ({ id: `recovery:${row.pid ?? 'unknown'}`, reason: row.code ?? 'recovery-incomplete' })))
             audit('dsh-mode-watchdog-recovery', { recovery, policy: crashPolicy })
             externalWatchdog.clearRecovery()
           } else {
@@ -1258,9 +1258,9 @@ export function createDshModeController(options = {}) {
    * candidates. A missing selection is a deny, never an implicit "all apps".
    */
   function selectSelectedExternalCandidates(rows, options = {}) {
-    const shaped = (Array.isArray(rows) ? rows : []).map((row) => shapeFreezeRow(row, platform))
+    const shaped = (Array.isArray(rows) ? rows : []).map(row => shapeFreezeRow(row, platform))
     const selectedKeys = freezeSelections.map(selectionKey)
-    const neverFreezeKeys = freezeSelections.filter((item) => item.neverFreeze === true).map(selectionKey)
+    const neverFreezeKeys = freezeSelections.filter(item => item.neverFreeze === true).map(selectionKey)
     const dependencyPids = [...protectedAncestors(shaped, process.pid)]
     const enumeration = enumerateCandidates(shaped, {
       selectedKeys,
@@ -1274,7 +1274,7 @@ export function createDshModeController(options = {}) {
     const denied = []
     for (const row of enumeration.selectable) {
       const key = selectionKey({ image: row.image, pathHash: row.pathHash })
-      const selection = freezeSelections.find((item) => selectionKey(item) === key)
+      const selection = freezeSelections.find(item => selectionKey(item) === key)
       const verdict = freezePolicy.evaluate({ action: 'freeze', selection, caller: 'main' })
       if (verdict.allowed) candidates.push({ ...row, reason: 'selected-freeze' })
       else denied.push({ pid: row.pid, image: row.image, reason: verdict.reason })
@@ -1288,7 +1288,7 @@ export function createDshModeController(options = {}) {
     try {
       const rows = await readRows()
       for (const image of ['explorer.exe', 'dwm.exe']) {
-        const row = rows.find((item) => normalizeImage(item?.name) === image)
+        const row = rows.find(item => normalizeImage(item?.name) === image)
         if (!row) continue
         const result = await runHelper('responsive', [row.pid], { timeout: 3000 })
         if (result.responding === false) return `auto-rollback:${image.replace('.exe', '')}-unresponsive`
@@ -1318,7 +1318,7 @@ export function createDshModeController(options = {}) {
     const afterFreezeCount = (() => { try { return suspendedCount(loadJournal()) } catch { return 0 } })()
     lastUnselectedExecutions = unselectedExecutions(
       freezeSelections.map(selectionKey),
-      lastCandidates.filter((item) => item.reason === 'selected-freeze'),
+      lastCandidates.filter(item => item.reason === 'selected-freeze'),
     )
     lastFreezeClosure = evaluateFreezeClosure({
       supportedFreezes: beforeFreezeCount,
@@ -1435,14 +1435,14 @@ export function createDshModeController(options = {}) {
           live = { pid: Number(inspected.pid ?? entry.pid), startTicks: String(inspected.startTicks ?? ''), image: String(inspected.image ?? '') }
         } catch (inspectError) {
           if (inspectError?.code !== 'process-not-found') {
-            journal.entries = journal.entries.filter((item) => item !== entry)
+            journal.entries = journal.entries.filter(item => item !== entry)
             saveJournal(journal)
             return { ok: false, failed: { pid: entry.pid, error: inspectError?.code ?? 'inspect-failed' }, done, timings, skipped }
           }
         }
         const rechecked = recheckTarget({ entry, live, platform })
         if (!rechecked.ok) {
-          journal.entries = journal.entries.filter((item) => item !== entry)
+          journal.entries = journal.entries.filter(item => item !== entry)
           saveJournal(journal)
           skipped.push({ pid: entry.pid, code: rechecked.code, action: classifyMismatch(rechecked.code).action })
           continue
@@ -1597,11 +1597,11 @@ export function createDshModeController(options = {}) {
             prioritized = await applyDshPriorities(rows, operationId)
             if (!prioritized.ok) throw errorFrom('dsh-priority-failed', JSON.stringify(prioritized.failed), { prioritized })
           }
-          const cooperativePids = new Set((workerPause?.paused ?? []).map((item) => Number(item.pid)))
+          const cooperativePids = new Set((workerPause?.paused ?? []).map(item => Number(item.pid)))
           const managedHibernate = platform === 'win32'
             ? selectHibernateCandidates(rows, { managedProfiles: stopped?.managedProfiles ?? [] })
-                .filter((row) => row.reason === 'remaining-fang-worker')
-                .filter((row) => !cooperativePids.has(Number(row.pid)))
+              .filter(row => row.reason === 'remaining-fang-worker')
+              .filter(row => !cooperativePids.has(Number(row.pid)))
             : []
           let selectedExternal = []
           if (platform === 'win32') {
@@ -1623,12 +1623,12 @@ export function createDshModeController(options = {}) {
           for (const row of [...managedHibernate, ...selectedExternal]) byPid.set(Number(row.pid), row)
           const candidates = target === 'performance'
             ? (platform === 'darwin'
-                ? selectDarwinPerformanceCandidates(rows)
-                : selectPerformanceCandidates(rows, { thresholdMB, include, exclude, systemAllowlist }))
+              ? selectDarwinPerformanceCandidates(rows)
+              : selectPerformanceCandidates(rows, { thresholdMB, include, exclude, systemAllowlist }))
             : (platform === 'darwin'
-                ? selectDarwinHibernateCandidates(rows, { managedProfiles: stopped?.managedProfiles ?? [] })
-                : [...byPid.values()])
-          lastCandidates = candidates.map((row) => ({ pid: row.pid, image: row.name, pathHash: row.pathHash ?? null, workingSetMB: row.workingSetMB, reason: row.reason }))
+              ? selectDarwinHibernateCandidates(rows, { managedProfiles: stopped?.managedProfiles ?? [] })
+              : [...byPid.values()])
+          lastCandidates = candidates.map(row => ({ pid: row.pid, image: row.name, pathHash: row.pathHash ?? null, workingSetMB: row.workingSetMB, reason: row.reason }))
           progress.total = candidates.length
           let probes = 0
           applied = await applyCandidates(candidates, operationId, {
@@ -1645,7 +1645,7 @@ export function createDshModeController(options = {}) {
           })
           lastUnselectedExecutions = unselectedExecutions(
             freezeSelections.map(selectionKey),
-            lastCandidates.filter((item) => item.reason === 'selected-freeze'),
+            lastCandidates.filter(item => item.reason === 'selected-freeze'),
           )
         }
         const lag = stopLag()

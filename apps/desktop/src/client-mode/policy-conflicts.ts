@@ -14,8 +14,8 @@ export function detectPolicyConflicts(policy) {
       if (a.effect === b.effect) continue
       const aKeys = Object.keys(a.match ?? {})
       const bKeys = Object.keys(b.match ?? {})
-      const compatible = aKeys.every((key) => !bKeys.includes(key) || a.match[key] === b.match[key])
-      const reverseCompatible = bKeys.every((key) => !aKeys.includes(key) || a.match[key] === b.match[key])
+      const compatible = aKeys.every(key => !bKeys.includes(key) || a.match[key] === b.match[key])
+      const reverseCompatible = bKeys.every(key => !aKeys.includes(key) || a.match[key] === b.match[key])
       const windowOverlap = windowsOverlap(a.window, b.window)
       if (compatible && reverseCompatible && windowOverlap) {
         conflicts.push({ left: a.id, right: b.id, action: a.action, effects: [a.effect, b.effect] })

@@ -14,9 +14,9 @@ export function evaluateRecoveryMatrix(results) {
     if (!item?.id) continue
     byId.set(String(item.id), { id: String(item.id), status: item.status === 'pass' ? 'pass' : item.status === 'fail' ? 'fail' : 'not-run', evidence: item.evidence ?? null })
   }
-  const cells = REQUIRED_RECOVERY_SCENARIOS.map((id) => byId.get(id) ?? { id, status: 'not-run', evidence: null })
-  const gaps = cells.filter((cell) => cell.status !== 'pass').map((cell) => `${cell.id}:${cell.status}`)
-  return { ok: gaps.length === 0, cells, gaps, passed: cells.filter((cell) => cell.status === 'pass').length, total: cells.length }
+  const cells = REQUIRED_RECOVERY_SCENARIOS.map(id => byId.get(id) ?? { id, status: 'not-run', evidence: null })
+  const gaps = cells.filter(cell => cell.status !== 'pass').map(cell => `${cell.id}:${cell.status}`)
+  return { ok: gaps.length === 0, cells, gaps, passed: cells.filter(cell => cell.status === 'pass').length, total: cells.length }
 }
 
 export function renderRecoveryMatrix(result) {

@@ -82,9 +82,9 @@ export function createV26Hub(): TrainHub {
     }
     // The blocklist must refuse system services even when they are declared.
     const refused = SYSTEM_SERVICE_BLOCKLIST
-      .map((name) => ({ name, plan: controller.planPause(name) }))
-      .filter((item) => item.plan.ok !== true)
-      .map((item) => ({ name: item.name, code: item.plan.code ?? null }))
+      .map(name => ({ name, plan: controller.planPause(name) }))
+      .filter(item => item.plan.ok !== true)
+      .map(item => ({ name: item.name, code: item.plan.code ?? null }))
     return {
       declaredSource: source,
       declaredCount: Array.isArray(declared) ? declared.length : 0,
@@ -95,7 +95,7 @@ export function createV26Hub(): TrainHub {
       blocklistSize: SYSTEM_SERVICE_BLOCKLIST.length,
       // Derived, never asserted: true only if a service was actually accepted as
       // paused by the guard (which requires a real "paused" readback).
-      pausedAnything: rows.some((row) => row.guardAccepted === true && row.readback === 'paused'),
+      pausedAnything: rows.some(row => row.guardAccepted === true && row.readback === 'paused'),
       at: ctx.now,
     }
   }
@@ -114,7 +114,7 @@ export function createV26Hub(): TrainHub {
       // system service, nothing was paused — AND at least one real service was
       // actually probed. "Nothing declared" exercises no readback, so it must not
       // be reported as a passing capability.
-      const guardBroken = snapshot.rows.some((row) => row.readback !== 'paused' && row.guardAccepted === true)
+      const guardBroken = snapshot.rows.some(row => row.readback !== 'paused' && row.guardAccepted === true)
       const blocklistBroken = snapshot.blocklisted.length !== snapshot.blocklistSize
       const probed = snapshot.probeState === 'probed'
       return {

@@ -32,6 +32,6 @@ export function planUninstall(input = {}) {
 
 export function scanLeftovers(paths = [], known = []) {
   const knownSet = new Set((Array.isArray(known) ? known : []).map(String))
-  const leftovers = (Array.isArray(paths) ? paths : []).map(String).filter((path) => !knownSet.has(path))
+  const leftovers = (Array.isArray(paths) ? paths : []).map(String).filter(path => !knownSet.has(path))
   return { leftovers, clean: leftovers.length === 0 }
 }

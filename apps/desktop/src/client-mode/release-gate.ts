@@ -21,7 +21,7 @@ export function evaluateReleaseGate(evidence = {}) {
     else if (typeof value === 'string') items.push({ item, status: 'pass', evidence: value })
     else items.push({ item, status: 'fail', code: 'missing-evidence' })
   }
-  const failed = items.filter((entry) => entry.status !== 'pass').map((entry) => entry.item)
+  const failed = items.filter(entry => entry.status !== 'pass').map(entry => entry.item)
   return {
     pass: failed.length === 0,
     items,

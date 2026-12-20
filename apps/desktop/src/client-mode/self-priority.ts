@@ -35,7 +35,7 @@ export function assertSelfTarget(input = {}) {
 
 export function verifySelfPriority(input = {}) {
   const { expected, readback } = input
-  const canon = (value) => String(value).toLowerCase().replace(/[^a-z]/g, '')
+  const canon = value => String(value).toLowerCase().replace(/[^a-z]/g, '')
   if (!SELF_PRIORITY_LEVELS.includes(expected)) return { ok: false, code: 'invalid-priority' }
   if (typeof readback !== 'string') return { ok: false, code: 'priority-unverified' }
   if (canon(readback) !== canon(expected)) {

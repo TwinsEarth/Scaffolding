@@ -21,7 +21,7 @@ export async function collectMemory(options = {}) {
 
   try {
     const rows = await readProcesses?.()
-    processes = (Array.isArray(rows) ? rows : []).map((row) => ({
+    processes = (Array.isArray(rows) ? rows : []).map(row => ({
       pid: Number(row.pid),
       image: String(row.image ?? ''),
       ...createMemorySnapshot(row).metrics,
