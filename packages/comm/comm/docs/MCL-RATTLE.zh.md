@@ -1,6 +1,6 @@
 # Scaffold 主通讯层（MCL）与 Rattle 信任门禁设计
 
-- 适用产品版本：TwinsEarth Harness **3.1.3**（上游基座 `dsh-v0.3.0-rc.4` / commit `22a53e17f6b4c38096bfa655da76c46f2f9887b3`）
+- 适用产品版本：TwinsEarth Harness **3.1.5**（上游基座 `dsh-v0.3.0-rc.5` / commit `42235f1263a2e7bd2e07617d27f498dcbb77a261`）
 - 新增包：`packages/comm/comm`，包名 `@deepseek-ai/dsh-comm`，Cordis 服务 `ctx.comm`
 - 上游补丁集合：保持 v3.1.1 已落地的独立共存改造（安装目录 `TwinsEarth Harness`、数据目录 `TwinsEarth Harness` / `.Scaffold`、NSIS GUID 独立）不变
 

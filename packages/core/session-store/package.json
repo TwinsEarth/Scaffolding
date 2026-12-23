@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-session-store",
   "description": "Event-sourced session store for the DeepSeek Harness: the plugin that provides ctx.sessions",
-  "version": "3.1.3",
+  "version": "3.1.5",
   "publishConfig": {
     "access": "public"
   },

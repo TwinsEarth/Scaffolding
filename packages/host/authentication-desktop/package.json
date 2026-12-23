@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-host-authentication-desktop",
   "description": "Desktop private-channel authentication provider",
-  "version": "3.1.3",
+  "version": "3.1.5",
   "publishConfig": { "access": "public" },
   "repository": {
     "type": "git",

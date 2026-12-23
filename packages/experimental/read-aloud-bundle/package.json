@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-read-aloud-bundle",
   "description": "Experimental read-aloud of assistant replies with DeepSeek cloud speech synthesis",
-  "version": "3.1.3",
+  "version": "3.1.5",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

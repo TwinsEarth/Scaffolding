@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-session-data-persisted",
   "description": "Persisted SessionData service (ctx.sessionData): in-memory Session logs stored through the mounted session persistence backend",
-  "version": "3.1.3",
+  "version": "3.1.5",
   "publishConfig": {
     "access": "public"
   },

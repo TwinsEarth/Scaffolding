@@ -92,7 +92,8 @@ describe('installer preparation preserves application dependencies', () => {
       })
       const appInfo = new AppInfo(metadataPackager, undefined)
       expect(appInfo.companyName).toBe('Hangzhou DeepSeek Artificial Intelligence Co., Ltd.')
-      expect(appInfo.copyright).toBe(`Copyright © ${new Date().getFullYear()} DeepSeek Harness`)
+      expect(config.productName).toBe(platform === 'darwin' ? 'TwinsEarth Harness' : 'DeepSeek Harness')
+      expect(appInfo.copyright).toBe(`Copyright © ${new Date().getFullYear()} ${platform === 'darwin' ? 'TwinsEarth Harness' : 'DeepSeek Harness'}`)
       if (platform === 'win32') {
         expect(expandMacro(config.nsis.uninstallDisplayName, null, appInfo, {}, false)).toBe('TwinsEarth Harness')
         expect(config.nsis.installerLanguages).toEqual(readInstallerLocales().map(locale => locale.id))
