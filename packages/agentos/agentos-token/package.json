@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-token",
   "description": "AgentOS Token Intelligence: human-confirmed policy store, Token reservation ledger, model router, context compactor, and TokenGate",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "publishConfig": {
     "access": "public"
   },

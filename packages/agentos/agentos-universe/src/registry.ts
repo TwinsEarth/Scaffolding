@@ -205,6 +205,14 @@ export class AdoptionRegistry {
   }
 
   /**
+   * Clear the persisted main Agent session id (called when the bound main session leaves the Universe).
+   * @returns void.
+   */
+  clearMainSessionId(): void {
+    this.store.db.prepare('DELETE FROM agentos_kv WHERE key = ?').run('mainSessionId')
+  }
+
+  /**
    * Read the persisted main Agent session id.
    * @returns main session id or undefined.
    */

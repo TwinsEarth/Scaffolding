@@ -302,6 +302,14 @@ describe('AgentOsRuntime host integration (Decisions 1-2, 9)', () => {
     await vi.waitFor(() => {
       expect(rt.universeView(main)?.status).toBe('unadopted')
     })
+    // v3.2.5 G2 regression: after leaving, the old main session must no longer be governed and routine
+    // tools must stop asking for G2 user approval (workspace-write delegates to host policy).
+    expect(rt.controller.getMainSessionId()).toBeUndefined()
+    expect(rt.controller.isMainSession(String(main.id))).toBe(false)
+    expect(rt.controller.isGovernedSession(String(main.id))).toBe(false)
+    const afterLeave = rt.evaluateToolCall('bash', { command: 'ls -la' }, String(main.id), 'inv-after-leave')
+    expect(afterLeave.kind).not.toBe('ask')
+    expect(afterLeave.kind).toBe('allow')
     expect(rt.audit.verifyChain().ok).toBe(true)
   })
 })

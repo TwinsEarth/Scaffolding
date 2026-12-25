@@ -534,6 +534,10 @@ export class UniverseController {
     const leaveRev = this.nextRevision(sessionId)
     this.emitAppend(sessionId, 'universe/leave', { adoptionId, reason, revision: leaveRev })
     const unadopted = this.persistStatus(sessionId, { ...base, missionId: undefined, resumeError: undefined }, 'unadopted')
+    // Leaving the globally bound main session must release the hidden main-session marker; otherwise the old session stays
+    // classified as governed forever and every later confirm-classified tool keeps asking for G2 even after switching back to
+    // workspace-write. Leaving a child session keeps the main binding for other active children.
+    if (this.registry.getMainSessionId() === sessionId) this.registry.clearMainSessionId()
     this.emitStatus(sessionId, unadopted, 'unadopted')
     this.audit.append('universe.leave', { sessionId, adoptionId, reason, preservedLogs: true }, 'main-agent', this.now())
     if (explicitUserAction) this.host?.onExplicitLeave?.(sessionId)

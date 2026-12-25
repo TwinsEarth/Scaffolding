@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos",
   "description": "Scaffold AgentOS host plugin: main-agent governance, Token intelligence, Universe policy gate, sandbox sinks, TaskMesh, AgentNet, Personal Agent Mesh control plane and the Agent Universe permission preset",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "publishConfig": {
     "access": "public"
   },

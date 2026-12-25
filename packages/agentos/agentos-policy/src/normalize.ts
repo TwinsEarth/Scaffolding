@@ -49,6 +49,20 @@ const PARAM_PATH_KEYS = [
   'outputPath', 'workdir', 'workingDirectory', 'cwd',
 ]
 
+function collectPatchPaths(patch: unknown): string[] {
+  if (typeof patch !== 'string') return []
+  const paths: string[] = []
+  const header = /^\*\*\* (?:Add|Update|Delete) File:[ \t]*(.+?)[ \t]*$/gmu
+  const move = /^\*\*\* Move to:[ \t]*(.+?)[ \t]*$/gmu
+  for (const pattern of [header, move]) {
+    for (const match of patch.matchAll(pattern)) {
+      const target = match[1]
+      if (target !== undefined && target.length > 0) paths.push(target)
+    }
+  }
+  return paths
+}
+
 function collectTargetPaths(params: Record<string, unknown>): string[] {
   const found: string[] = []
   for (const key of PARAM_PATH_KEYS) {
@@ -63,6 +77,8 @@ function collectTargetPaths(params: Record<string, unknown>): string[] {
       }
     }
   }
+  // apply_patch carries file targets inside the patch body rather than dedicated path parameters.
+  found.push(...collectPatchPaths(params['input']), ...collectPatchPaths(params['patch']))
   return found
 }
 

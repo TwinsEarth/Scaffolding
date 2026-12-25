@@ -134,6 +134,9 @@ Function un.CleanData
   ClearErrors
   StrCpy $UnTarget "$APPDATA\${PRODUCT_FILENAME}"
   Call un.RemoveData
+  ; Scaffold stores Electron user data in its own fixed directory (main.ts SCAFFOLD_USER_DATA_DIR_NAME), not PRODUCT_FILENAME.
+  StrCpy $UnTarget "$APPDATA\${SCAFFOLD_USER_DATA_DIR_NAME}"
+  Call un.RemoveData
   !ifdef APP_PACKAGE_NAME
     ; Electron derives user data from the package name; a scoped name nests it one directory deeper.
     StrCpy $UnTarget "$APPDATA\${APP_PACKAGE_NAME}"

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-experimental-cot-translation-bundle",
   "description": "Experimental machine translation of expanded reasoning",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

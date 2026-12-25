@@ -104,7 +104,7 @@ describe('Policy classifier and UniversePolicyGate (Decisions 2, 3, 4, 5, 7)', (
     const g1 = gate.authorizeExecution(req('write', { path: 'src/index.ts' }, { cwd: process.cwd() }))
     expect(g1.allowed).toBe(true)
 
-    const base = req('bash', { command: 'ls -la' }, { invocationId: 'inv-confirm-1' })
+    const base = req('bash', { command: 'rm -rf build' }, { invocationId: 'inv-confirm-1' })
     const first = gate.authorizeExecution(base)
     expect(first.allowed).toBe(false)
     if (first.allowed || first.approvalToken === undefined) throw new AgentOsError('AGENTOS_POLICY_CONFIRMATION_REQUIRED', 'expected confirmation token')
@@ -127,13 +127,75 @@ describe('Policy classifier and UniversePolicyGate (Decisions 2, 3, 4, 5, 7)', (
     if (!replay.allowed) expect(replay.code).toBe('AGENTOS_APPROVAL_ALREADY_USED')
 
     // Expiry: a fresh token expires after TTL.
-    const expReq = req('bash', { command: 'ls expired' }, { invocationId: 'inv-exp-1' })
+    const expReq = req('bash', { command: 'rm -rf expired' }, { invocationId: 'inv-exp-1' })
     const expFirst = gate.authorizeExecution(expReq)
     if (expFirst.allowed || expFirst.approvalToken === undefined) throw new AgentOsError('AGENTOS_POLICY_CONFIRMATION_REQUIRED', 'expected expiry token')
     now += 200_000
     const expired = gate.authorizeExecution(expReq, expFirst.approvalToken)
     expect(expired.allowed).toBe(false)
     if (!expired.allowed) expect(expired.code).toBe('AGENTOS_APPROVAL_EXPIRED')
+  })
+
+  it('v3.2.5 G2 regression: routine read/edit/shell tools are G0/G1 while delete, outside-workspace and unknown stay fail-closed G2', () => {
+    const audit = new AuditLedger({ directory: join(makeDir('pol-reg-'), 'audit') })
+    const gate = new UniversePolicyGate({ audit })
+    const cwd = makeDir('pol-reg-cwd-')
+
+    // Routine read-only/UI tools used to fall through to unknown.fail-closed-g2.
+    for (const [tool, params] of [
+      ['todo_write', { todos: [] }],
+      ['web_fetch', { url: 'https://example.test' }],
+      ['skill', { name: 'demo' }],
+      ['present', { files: [{ path: 'README.md' }] }],
+      ['ask_user_question', { questions: [] }],
+    ] as [string, Record<string, unknown>][]) {
+      const d = gate.evaluate(req(tool, params, { cwd }))
+      expect(d.kind, tool).toBe('allow')
+      expect(d.riskLevel, tool).toBe('G0')
+      expect(d.ruleId, tool).not.toBe('unknown.fail-closed-g2')
+    }
+
+    // Routine workspace shell/commands.
+    for (const command of ['ls -la', 'cat package.json', 'mkdir -p src/new-dir', 'pnpm --filter demo test', 'npm run lint']) {
+      const d = gate.evaluate(req('bash', { command }, { cwd }))
+      expect(d.kind, command).toBe('allow')
+      expect(d.ruleId, command).not.toBe('unknown.fail-closed-g2')
+    }
+    expect(gate.evaluate(req('bash', { command: 'ls -la' }, { cwd })).riskLevel).toBe('G0')
+    expect(gate.evaluate(req('bash', { command: 'mkdir -p src/new-dir' }, { cwd })).riskLevel).toBe('G1')
+
+    // apply_patch and str_replace_editor inside the workspace are G1 edits.
+    const insidePatch = '*** Begin Patch\n*** Add File: src/a.ts\n+export const a = 1\n*** End Patch'
+    const patchInside = gate.evaluate(req('apply_patch', { input: insidePatch }, { cwd }))
+    expect(patchInside.kind).toBe('allow')
+    expect(patchInside.riskLevel).toBe('G1')
+
+    const editInside = gate.evaluate(req('str_replace_editor', { command: 'create', path: 'src/b.ts', file_text: 'x' }, { cwd }))
+    expect(editInside.kind).toBe('allow')
+    expect(editInside.riskLevel).toBe('G1')
+
+    // Guardrails stay intact: deletions, writes outside workspace, sensitive reads and unknown actions still need G2.
+    const deletePatch = '*** Begin Patch\n*** Delete File: src/a.ts\n*** End Patch'
+    const patchDelete = gate.evaluate(req('apply_patch', { input: deletePatch }, { cwd }))
+    expect(patchDelete.kind).toBe('confirm')
+    expect(patchDelete.riskLevel).toBe('G2')
+
+    const outsidePatch = `*** Begin Patch\n*** Add File: ${join(cwd, '..', 'escape.txt')}\n+x\n*** End Patch`
+    const patchOutside = gate.evaluate(req('apply_patch', { input: outsidePatch }, { cwd }))
+    expect(patchOutside.kind).toBe('confirm')
+    expect(patchOutside.riskLevel).toBe('G2')
+
+    const editOutside = gate.evaluate(req('str_replace_editor', { command: 'create', path: '../escape.txt', file_text: 'x' }, { cwd }))
+    expect(editOutside.kind).toBe('confirm')
+    expect(editOutside.riskLevel).toBe('G2')
+
+    for (const command of ['cat .env', 'cat ../secret.txt', 'cat /etc/passwd', 'ls; rm -rf src', 'mkdir -p ../escape', 'bash -c unknown']) {
+      const d = gate.evaluate(req('bash', { command }, { cwd }))
+      expect(d.kind, command).not.toBe('allow')
+    }
+    const unknown = gate.evaluate(req('mystery_side_effect_tool', {}, { cwd }))
+    expect(unknown.kind).toBe('confirm')
+    expect(unknown.ruleId).toBe('unknown.fail-closed-g2')
   })
 
   it('Decision 7: unknown-source plugin installs denied (AGENTOS_PLUGIN_UNKNOWN_SOURCE), pre-approved allowed through install gate', () => {

@@ -236,7 +236,7 @@ export function buildTeamOpenApiDocument(): Record<string, unknown> {
     openapi: '3.1.0',
     info: {
       title: 'TeamAgent HTTP API',
-      version: '3.2.4',
+      version: '3.2.5',
       description: 'Team-level AI coding agent fleet collaboration control plane. Mutating requests require a session token and project capability checks.',
     },
     servers: [{ url: '/' }],

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-memory",
   "description": "AgentOS Agent Memory: layered working and long-term memory, security isolation, write pipeline, retrieval, context assembly, lifecycle management, evolution and rebuildable file/index storage",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "publishConfig": {
     "access": "public"
   },

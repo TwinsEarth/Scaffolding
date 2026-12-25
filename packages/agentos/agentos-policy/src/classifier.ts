@@ -68,6 +68,107 @@ const FIAT_TOOL = /(payment|pay_fiat|withdraw|cashout|bank_transfer|alipay|wecha
 
 const GIT_SAFE = /^(?:git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|fetch)|git\s+add\b|git\s+commit\b)/iu
 
+const SHELL_CONTROL_CHARS = /[;&|<>`$()\\"'!{}\[\]*\n\r]/u
+const SENSITIVE_READ_BASENAME = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.git-credentials|id_rsa|id_ed25519|credentials|secrets?)(?:\..*)?$/iu
+const SENSITIVE_READ_PATH = /(?:^|[\\/])\.(?:ssh|aws|gnupg)(?:[\\/]|$)|(?:^|[\\/])(?:id_rsa|id_ed25519|privatekey\.pem)(?:[\\/]|$)/iu
+const READONLY_SHELL_COMMANDS = new Set([
+  'ls', 'pwd', 'cat', 'head', 'tail', 'wc', 'stat', 'file', 'du', 'df',
+  'which', 'uname', 'date', 'whoami', 'echo', 'basename', 'dirname',
+])
+const WORKSPACE_MUTATE_SHELL_COMMANDS = new Set(['mkdir', 'touch'])
+
+function safeShellToken(token: string): boolean {
+  if (token.length === 0) return false
+  if (token.startsWith('-')) return /^--?[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(token)
+  if (/^[A-Za-z]:/u.test(token) || token.startsWith('/') || token.startsWith('~') || token.includes('://')) return false
+  if (token.split(/[\\/]/u).includes('..')) return false
+  return /^[\w./@+=%:-]+$/u.test(token)
+}
+
+function simpleShellTokens(command: string): string[] | undefined {
+  if (SHELL_CONTROL_CHARS.test(command)) return undefined
+  const tokens = command.split(/\s+/u).filter(token => token.length > 0)
+  if (tokens.length === 0) return undefined
+  return tokens.every(safeShellToken) ? tokens : undefined
+}
+
+function hasSensitiveReadTarget(tokens: readonly string[]): boolean {
+  for (const token of tokens) {
+    if (token.startsWith('-')) continue
+    if (SENSITIVE_READ_BASENAME.test(token) || SENSITIVE_READ_PATH.test(token)) return true
+  }
+  return false
+}
+
+/** Read-only local shell command: ls/cat/echo etc. with no metacharacters and only workspace-relative targets. */
+function isReadOnlyShellCommand(command: string): boolean {
+  const tokens = simpleShellTokens(command)
+  if (tokens === undefined) return false
+  const head = tokens[0]
+  if (head === undefined || !READONLY_SHELL_COMMANDS.has(head)) return false
+  const rest = tokens.slice(1)
+  if (head === 'tail' && rest.some(token => token === '-f' || token === '--follow' || token === '-F')) return false
+  if (head !== 'echo' && head !== 'pwd' && head !== 'uname' && head !== 'whoami' && head !== 'date' && hasSensitiveReadTarget(rest)) {
+    return false
+  }
+  // `cat` with no file argument reads stdin and can block; require an explicit file.
+  if (head === 'cat' && !rest.some(token => !token.startsWith('-'))) return false
+  return true
+}
+
+/** Routine non-destructive workspace shell mutations (mkdir/touch) inside cwd with no shell metacharacters. */
+function isWorkspaceMutateShellCommand(command: string): boolean {
+  const tokens = simpleShellTokens(command)
+  if (tokens === undefined) return false
+  const head = tokens[0]
+  if (head === undefined || !WORKSPACE_MUTATE_SHELL_COMMANDS.has(head)) return false
+  const rest = tokens.slice(1)
+  const paths = rest.filter(token => !token.startsWith('-'))
+  if (paths.length === 0) return false
+  if (head === 'mkdir') {
+    const badFlag = rest.some(token => token.startsWith('-') && !/^(?:-[pv]+|--parents|--verbose)$/u.test(token))
+    if (badFlag) return false
+  } else if (head === 'touch') {
+    const badFlag = rest.some(token => token.startsWith('-') && !/^(?:-[acm]+|--no-create|--no-dereference)$/u.test(token))
+    if (badFlag) return false
+  }
+  return !hasSensitiveReadTarget(paths)
+}
+
+/** Package-manager/build/test commands that stay safe in G1 when restricted to known benign subcommands. */
+function isBenignPackageManagerCommand(command: string): boolean {
+  const tokens = simpleShellTokens(command)
+  if (tokens === undefined) return false
+  const [head, ...rest] = tokens
+  if (head === 'pnpm') {
+    let index = 0
+    if (rest[0] === '--filter') {
+      const filter = rest[1]
+      if (filter === undefined || !/^[\w@/.-]+(?:\.\.\.)?$/u.test(filter)) return false
+      index = 2
+    } else if (rest[0]?.startsWith('--filter=')) {
+      index = 1
+    }
+    const subcommand = rest[index]
+    return subcommand !== undefined && ['test', 'build', 'lint', 'typecheck', 'install'].includes(subcommand)
+  }
+  if (head === 'npm') {
+    if (rest[0] === 'test' || rest[0] === 'ci' || rest[0] === 'install') return true
+    return rest[0] === 'run' && /^(?:test|build|lint|typecheck|format)(?::[\w-]+)?$/u.test(rest[1] ?? '')
+  }
+  if (head === 'node' || head === 'vitest') return true
+  return false
+}
+
+function patchTextOf(params: Record<string, unknown>): string {
+  const input = params['input']
+  if (typeof input === 'string') return input
+  const patch = params['patch']
+  return typeof patch === 'string' ? patch : ''
+}
+
+const PATCH_DELETE_DIRECTIVE = /^\*\*\* Delete File:/mu
+
 function extractPackageNamesFromInstall(command: string): string[] {
   const match = command.match(/(?:npm|pnpm|yarn|bun)\s+(?:install|i|add)\s+([^;&|]+)/iu)
   if (match === null || match[1] === undefined) return []
@@ -294,7 +395,8 @@ export function classifyDeterministic(normalized: NormalizedAction, context: Cla
   // G2: deleting existing files, writing outside workspace, permission/security changes, unknown side-effect tools.
   const isDeleteTool = /^(?:delete|delete_file|remove_file|fs_delete|unlink|rmdir)$/iu.test(tool)
   const isDeleteCmd = /(?:^|[;&|\s])(rm|rmdir|del|erase|remove-item|unlink)\s+/iu.test(cmd) && !/rm\s+--help/iu.test(cmd)
-  if (isDeleteTool || isDeleteCmd) {
+  const isDeletePatch = tool === 'apply_patch' && PATCH_DELETE_DIRECTIVE.test(patchTextOf(params))
+  if (isDeleteTool || isDeleteCmd || isDeletePatch) {
     return decision(normalized, version, {
       kind: 'confirm',
       riskLevel: 'G2',
@@ -328,12 +430,19 @@ export function classifyDeterministic(normalized: NormalizedAction, context: Cla
 
   // G0: read-only, search, analysis, lint/typecheck/format-check, tests.
   const readOnlyTools = new Set([
-    'read', 'read_file', 'fs_read', 'glob', 'grep', 'search', 'list', 'list_dir',
+    'read', 'read_file', 'fs_read', 'read_image', 'glob', 'grep', 'search', 'list', 'list_dir',
     'status', 'analyze', 'lint', 'typecheck', 'format_check', 'test',
     'token_intelligence_status', 'token_intelligence_plan', 'fleet_status', 'task_get', 'task_list',
-    'web_search',
+    'web_search', 'web_fetch', 'skill', 'present', 'todo_write', 'ask_user_question',
+    'list_workspace', 'list_agents', 'list_session', 'list_host', 'list_mcp_resources',
+    'list_mcp_resource_templates', 'list_subagent_models', 'get_goal', 'team_task_get', 'team_task_list',
+    'job_list', 'job_output', 'session_search', 'session_event_read', 'session_event_search',
+    'session_event_trace', 'session_trace', 'schedule_list', 'schedule_view', 'lsp',
   ])
-  if (readOnlyTools.has(tool) || GIT_SAFE.test(cmd) && /git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|fetch)/iu.test(cmd)) {
+  const readOnlyShell = isReadOnlyShellCommand(cmd.trim())
+  if (readOnlyTools.has(tool)
+    || readOnlyShell
+    || GIT_SAFE.test(cmd) && /git\s+(?:status|log|diff|show|branch|rev-parse|ls-files|fetch)/iu.test(cmd)) {
     return decision(normalized, version, {
       kind: 'allow',
       riskLevel: 'G0',
@@ -357,15 +466,13 @@ export function classifyDeterministic(normalized: NormalizedAction, context: Cla
   // G1: ordinary workspace edits, local non-destructive git, builds, ordinary dependency install.
   const workspaceEditTools = new Set([
     'write', 'write_file', 'fs_write', 'edit', 'edit_file', 'str_replace',
+    'str_replace_editor', 'apply_patch',
     'build', 'format', 'install_deps',
   ])
   const cmdTrim = cmd.trim()
-  const benignCmd = new RegExp(
-    '^(?:pnpm\\s+(?:test|build|lint|typecheck|install)\\b' +
-    '|npm\\s+(?:run\\s+(?:testbuild|lint)|test|ci|install' +
-    ')\\b|node\\b|vitest\\b|tsc\\b|git\\s+(?:add|commit)\\b)',
-    'iu',
-  ).test(cmdTrim)
+  const benignCmd = /^git\s+(?:add|commit)\b/iu.test(cmdTrim)
+    || isWorkspaceMutateShellCommand(cmdTrim)
+    || isBenignPackageManagerCommand(cmdTrim)
   const benignTool = workspaceEditTools.has(tool) || benignCmd
   if (benignTool) {
     const nonWorkspace = normalized.targetRealpaths.some(path => !isPathInside(normalized.cwdRealpath, path))

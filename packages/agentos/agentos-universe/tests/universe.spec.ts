@@ -220,6 +220,30 @@ describe('UniverseController admission, lifecycle, ACL & tools (Decisions 1, 2, 
     expect(h.audit.verifyChain().ok).toBe(true)
   })
 
+  it('v3.2.5 G2 regression: explicit leave clears the global mainSessionId so the old main session is no longer governed', async () => {
+    const h = makeUniverse()
+    await h.controller.enter('main-leave-session', { role: 'main' })
+    expect(h.controller.getMainSessionId()).toBe('main-leave-session')
+    expect(h.controller.isMainSession('main-leave-session')).toBe(true)
+    expect(h.controller.isGovernedSession('main-leave-session')).toBe(true)
+
+    h.controller.leave('main-leave-session', 'user command', true)
+
+    expect(h.controller.getMainSessionId()).toBeUndefined()
+    expect(h.controller.isMainSession('main-leave-session')).toBe(false)
+    expect(h.controller.isGovernedSession('main-leave-session')).toBe(false)
+    expect(h.controller.routePreStep('main-leave-session', [userMsg('after leave')])).toEqual({ action: 'next' })
+    expect(h.audit.verifyChain().ok).toBe(true)
+
+    // Leaving a child must not clear a different main session binding.
+    await h.controller.enter('new-main-session', { role: 'main' })
+    await h.controller.enter('some-child', { role: 'child', parentSessionId: 'new-main-session' })
+    h.controller.leave('some-child', 'user leave child', true)
+    expect(h.controller.getMainSessionId()).toBe('new-main-session')
+    expect(h.controller.isGovernedSession('some-child')).toBe(false)
+    expect(h.controller.isGovernedSession('new-main-session')).toBe(true)
+  })
+
   it('restart recovery: persisted active resumes via resuming -> active; failure holds resume_failed (non-active, reject routing, no leave)', async () => {
     const h1 = makeUniverse()
     await h1.controller.enter('res-child-ok', { role: 'child' })

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-comm",
   "description": "Scaffold Main Communication Layer: agent-to-agent protocol, external SDK gateway and proof gate",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "publishConfig": {
     "access": "public"
   },

@@ -1,6 +1,11 @@
 !include "LogicLib.nsh"
 !include "${__FILEDIR__}\restart-banner.nsh"
 !include "FileFunc.nsh"
+; Scaffold's Electron userData directory (apps/desktop/src/paths.ts SCAFFOLD_USER_DATA_DIR_NAME). The uninstaller must remove this
+; directory too; isolated installer tests override this define before including this file so they never touch real profile data.
+!ifndef SCAFFOLD_USER_DATA_DIR_NAME
+  !define SCAFFOLD_USER_DATA_DIR_NAME "TwinsEarth Harness"
+!endif
 !define INSTALLER_SOURCE_DIR "${__FILEDIR__}\..\installer"
 !define /ifndef INSTALLER_BUILD_DIR "${__FILEDIR__}\..\.desktop-build\targets\win-x64\installer-ui"
 
