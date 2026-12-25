@@ -6,12 +6,12 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import {
   COMM_ERROR_CODES,
   CommError,
-  CommService,
   RattleVerifier,
   type CommPeerRef,
   type RattleProofBundle,
   type RattleConfig,
-} from '../src/index.ts'
+} from '../src/library.ts'
+import { CommService } from '../src/index.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SCAFFOLD_ROOT = resolve(HERE, '../../../../..')
@@ -104,7 +104,7 @@ describe('RattleVerifier real subprocess provider', () => {
     expect(() => new RattleVerifier({
       rattle: { bin: process.execPath, prefixArgs: [SCRIPT, 'rattle'], version: 'rattle-fake@1' },
       environment: { arch: 'x86_64', abi: 'glibc', kernelVersion: '6.7.0', cpuFeatures: ['avx2'] },
-    })).toThrowError(CommError)
+    })).toThrow(CommError)
     const verifier = new RattleVerifier(fakeConfig(dir, { allowedRoots: [root] }))
     await expectRejectCode(
       verifier.compile({ contractId: 'c-out', sourcePath: join(root, '..', 'outside.rt') }),
@@ -244,7 +244,7 @@ describe('RattleVerifier real subprocess provider', () => {
     })
     const controller = new AbortController()
     const pending = verifier.compile({ contractId: 'c-abort', sourcePath: source, signal: controller.signal })
-    setTimeout(() => controller.abort(), 100)
+    setTimeout(() =>{  controller.abort() }, 100)
     await expectRejectCode(pending, COMM_ERROR_CODES.RATTLE_ABORTED)
   }, 15000)
 
@@ -270,7 +270,8 @@ type LooseCtx = {
 }
 
 function loose(ctx: Context): LooseCtx {
-  return ctx as unknown as LooseCtx
+  const rawCtx: unknown = ctx
+  return rawCtx as LooseCtx
 }
 
 interface FakeAgent {
@@ -327,13 +328,13 @@ describe('CommService Rattle hooks and tools', () => {
       'antt_check', 'comm_peers', 'comm_send', 'rattle_compile', 'rattle_contract', 'rattle_prove', 'x86_model_check',
     ])
     await plugin
-    const { assertToolDefinition } = await import('../../../core/tools/src/entries.ts')
-    const { assertSupportedJsonSchema, assertObjectJsonSchema } = await import('../../../core/tools/src/json-schema.ts')
+    const entries: typeof import('../../../core/tools/src/entries.ts') = await import('../../../core/tools/src/entries.ts')
+    const jsonSchema: typeof import('../../../core/tools/src/json-schema.ts') = await import('../../../core/tools/src/json-schema.ts')
     for (const definition of tools.values()) {
-      expect(() => assertToolDefinition(definition as never)).not.toThrow()
+      expect(() => { entries.assertToolDefinition(definition as never) }).not.toThrow()
       const parameters = (definition as { parameters?: unknown }).parameters
-      expect(() => assertSupportedJsonSchema(parameters)).not.toThrow()
-      expect(() => assertObjectJsonSchema(parameters)).not.toThrow()
+      expect(() => { jsonSchema.assertSupportedJsonSchema(parameters) }).not.toThrow()
+      expect(() => { jsonSchema.assertObjectJsonSchema(parameters) }).not.toThrow()
     }
 
     const denied = await loose(ctx).waterfall(

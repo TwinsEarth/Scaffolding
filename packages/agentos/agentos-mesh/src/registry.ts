@@ -317,9 +317,10 @@ export class MeshRegistry {
     const activeTasks = patch.activeTasks !== undefined
       ? Math.max(0, Math.floor(patch.activeTasks))
       : existing.activeTasks
-    const batteryPct = patch.batteryPct !== undefined
-      ? (patch.batteryPct === null ? null : Math.max(0, Math.min(100, Math.round(patch.batteryPct))))
-      : existing.batteryPct
+    let batteryPct = existing.batteryPct
+    if (patch.batteryPct !== undefined) {
+      batteryPct = patch.batteryPct === null ? null : Math.max(0, Math.min(100, Math.round(patch.batteryPct)))
+    }
     const updated: MeshNode = {
       ...existing,
       status: patch.status ?? 'online',

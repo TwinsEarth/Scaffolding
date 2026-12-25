@@ -103,7 +103,9 @@ export function apply(ctx: ClientContext): void {
     }),
   }, DeveloperToolsRow))
   // Client installer updates come from public GitHub Releases and the Seoul relay.
-  const carrierForUpdates = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion: number; clientUpdates?: unknown } }).dshDesktop
+  const carrierForUpdates = (globalThis as typeof globalThis & {
+    dshDesktop?: { protocolVersion: number; clientUpdates?: unknown }
+  }).dshDesktop
   if (carrierForUpdates?.protocolVersion === 1 && carrierForUpdates.clientUpdates !== undefined) {
     ctx.slots.inject('settings.general.group.updates.item', () => ctx.slots.register({
       name: 'settings.general.group.updates.item', id: 'client-update', order: 99, locale: NS,

@@ -6,7 +6,7 @@ import {
   PROOF_PROTOCOL_ID,
   PROOF_VIOLATIONS,
   type RattleProofBundle,
-} from '@deepseek-ai/dsh-comm'
+} from '@deepseek-ai/dsh-comm/library'
 import type { BindCapabilityInput, MeshDagStep } from '@deepseek-ai/dsh-agentos-mesh'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { AgentOsRuntime } from '../src/runtime.ts'

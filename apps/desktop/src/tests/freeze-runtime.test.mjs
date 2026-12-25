@@ -43,7 +43,7 @@ function makeController() {
       if (command === 'status') return { ok: true, isAdministrator: true }
       if (command === 'inspect') {
         const row = rows().find((item) => Number(item.pid) === Number(args[0]))
-        if (!row) throw Object.assign(new Error('process-not-found'), { code: 'process-not-found' })
+        if (!row) throw Object.assign(/* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('process-not-found'), { code: 'process-not-found' })
         return { ok: true, pid: row.pid, startTicks: row.createdAt, image: row.name }
       }
       if (command === 'suspend') { suspends.push(Number(args[0])); return { ok: true } }

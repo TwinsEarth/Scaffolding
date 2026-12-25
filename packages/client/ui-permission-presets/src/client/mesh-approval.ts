@@ -69,7 +69,7 @@ function nullableString(value: unknown): string | null {
 }
 
 function parseApproval(value: unknown): MeshApprovalView {
-  if (!isRecord(value)) throw new Error('invalid mesh approval response: row')
+  if (!isRecord(value)) throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid mesh approval response: row')
   const requestId = value.requestId
   const actionKind = value.actionKind
   const actionDigest = value.actionDigest
@@ -83,7 +83,7 @@ function parseApproval(value: unknown): MeshApprovalView {
     || typeof expiresAtMs !== 'number' || !Number.isFinite(expiresAtMs)
     || (status !== 'pending' && status !== 'approved' && status !== 'denied'
       && status !== 'expired' && status !== 'cancelled' && status !== 'consumed')) {
-    throw new Error('invalid mesh approval response: fields')
+    throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid mesh approval response: fields')
   }
   const riskClass = value.riskClass === 'G3' ? 'G3' : 'G2'
   return {
@@ -103,13 +103,13 @@ function parseApproval(value: unknown): MeshApprovalView {
 }
 
 function parseList(value: unknown): MeshApprovalListResponse {
-  if (!isRecord(value)) throw new Error('invalid mesh approval list response')
+  if (!isRecord(value)) throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid mesh approval list response')
   const pendingCount = value.pendingCount
   const rows = value.approvals
   if (typeof pendingCount !== 'number' || !Number.isFinite(pendingCount) || pendingCount < 0 || !Array.isArray(rows)) {
-    throw new Error('invalid mesh approval list response: fields')
+    throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid mesh approval list response: fields')
   }
-  if (rows.length > MAX_ROWS) throw new Error('invalid mesh approval list response: too many rows')
+  if (rows.length > MAX_ROWS) throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid mesh approval list response: too many rows')
   return {
     pendingCount: Math.floor(pendingCount),
     approvals: rows.map(parseApproval),
@@ -117,23 +117,24 @@ function parseList(value: unknown): MeshApprovalListResponse {
 }
 
 function clientError(code: unknown, message: unknown, fallback: string): MeshApprovalClientError {
-  const error = new Error(typeof message === 'string' && message !== '' ? message : fallback) as MeshApprovalClientError
+  const error = /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error(typeof message === 'string' && message !== '' ? message : fallback) as MeshApprovalClientError
   if (typeof code === 'string' && code !== '') error.code = code
   return error
 }
 
 async function readJson(response: Response): Promise<unknown> {
   try {
-    return await response.json() as unknown
+    const payload: unknown = await response.json()
+    return payload
   } catch {
-    throw new Error('invalid mesh approval response: JSON')
+    throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid mesh approval response: JSON')
   }
 }
 
 async function failure(response: Response): Promise<MeshApprovalClientError> {
   let payload: unknown
   try {
-    payload = await response.json() as unknown
+    payload = await response.json()
   } catch {
     payload = undefined
   }

@@ -144,11 +144,9 @@ async function sha256File(file: string): Promise<string> {
 }
 
 function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: string): ClientReleaseAsset | undefined {
-  const pattern = platform === 'win32'
-    ? /-win-x64-unsigned\.exe$/iu
-    : platform === 'darwin' && arch === 'arm64'
-      ? /-mac-arm64-unsigned\.dmg$/iu
-      : undefined
+  let pattern: RegExp | undefined
+  if (platform === 'win32') pattern = /-win-x64-unsigned\.exe$/iu
+  else if (platform === 'darwin' && arch === 'arm64') pattern = /-mac-arm64-unsigned\.dmg$/iu
   if (pattern === undefined || !Array.isArray(release.assets)) return undefined
   for (const candidate of release.assets as GithubAsset[]) {
     if (typeof candidate.name !== 'string' || !pattern.test(candidate.name)) continue
@@ -161,7 +159,7 @@ function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: st
 }
 
 function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string): ClientReleaseView[] {
-  if (!Array.isArray(payload)) throw new Error('client update: release list is not an array')
+  if (!Array.isArray(payload)) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: release list is not an array')
   const releases: ClientReleaseView[] = []
   for (const raw of payload as GithubRelease[]) {
     if (raw.draft === true || typeof raw.tag_name !== 'string') continue
@@ -190,7 +188,7 @@ export async function listClientUpdates(): Promise<ClientUpdateSnapshot> {
   const response = await net.fetch(RELEASES_URL, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'scaffolding-client-update' },
   })
-  if (!response.ok) throw new Error(`client update: release request failed with HTTP ${String(response.status)}`)
+  if (!response.ok) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: release request failed with HTTP ${String(response.status)}`)
   const releases = parseReleases(await response.json(), process.platform, process.arch)
   const value: ClientUpdateSnapshot = {
     currentVersion: app.getVersion(),
@@ -204,7 +202,7 @@ export async function listClientUpdates(): Promise<ClientUpdateSnapshot> {
 }
 
 function abortError(): Error {
-  const error = new Error('client update: aborted')
+  const error = /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: aborted')
   error.name = 'AbortError'
   return error
 }
@@ -242,12 +240,9 @@ async function readRelayPayload(response: Response): Promise<RelayPayload> {
 
 async function getClientId(): Promise<string> {
   const file = join(app.getPath('userData'), 'scaffolding-client-id')
-  try {
-    const value = (await readFile(file, 'utf8')).trim()
-    if (/^[A-Za-z0-9-]{8,64}$/u.test(value)) return value
-  } catch {
-    // First run, or the file was removed.
-  }
+  let existing
+  try { existing = (await readFile(file, 'utf8')).trim() } catch (_missingClientId) { /* First run, or the file was removed. */ }
+  if (existing !== undefined && /^[A-Za-z0-9-]{8,64}$/u.test(existing)) return existing
   const value = randomUUID()
   await writeFile(file, value, { mode: 0o600 })
   return value
@@ -256,7 +251,7 @@ async function getClientId(): Promise<string> {
 function platformKey(): 'win-x64' | 'mac-arm64' {
   if (process.platform === 'win32') return 'win-x64'
   if (process.platform === 'darwin' && process.arch === 'arm64') return 'mac-arm64'
-  throw new Error('client update: unsupported platform')
+  throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: unsupported platform')
 }
 
 async function showFallbackDialog(reason: 'blocked' | 'slow' | 'failures'): Promise<boolean> {
@@ -294,15 +289,12 @@ async function installerReady(target: string, size: number): Promise<boolean> {
 async function waitForFile(target: string, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    try {
-      const info = await stat(target)
-      if (info.isFile()) return
-    } catch {
-      // The helper has not written the marker yet.
-    }
+    let info
+    try { info = await stat(target) } catch (_markerMissing) { /* The helper has not written the marker yet. */ }
+    if (info?.isFile()) return
     await new Promise((resolve) => { setTimeout(resolve, 100) })
   }
-  throw new Error('安装交接脚本未能在超时前启动')
+  throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('安装交接脚本未能在超时前启动')
 }
 
 /**
@@ -317,11 +309,11 @@ export async function downloadClientUpdate(
   version: string,
   report: (progress: ClientUpdateProgress) => void,
 ): Promise<void> {
-  if (activeJob !== undefined) throw new Error('client update: another download is already running')
+  if (activeJob !== undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: another download is already running')
   const snapshot = await listClientUpdates()
   const release = snapshot.releases.find(candidate => candidate.version === version)
-  if (release === undefined) throw new Error('client update: the requested version is no longer listed')
-  if (compareVersions(version, snapshot.currentVersion) <= 0) throw new Error('client update: the requested version is not newer')
+  if (release === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is no longer listed')
+  if (compareVersions(version, snapshot.currentVersion) <= 0) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not newer')
   const directory = updateDirectory()
   await mkdir(directory, { recursive: true })
   const target = join(directory, release.asset.name)
@@ -350,6 +342,14 @@ export async function downloadClientUpdate(
     return promise
   }
 
+  const settleRelay = async (): Promise<boolean> => {
+    const relay = job.relayPromise
+    if (relay === undefined) return false
+    await relay
+    keepTarget = true
+    return true
+  }
+
   const askFallback = async (reason: 'blocked' | 'slow' | 'failures'): Promise<void> => {
     if (promptOpen || job.relayStarted || job.cancelled) return
     promptOpen = true
@@ -368,7 +368,9 @@ export async function downloadClientUpdate(
     }
   }, BLOCKED_AFTER_MS)
   const slowTimer = setTimeout(() => {
-    const ratio = progress.total > 0 ? progress.received / progress.total : (progress.received === 0 ? 0 : 1)
+    let ratio = 1
+    if (progress.total > 0) ratio = progress.received / progress.total
+    else if (progress.received === 0) ratio = 0
     if (ratio < 0.1 && !slowAsked && !job.cancelled) {
       slowAsked = true
       void askFallback('slow').catch(() => {})
@@ -393,11 +395,7 @@ export async function downloadClientUpdate(
         await promptInstaller(target, version, report)
         return
       } catch (error) {
-        if (job.relayPromise !== undefined) {
-          await job.relayPromise
-          keepTarget = true
-          return
-        }
+        if (await settleRelay()) return
         if (job.cancelled || isAbortError(error)) throw error
         if (firstFailureAt === 0) firstFailureAt = Date.now()
         if (attempt < MAX_ATTEMPTS) {
@@ -406,21 +404,13 @@ export async function downloadClientUpdate(
         }
         if (Date.now() - firstFailureAt <= FAILURE_WINDOW_MS) {
           await askFallback('failures')
-          if (job.relayPromise !== undefined) {
-            await job.relayPromise
-            keepTarget = true
-            return
-          }
+          if (await settleRelay()) return
         }
         throw error
       }
     }
   } catch (error) {
-    if (job.relayPromise !== undefined && !job.cancelled) {
-      await job.relayPromise
-      keepTarget = true
-      return
-    }
+    if (!job.cancelled && await settleRelay()) return
     throw error
   } finally {
     clearTimeout(blockedTimer)
@@ -445,7 +435,7 @@ async function downloadFromGithub(
     signal,
   })
   if (!response.ok || response.body === null) {
-    throw new Error(`client update: download failed with HTTP ${String(response.status)}`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: download failed with HTTP ${String(response.status)}`)
   }
   const total = release.asset.size > 0 ? release.asset.size : Number(response.headers.get('content-length') ?? 0)
   let received = 0
@@ -470,13 +460,13 @@ async function downloadFromGithub(
   const written = await stat(target)
   if (release.asset.size > 0 && written.size !== release.asset.size) {
     await rm(target, { force: true })
-    throw new Error('client update: downloaded installer size does not match the release asset')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: downloaded installer size does not match the release asset')
   }
   if (release.asset.digest !== undefined) {
     const actualDigest = await sha256File(target)
     if (actualDigest !== release.asset.digest) {
       await rm(target, { force: true })
-      throw new Error('client update: downloaded installer SHA-256 does not match the GitHub asset digest')
+      throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: downloaded installer SHA-256 does not match the GitHub asset digest')
     }
   }
 }
@@ -500,20 +490,20 @@ async function downloadFromRelay(
   if (createResponse.status === 429) {
     const used = integer(payload.used) ?? DAILY_LIMIT
     const limit = integer(payload.limit) ?? DAILY_LIMIT
-    throw new Error(`每日下载次数已用完 ${used}/${limit} 次`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`每日下载次数已用完 ${used}/${limit} 次`)
   }
   if (!createResponse.ok) {
-    throw new Error(text(payload.message) ?? `client update: relay request failed with HTTP ${String(createResponse.status)}`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(text(payload.message) ?? `client update: relay request failed with HTTP ${String(createResponse.status)}`)
   }
   const ticketId = text(payload.id)
-  if (ticketId === undefined) throw new Error('client update: relay did not return a ticket')
+  if (ticketId === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay did not return a ticket')
   job.relayTicket = ticketId
 
   while (true) {
     const state = text(payload.state)
     if (state === 'active' || state === 'downloading') break
     if (state === 'cancelled' || state === 'expired' || state === 'limit') {
-      throw new Error(text(payload.message) ?? 'client update: relay ticket is no longer active')
+      throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(text(payload.message) ?? 'client update: relay ticket is no longer active')
     }
     const position = integer(payload.position)
     const total = integer(payload.total)
@@ -532,21 +522,21 @@ async function downloadFromRelay(
     })
     payload = await readRelayPayload(statusResponse)
     if (!statusResponse.ok) {
-      throw new Error(text(payload.message) ?? `client update: relay status failed with HTTP ${String(statusResponse.status)}`)
+      throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(text(payload.message) ?? `client update: relay status failed with HTTP ${String(statusResponse.status)}`)
     }
   }
 
   const fileUrl = text(payload.fileUrl)
   if (fileUrl === undefined || !isAllowedRelayUrl(fileUrl)) {
-    throw new Error('client update: relay returned an invalid download URL')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay returned an invalid download URL')
   }
   if (text(payload.asset) !== release.asset.name) {
-    throw new Error('client update: relay returned a different installer')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay returned a different installer')
   }
   const expectedSize = integer(payload.size) ?? release.asset.size
   const expectedSha = text(payload.sha256)
   if (expectedSha === undefined || !/^[a-f0-9]{64}$/iu.test(expectedSha)) {
-    throw new Error('client update: relay returned an invalid SHA-256')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay returned an invalid SHA-256')
   }
 
   const directory = updateDirectory()
@@ -559,7 +549,7 @@ async function downloadFromRelay(
     signal: relay.signal,
   })
   if (!response.ok || response.body === null) {
-    throw new Error(`client update: relay download failed with HTTP ${String(response.status)}`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: relay download failed with HTTP ${String(response.status)}`)
   }
   const total = expectedSize > 0 ? expectedSize : Number(response.headers.get('content-length') ?? 0)
   let received = 0
@@ -583,12 +573,12 @@ async function downloadFromRelay(
   const written = await stat(target)
   if (expectedSize > 0 && written.size !== expectedSize) {
     await rm(target, { force: true })
-    throw new Error('client update: relay installer size does not match')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay installer size does not match')
   }
   const actualDigest = await sha256File(target)
   if (actualDigest !== `sha256:${expectedSha.toLowerCase()}`) {
     await rm(target, { force: true })
-    throw new Error('client update: relay installer SHA-256 does not match')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay installer SHA-256 does not match')
   }
   await promptInstaller(target, version, report)
 }
@@ -680,7 +670,7 @@ export async function cancelClientUpdate(): Promise<void> {
         method: 'POST',
         headers: { 'User-Agent': 'scaffolding-client-update' },
       })
-    } catch {
+    } catch (_cancelRequestFailed) {
       // The server reaps abandoned tickets; cancellation is best effort.
     }
   }

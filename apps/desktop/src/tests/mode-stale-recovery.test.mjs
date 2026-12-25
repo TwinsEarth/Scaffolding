@@ -42,7 +42,7 @@ function appliedJournal(dataDir, helperPath, pid = 999999, startTicks = '6393233
 }
 
 test('parseHelperFailure turns execFile exit code 2 into the helper error code', () => {
-  const raw = new Error('Command failed: weng-mode-helper.exe priority ...')
+  const raw = /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('Command failed: weng-mode-helper.exe priority ...')
   raw.code = 2
   raw.stdout = JSON.stringify({
     ok: false,
@@ -71,7 +71,7 @@ test('a PID that now belongs to another process is dropped, not retried forever'
     audit: () => {},
     execFile: async (_file, argv) => {
       calls.push(argv)
-      const error = new Error('Command failed: weng-mode-helper.exe priority ...')
+      const error = /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('Command failed: weng-mode-helper.exe priority ...')
       error.code = 2
       error.stdout = JSON.stringify({
         ok: false,
@@ -102,7 +102,7 @@ test('a helper open-process-failed is reconciled through inspect', async () => {
     helperPath,
     audit: () => {},
     execFile: async (_file, argv) => {
-      const error = new Error(`Command failed: weng-mode-helper.exe ${argv[0]}`)
+      const error = /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`Command failed: weng-mode-helper.exe ${argv[0]}`)
       error.code = 2
       error.stdout = JSON.stringify(argv[0] === 'priority'
         ? { ok: false, error: 'open-process-failed', detail: 'Access is denied.' }

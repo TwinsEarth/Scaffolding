@@ -964,7 +964,7 @@ async function main(): Promise<void> {
         : join(app.getAppPath(), 'launcher', '性能模式—启动器.exe')
       if (!existsSync(launcher)) return { ok: false, error: 'launcher-missing' }
       // 启动器自行提权（runas），避免外层 PowerShell 吞掉 UAC/引号错误。
-      const launcherArgs = [`--mode=${String(mode)}`, `--user-data-dir=${app.getPath('userData')}`]
+      const launcherArgs = [`--mode=${mode}`, `--user-data-dir=${app.getPath('userData')}`]
       const instanceId = process.env.JIAOSHOUJIA_INSTANCE_ID ?? ''
       if (instanceId) launcherArgs.unshift(`--instance=${instanceId}`)
       const child = spawn(launcher, launcherArgs, {

@@ -17,14 +17,15 @@ Scaffold 主通讯层（MCL）：Agent 内部通信协议、外部 SDK 网关、
 
 ## 目录
 
-- [组成](#组成)
-- [挂载](#挂载)
-- [外部权限分级](#外部权限分级)
-- [Rattle 证明门禁](#rattle-证明门禁)
+- [组成](#what-is-inside)
+- [挂载](#mount)
+- [外部权限分级](#external-permission-tiers)
+- [Rattle 证明门禁](#rattle-proof-gate)
 - [模型体验](#model-experience)
 - [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
+<a id="what-is-inside"></a>
 ## 组成
 
 | 模块 | 职责 |
@@ -40,6 +41,7 @@ Scaffold 主通讯层（MCL）：Agent 内部通信协议、外部 SDK 网关、
 | `rattle-tools.ts` | 面向模型的 7 个工具定义：`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers` |
 | `index.ts` | Cordis `CommService`，挂载为 `ctx.comm`；注册工具、hooks、子 Agent 桥接与 `promoteCandidate` 晋升门禁 |
 
+<a id="mount"></a>
 ## 挂载
 
 ```ts
@@ -56,27 +58,44 @@ ctx.comm.registerPeer({ peerId: 'tree-1', treeId: 'tree-1', role: 'lead' })
 
 `ctx.comm` 暴露 `hub`、`external`、`registerPeer`、`send`、`request`、`respond`、`registerExternalMethod`、`invokeExternal`、`auditLog` 与 `verifyAuditChain`。
 
+<a id="external-permission-tiers"></a>
 ## 外部权限分级
 
 `observe` < `session` < `mutate` < `admin`。一个 Principal 调用方法必须同时满足：等级不低于方法等级、持有全部所需 scope（或 `*`）、未超出每分钟限流窗口、会话级处理器接受其 `allowedSessions` 白名单。
 
 默认目录：`comm.ping`（observe）、`comm.peers.list`（observe，`comm.read`）、`comm.audit.tail`（observe，`comm.audit`）、`comm.inbox.read`（session，`comm.read`）、`comm.message.send`（session，`comm.send`）。
 
+<a id="rattle-proof-gate"></a>
 ## Rattle 证明门禁
 
 `evaluateProofGate(bundle, policy)` 返回 `{ allowed, violations, bundleHash? }`。仅当协议为 `scaffold.proof/1`、源码哈希为 SHA-256 十六进制摘要、工具链版本已固定、至少一条证明义务且全部为 `proved`、`antt === 'proved'`、并且（除非 `requireX86Model: false`）`x86Model === 'verified'` 时才允许晋升。记录的环境必须为 `x86_64` 且 `abi: 'none'`，并在提供 `expectedEnvironment` 时与其一致。`createProofRef(bundle)` 生成可随信封携带的紧凑 `CommProofRef`。
 
 `CommService` 通过 `tools` 能力缝注册工具并挂接 `tools/pre-execute`（路径白名单）、`tools/post-execute`（红灯 block 与失败记录）、`agent/pre-step`（契约注入）、`agent/turn-stopping`（失败 steer 重试上限）；监听 `subagent/start`/`subagent/end`/`agent/disposed` 在 `CommHub` 与 DSH 运行时之间桥接消息。`promoteCandidate(...)` 在瓮城晋升前复验证明包、契约匹配与环境配置，并在提供 `sourcePath` 时检测源码哈希漂移。未配置 `rattle.environment` 时证明与晋升 fail-closed。详见 `docs/MCL-RATTLE.zh.md`。
 
+<a id="model-experience"></a>
 ## 模型体验
 
-本包仅为库，不自行组装提示词或调用模型。它提供面向模型的工具定义（`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers`），以及 pre-step 契约注入与 post-execute 证明门禁 hook；实际提示词与模型调用由宿主负责。
+### 通讯与 Rattle 工具注册
 
+#### 模型看到什么
+
+`CommService` 挂载时，宿主的工具注册表会收到七个工具定义（`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers`）。pre-step hook 可以把 Rattle 证明契约注入提示词，post-execute hook 会拦截未通过的证明并返回有界失败文本。提示词组装与所有模型调用均由宿主负责。
+
+#### Token 影响
+
+工具 schema 与 pre-step 契约文本仅在宿主将其注册到会话时消耗输入 Token。`comm_send` 与 `comm_peers` 返回有界的消息与 Peer 摘要；证明工具失败时返回 `toolFailureText` 生成的短诊断文本，而非原始编译器日志。
+
+#### KV Cache 影响
+
+本包不自行追加每轮提示词后缀。工具 schema 由宿主放在常规工具定义前缀中，pre-step 契约注入会在活动契约变化时改变提示词前缀；证明失败触发的 steer 重试只改变末尾轮次上下文。
+
+<a id="known-limitations-and-deferred-work"></a>
 ## 已知限制与延期工作
 
 - **需要外部 Rattle 工具链** — 真实证明执行依赖宿主安装的 `rattle`、`antt` 与 `x86-run` 可执行文件以及已配置的允许根目录；缺少它们时证明与晋升会 fail closed。
 - **仅限进程内 Hub** — `CommHub` 只路由同一进程内注册的 Peer；跨进程传输由宿主网关负责。
 
+<a id="dev-note"></a>
 ### 开发备注
 
 <details>

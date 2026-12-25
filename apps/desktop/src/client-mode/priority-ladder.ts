@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-assignment -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.8.3 priority ladder. Only relative levels between high and low are
@@ -14,8 +17,11 @@ export function planPriorityStep(input = {}) {
     return { ok: false, code: 'unsupported-priority', from: input.from ?? null, to: input.to ?? null }
   }
   if (input.preempt === true) return { ok: false, code: 'preemption-not-supported' }
-  const direction = PRIORITY_ORDER[input.to] - PRIORITY_ORDER[input.from]
-  return { ok: true, direction: direction === 0 ? 'unchanged' : direction > 0 ? 'raise' : 'lower', from: input.from, to: input.to, preemptive: false }
+  const delta = PRIORITY_ORDER[input.to] - PRIORITY_ORDER[input.from]
+  let direction = 'lower'
+  if (delta === 0) direction = 'unchanged'
+  else if (delta > 0) direction = 'raise'
+  return { ok: true, direction, from: input.from, to: input.to, preemptive: false }
 }
 
 export function describePriorityLadder() {

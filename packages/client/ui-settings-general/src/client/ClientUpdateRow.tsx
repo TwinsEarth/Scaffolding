@@ -39,7 +39,9 @@ function featuresChanged(current: string, latest: string): boolean {
 type Tone = 'blue' | 'green' | 'red'
 
 function bridge(): ClientUpdateBridge | undefined {
-  const carrier = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion?: number; clientUpdates?: ClientUpdateBridge } }).dshDesktop
+  const carrier = (globalThis as typeof globalThis & {
+    dshDesktop?: { protocolVersion?: number; clientUpdates?: ClientUpdateBridge }
+  }).dshDesktop
   return carrier?.protocolVersion === 1 ? carrier.clientUpdates : undefined
 }
 
@@ -84,9 +86,11 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
   const latestVersion = latest?.version
   const available = latestVersion !== undefined && compare(latestVersion, current) > 0
   const age = currentRelease === undefined ? 0 : (Date.now() - Date.parse(currentRelease.publishedAt)) / 86_400_000
-  const urgent = available && latestVersion !== undefined && newer.length >= 3 && age >= 7
+  const urgent = available && newer.length >= 3 && age >= 7
     && !featuresChanged(current, latestVersion)
-  const tone: Tone = !available ? 'blue' : urgent ? 'red' : 'green'
+  let tone: Tone = 'green'
+  if (!available) tone = 'blue'
+  else if (urgent) tone = 'red'
   const buttonLabel = latestVersion === undefined || !available
     ? t('clientUpdate.latest')
     : t('clientUpdate.updateTo', { version: latestVersion })
@@ -102,6 +106,11 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
       position: String(progress.queuePosition),
       total: String(progress.queueTotal ?? 0),
     })
+
+  let actionLabel = buttonLabel
+  if (queued) actionLabel = queueLabel
+  else if (busy && progress?.phase === 'downloading') actionLabel = t('clientUpdate.downloading', { percent: progress.percent ?? 0 })
+  else if (busy && progress?.phase === 'opening') actionLabel = t('clientUpdate.opening')
 
   const run = (): void => {
     if (queued) {
@@ -133,8 +142,8 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
           {queued ? (
             <div className={css.queue} role="status" aria-live="polite">
               {t('clientUpdate.queueNotice', {
-                position: String(progress?.queuePosition ?? 0),
-                total: String(progress?.queueTotal ?? 0),
+                position: String(progress.queuePosition ?? 0),
+                total: String(progress.queueTotal ?? 0),
               })}
             </div>
           ) : null}
@@ -146,20 +155,14 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
           disabled={!available || (busy && !queued)}
           onClick={run}
         >
-          {queued
-            ? queueLabel
-            : busy && progress?.phase === 'downloading'
-              ? t('clientUpdate.downloading', { percent: progress.percent ?? 0 })
-              : busy && progress?.phase === 'opening'
-                ? t('clientUpdate.opening')
-                : buttonLabel}
+          {actionLabel}
         </button>
       </div>
       {progress?.phase === 'downloading' ? (
         <div className={css.progress} aria-hidden="true"><span style={{ width: `${String(progress.percent ?? 0)}%` }} /></div>
       ) : null}
       {failed ? <div className={css.error} role="alert">{progress?.message ?? t('clientUpdate.failed')}</div> : null}
-      {snapshot.releases.length > 0 ? (
+      {snapshot.releases.length > 0 && (
         <div className={css.history}>
           <div className={css.historyToggle}>{t('clientUpdate.history', { count: String(snapshot.releases.length) })}</div>
           <ul className={css.list}>
@@ -172,7 +175,7 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
               </li>
             ))}
           </ul>
-          {snapshot.releases.length > 3 ? (
+          {snapshot.releases.length > 3 && (
             <button
               type="button"
               className={css.historyMore}
@@ -183,9 +186,9 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
                 ? t('clientUpdate.showLess')
                 : t('clientUpdate.showAll', { count: String(hiddenReleases) })}
             </button>
-          ) : null}
+          )}
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

@@ -4,4 +4,4 @@
 #   pnpm run verify-translation-pairing --write docs/subsystems/comm.md
 /scaffold-communication:
   en: a2a67f75323d353c
-  zh: 534339d5d8322617
+  zh: f747dd61d0fdd591

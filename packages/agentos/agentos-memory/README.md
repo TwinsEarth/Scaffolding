@@ -29,7 +29,7 @@ Construct `AgentMemorySystem` with a data directory, optional policy overrides, 
 
 ### When to choose it
 
-Choose this package when an Agent needs both short-lived session context and durable, verifiable long-term memories with strict tenant isolation, source provenance, deterministic write decisions (dedupe, merge, conflict supersession), lifecycle controls and rebuildable retrieval indexes. Do not use it as a distributed database or a cross-user sharing service.
+Choose this package when an Agent needs both short-lived session context and durable, verifiable long-term memories with strict tenant isolation, source attribution, deterministic write decisions (dedupe, merge, conflict supersession), lifecycle controls and rebuildable retrieval indexes. Do not use it as a distributed database or a cross-user sharing service.
 
 ### Key exports
 
@@ -39,7 +39,7 @@ Choose this package when an Agent needs both short-lived session context and dur
 - **`MemorySecurityGuard`** — tenant/session/shared-namespace authorization, redaction, prompt-injection quarantine and untrusted-source downgrade.
 - **`MemoryWriter`** — extraction, exact/near duplicate detection, conflict supersession and merge pipeline.
 - **`MemoryManager`** — update, compress, consolidate, forget (logical/physical/TTL/capacity), restore, promote, rebalance and capacity eviction.
-- **`MemoryRetriever` / `ContextAssembler`** — keyword/semantic/hybrid reranking, strict token budgets, provenance markers and LRU retrieval cache.
+- **`MemoryRetriever` / `ContextAssembler`** — keyword/semantic/hybrid reranking, strict token budgets, source-attribution markers and LRU retrieval cache.
 - **`MemoryEvolution`** — deterministic outcome feedback, reflection, and episodic/procedural/semantic candidate extraction.
 - **`WorkingMemory`** — bounded session window with rolling token-budgeted summary persisted to `working-memory.json`.
 
@@ -51,7 +51,7 @@ Choose this package when an Agent needs both short-lived session context and dur
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-`AgentMemorySystem` stores `records.json` (structured records with content digests), `raw.jsonl` (append-only hash-chained raw record snapshots; genesis digest is 64 zeros; physical deletion compacts and re-chains it), `working-memory.json` (per-session recent items and rolling summary), and `indexes/{keyword,vectors,graph,meta}.json` under `<dataDir>/agent-memory/`. On open, indexes load only when protocol version, indexed count and generation digest match the structured records; missing or corrupt indexes are rebuilt from records. Each write runs scope authorization, security screening, extraction enrichment, then exact duplicate → near duplicate → conflict supersession → merge → create decisions, persists before returning and invalidates retrieval cache. Every mutation writes a shared `AuditLedger` event (`memory.write`, `memory.evolution`, `memory.forget`, etc.). `MemoryRecord.contentDigest` covers content and provenance fields while excluding access statistics, tier, status, deletion and supersession links.
+`AgentMemorySystem` stores `records.json` (structured records with content digests), `raw.jsonl` (append-only hash-chained raw record snapshots; genesis digest is 64 zeros; physical deletion compacts and re-chains it), `working-memory.json` (per-session recent items and rolling summary), and `indexes/{keyword,vectors,graph,meta}.json` under `<dataDir>/agent-memory/`. On open, indexes load only when protocol version, indexed count and generation digest match the structured records; missing or corrupt indexes are rebuilt from records. Each write runs scope authorization, security screening, extraction enrichment, then exact duplicate → near duplicate → conflict supersession → merge → create decisions, persists before returning and invalidates retrieval cache. Every mutation writes a shared `AuditLedger` event (`memory.write`, `memory.evolution`, `memory.forget`, etc.). `MemoryRecord.contentDigest` covers content and source-attribution fields while excluding access statistics, tier, status, deletion and supersession links.
 
 ### Source map
 
@@ -69,7 +69,7 @@ Choose this package when an Agent needs both short-lived session context and dur
 | [`src/writer.ts`](src/writer.ts) | Write pipeline decisions and conflict detection. |
 | [`src/management.ts`](src/management.ts) | Update, compression, consolidation, forgetting, restore, promote, rebalance and capacity. |
 | [`src/retrieval.ts`](src/retrieval.ts) | Access-filtered scoring, reranking, token budget, access touching and caching. |
-| [`src/context.ts`](src/context.ts) | Deterministic prompt assembly with block accounting and provenance markers. |
+| [`src/context.ts`](src/context.ts) | Deterministic prompt assembly with block accounting and source-attribution markers. |
 | [`src/working.ts`](src/working.ts) | Session working-memory window, rolling summary and persistence. |
 | [`src/evolution.ts`](src/evolution.ts) | Outcome feedback, reflection and candidate memory extraction. |
 | [`src/cache.ts`](src/cache.ts) | Bounded serialized LRU cache for retrieval results. |
@@ -96,7 +96,7 @@ Choose this package when an Agent needs both short-lived session context and dur
 
 #### What the model sees
 
-Only when the host calls `assembleContext` does memory enter model input: a deterministic prompt with `## Instructions`, `## Task`, `## Relevant Memory` and `## Tool Results` sections. Relevant memory lines carry `[memory:<id>] (kind/retention, score=..., verified|unverified)` provenance; working memory appears first with its rolling summary and recent items. Access filtering, expiry and security quarantine apply before any record can enter a prompt.
+Only when the host calls `assembleContext` does memory enter model input: a deterministic prompt with `## Instructions`, `## Task`, `## Relevant Memory` and `## Tool Results` sections. Relevant memory lines carry `[memory:<id>] (kind/retention, score=..., verified|unverified)` source attribution; working memory appears first with its rolling summary and recent items. Access filtering, expiry and security quarantine apply before any record can enter a prompt.
 
 #### Token effect
 
@@ -104,7 +104,7 @@ Context assembly enforces `tokenBudget`, `reserveForResponse`, strict retrieval 
 
 #### KV Cache effect
 
-Section order and memory provenance markers are deterministic, so unchanged instruction, task and memory blocks keep a reusable request prefix; appending a new memory or changing a hit set alters the `## Relevant Memory` suffix while leaving earlier sections stable.
+Section order and memory source-attribution markers are deterministic, so unchanged instruction, task and memory blocks keep a reusable request prefix; appending a new memory or changing a hit set alters the `## Relevant Memory` suffix while leaving earlier sections stable.
 
 ## Known Limitations and Deferred Work
 

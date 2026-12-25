@@ -16,7 +16,7 @@ import {
   type ProofGatePolicy,
   type ProofViolationCode,
   type RattleProofBundle,
-} from '@deepseek-ai/dsh-comm'
+} from '@deepseek-ai/dsh-comm/library'
 import { isRecord } from '@deepseek-ai/dsh-agentos-core'
 
 /** Wrapper-owned violation codes in addition to comm proof gate violations. */

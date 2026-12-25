@@ -8,7 +8,7 @@
  *
  * @module @deepseek-ai/dsh-comm/rattle-tools
  */
-
+/* oxlint-disable typescript/no-unnecessary-condition -- tool arguments are untyped records validated at runtime. */
 import type { RattleProveResult, RattleCompileResult, RattleAnttResult, RattleX86Result } from './rattle.ts'
 import type { ProofObligation } from './proof-gate.ts'
 import type { CommService } from './index.ts'
@@ -67,7 +67,7 @@ const outputBase = {
 
 function asRecord(value: unknown, tool: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError(`${tool}: arguments must be a JSON object`)
+    throw /* plain-error: tool argument validation TypeError is converted to model-facing tool feedback by toolFailureText. */ new TypeError(`${tool}: arguments must be a JSON object`)
   }
   return value as Record<string, unknown>
 }
@@ -75,7 +75,7 @@ function asRecord(value: unknown, tool: string): Record<string, unknown> {
 function requireString(args: Record<string, unknown>, key: string, tool: string): string {
   const value = args[key]
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new TypeError(`${tool}: "${key}" must be a non-empty string`)
+    throw /* plain-error: tool argument validation TypeError is converted to model-facing tool feedback by toolFailureText. */ new TypeError(`${tool}: "${key}" must be a non-empty string`)
   }
   return value
 }
@@ -84,7 +84,7 @@ function optionalStringArray(args: Record<string, unknown>, key: string, tool: s
   const value = args[key]
   if (value === undefined) return []
   if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) {
-    throw new TypeError(`${tool}: "${key}" must be an array of strings`)
+    throw /* plain-error: tool argument validation TypeError is converted to model-facing tool feedback by toolFailureText. */ new TypeError(`${tool}: "${key}" must be an array of strings`)
   }
   return value as string[]
 }
@@ -92,14 +92,14 @@ function optionalStringArray(args: Record<string, unknown>, key: string, tool: s
 function optionalObligations(args: Record<string, unknown>, tool: string): Array<{ id: string; statement: string }> {
   const value = args.obligations
   if (value === undefined) return []
-  if (!Array.isArray(value)) throw new TypeError(`${tool}: "obligations" must be an array`)
+  if (!Array.isArray(value)) throw /* plain-error: tool argument validation TypeError is converted to model-facing tool feedback by toolFailureText. */ new TypeError(`${tool}: "obligations" must be an array`)
   return value.map((item, index) => {
-    if (typeof item !== 'object' || item === null) throw new TypeError(`${tool}: obligations[${index}] must be an object`)
+    if (typeof item !== 'object' || item === null) throw /* plain-error: tool argument validation TypeError is converted to model-facing tool feedback by toolFailureText. */ new TypeError(`${tool}: obligations[${index}] must be an object`)
     const record = item as Record<string, unknown>
     const id = record.id
     const statement = record.statement
     if (typeof id !== 'string' || id.length === 0 || typeof statement !== 'string' || statement.length === 0) {
-      throw new TypeError(`${tool}: obligations[${index}] needs non-empty id and statement`)
+      throw /* plain-error: tool argument validation TypeError is converted to model-facing tool feedback by toolFailureText. */ new TypeError(`${tool}: obligations[${index}] needs non-empty id and statement`)
     }
     return { id, statement }
   })
@@ -150,6 +150,7 @@ export function createCommTools(service: CommService): Array<Record<string, unkn
       targetAgentId: { type: 'string' },
     }, ['contractId', 'statement']),
     outputSchema: outputBase,
+    // oxlint-disable-next-line typescript/require-await -- execute API is async; this handler is synchronous.
     execute: async (rawArgs, exec) => {
       const args = asRecord(rawArgs, 'rattle_contract')
       const record = service.registerContract(agentIdOf(exec), {
@@ -301,6 +302,7 @@ export function createCommTools(service: CommService): Array<Record<string, unkn
     description: 'List currently registered Agent communication peers (lead, subagent, external) and their parent/tree relationships.',
     parameters: objectSchema({}, []),
     outputSchema: outputBase,
+    // oxlint-disable-next-line typescript/require-await -- execute API is async; listing peers is synchronous.
     execute: async () => ({ peers: service.listPeers() }),
   })
 

@@ -1,3 +1,5 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.3.8 freeze strategy selection. Win11 state objects are preferred when the

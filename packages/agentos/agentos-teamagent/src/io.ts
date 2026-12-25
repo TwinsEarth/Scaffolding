@@ -255,7 +255,7 @@ export class TeamStateFile<T> {
     mkdirSync(dirname(this.filePath), { recursive: true })
     const lockPath = acquireLock(this.filePath)
     try {
-      const base = this.baseJson === undefined ? this.fallback() : JSON.parse(this.baseJson) as unknown
+      const base: unknown = this.baseJson === undefined ? this.fallback() : JSON.parse(this.baseJson)
       const current = existsSync(this.filePath) ? readEnvelope<T>(this.filePath, this.kind).data : this.fallback()
       const merged = mergeSlice(base, current, data) as T
       const envelope: TeamStateEnvelope<T> = { schemaVersion: 1, kind: this.kind, data: merged }

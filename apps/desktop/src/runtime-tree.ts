@@ -197,10 +197,10 @@ export function readDesktopRuntime(root: string): DesktopRuntimeDescriptor {
   const files = value.files as DesktopRuntimeFile[]
   const dsh = sharedPackages.find(entry => entry.name === '@deepseek-ai/dsh')
   if (dsh === undefined || (dsh.version !== release.version && dsh.version !== DSH_PLATFORM_VERSION)) {
-    throw new Error('desktop runtime: missing or mismatched @deepseek-ai/dsh')
+    throw /* plain-error: desktop startup packaging check fails fast with a readable message; no typed carrier crosses this boundary. */ new Error('desktop runtime: missing or mismatched @deepseek-ai/dsh')
   }
   if (sharedPackages.find(entry => entry.name === DESKTOP_HOST_PACKAGE)?.version !== release.version) {
-    throw new Error(`desktop runtime: missing or mismatched ${DESKTOP_HOST_PACKAGE}`)
+    throw /* plain-error: desktop startup packaging check fails fast with a readable message; no typed carrier crosses this boundary. */ new Error(`desktop runtime: missing or mismatched ${DESKTOP_HOST_PACKAGE}`)
   }
   return { schemaVersion: value.schemaVersion as 1, release, platform: value.platform as NodeJS.Platform,
     arch: value.arch, sharedPackages, files }

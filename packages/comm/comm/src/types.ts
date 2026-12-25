@@ -137,13 +137,21 @@ export interface CommDeliveryReceipt {
 
 /** Deployment limits for the communication hub. */
 export interface CommPolicy {
+  /** Maximum UTF-8 byte size accepted for one message payload. */
   maxPayloadBytes: number
+  /** Maximum forwarding hops an envelope may traverse. */
   maxHops: number
+  /** Maximum peers allowed under one peer tree. */
   maxPeersPerTree: number
+  /** Maximum number of requests awaiting a response at once. */
   maxPendingRequests: number
+  /** Milliseconds before a pending request expires. */
   requestTimeoutMs: number
+  /** Per-sender message rate limit within a rolling minute. */
   maxMessagesPerMinute: number
+  /** Whether peers may message each other directly without a lead. */
   allowPeerMessaging: boolean
+  /** Maximum recipients allowed in one broadcast message. */
   maxBroadcastRecipients: number
 }
 

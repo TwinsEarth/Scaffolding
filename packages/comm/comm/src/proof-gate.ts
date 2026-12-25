@@ -10,18 +10,22 @@
  *
  * @module @deepseek-ai/dsh-comm/proof-gate
  */
-
+/* oxlint-disable typescript/no-unnecessary-condition -- proof bundles and policy are runtime-validated beyond static types. */
 import { canonicalJson, sha256Hex } from './audit.ts'
 import { isPlainObject } from './protocol.ts'
-import { PROOF_PROTOCOL_ID, type CommJsonValue, type CommProofRef } from './types.ts'
+import { PROOF_PROTOCOL_ID, type CommProofRef } from './types.ts'
 
 const SHA256_HEX = /^[a-f0-9]{64}$/
 
 /** Environment assumptions the proof was produced against. */
 export interface RattleEnvironment {
+  /** Target CPU architecture; proof bundles only cover x86-64. */
   arch: 'x86_64'
+  /** Target ABI; `none` denotes a freestanding binary without a C runtime. */
   abi: 'none' | 'glibc'
+  /** Reported target kernel version string. */
   kernelVersion: string
+  /** CPU feature names assumed by the proof. */
   cpuFeatures: string[]
 }
 
@@ -85,7 +89,7 @@ export interface ProofGateResult {
 }
 
 /** Canonical SHA-256 hash of a JSON-safe proof bundle. */
-export function hashProofBundle(bundle: CommJsonValue): string {
+export function hashProofBundle(bundle: unknown): string {
   return sha256Hex(canonicalJson(bundle))
 }
 
@@ -117,8 +121,8 @@ function validateEnvironment(raw: unknown, add: (code: ProofViolationCode, messa
   if (abi !== 'none') add(PROOF_VIOLATIONS.ENVIRONMENT_MISMATCH, 'Rattle supports only glibc-free (abi = none) targets')
   return {
     arch: 'x86_64',
-    abi: abi as 'none' | 'glibc',
-    kernelVersion: kernelVersion as string,
+    abi: abi,
+    kernelVersion: kernelVersion,
     cpuFeatures: [...cpuFeatures as string[]],
   }
 }
@@ -140,7 +144,7 @@ export function evaluateProofGate(bundle: unknown, policy: ProofGatePolicy = {})
   }
   let bundleHash: string | undefined
   try {
-    bundleHash = hashProofBundle(bundle as unknown as CommJsonValue)
+    bundleHash = hashProofBundle(bundle)
   } catch {
     add(PROOF_VIOLATIONS.INVALID_BUNDLE, 'proof bundle must be JSON-serializable')
   }
@@ -217,7 +221,7 @@ export function evaluateProofGate(bundle: unknown, policy: ProofGatePolicy = {})
 export function createProofRef(bundle: RattleProofBundle, gate: 'passed' | 'not-required' = 'passed'): CommProofRef {
   return {
     contractId: bundle.contractId,
-    bundleHash: hashProofBundle(bundle as unknown as CommJsonValue),
+    bundleHash: hashProofBundle(bundle),
     gate,
   }
 }

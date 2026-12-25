@@ -25,7 +25,7 @@ import type {
 export type MemoryRecordPatch = Partial<Omit<MemoryRecord, 'id' | 'namespace' | 'createdAt' | 'contentDigest'>>
 
 /**
- * Compute the integrity digest over content and provenance fields.
+ * Compute the integrity digest over content and source-attribution fields.
  *
  * Access statistics, tier, status, deletion and supersession links are excluded
  * so read/touch operations do not invalidate content verification.

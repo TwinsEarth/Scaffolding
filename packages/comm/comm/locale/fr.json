@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Couche de communication",
+    "description": "Fournit la messagerie entre agents, une passerelle SDK externe, la promotion contrôlée par preuve et les outils de vérification Rattle."
+  }
+}

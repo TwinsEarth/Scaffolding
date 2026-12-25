@@ -64,7 +64,7 @@ function assertAccepted(result: unknown): unknown {
       : 'priority-mode-rejected'
     const issues = result['issues']
     throw Object.assign(
-      new Error(`priority mode controller rejected request: ${code}`),
+      /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error(`priority mode controller rejected request: ${code}`),
       { code, ...(Array.isArray(issues) ? { issues } : {}) },
     )
   }
@@ -99,7 +99,7 @@ export function createDesktopMeshPriorityPort(
     } else if (typeof controller.setMode === 'function') {
       result = await controller.setMode(input.mode)
     } else {
-      throw Object.assign(new Error('priority mode controller unavailable'), {
+      throw Object.assign(/* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('priority mode controller unavailable'), {
         code: 'AGENTOS_MESH_CAPABILITY_UNAVAILABLE',
       })
     }

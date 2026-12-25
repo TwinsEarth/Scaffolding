@@ -3,7 +3,7 @@ import {
   PROOF_VIOLATIONS,
   createProofRef,
   type RattleProofBundle,
-} from '@deepseek-ai/dsh-comm'
+} from '@deepseek-ai/dsh-comm/library'
 import { describe, expect, it } from 'vitest'
 import {
   MESH_PROMOTION_VIOLATIONS,

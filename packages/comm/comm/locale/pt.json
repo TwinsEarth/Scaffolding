@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Camada de comunicação",
+    "description": "Fornece mensagens entre agentes, um gateway SDK externo, promoção com verificação de provas e ferramentas de verificação Rattle."
+  }
+}

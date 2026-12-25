@@ -396,11 +396,10 @@ export function createMeshHttpHandlers(runtime: AgentOsRuntime): MeshHttpHandler
     try {
       const decision: ApprovalDecision = action
       const decidedBy = peer?.principal?.kind === 'owner' ? 'owner' : 'owner-principal'
-      const updated = decision === 'approve'
-        ? runtime.mesh.approvals.approve(requestId, decidedBy)
-        : decision === 'deny'
-          ? runtime.mesh.approvals.deny(requestId, decidedBy)
-          : runtime.mesh.approvals.cancel(requestId, decidedBy)
+      let updated
+      if (decision === 'approve') updated = runtime.mesh.approvals.approve(requestId, decidedBy)
+      else if (decision === 'deny') updated = runtime.mesh.approvals.deny(requestId, decidedBy)
+      else updated = runtime.mesh.approvals.cancel(requestId, decidedBy)
       sendJson(res, 200, updated)
     } catch (error) {
       sendApprovalError(res, error)

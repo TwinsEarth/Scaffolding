@@ -1,3 +1,5 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.5.0 memory metric dictionary. All values are bytes; display is GiB only,
@@ -48,6 +50,6 @@ export function scanMemoryCopy(text) {
 
 export function assertMemoryCopy(text) {
   const result = scanMemoryCopy(text)
-  if (!result.ok) throw new Error(`misleading memory copy: ${result.violations.map(item => item.phrase).join(', ')}`)
+  if (!result.ok) throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error(`misleading memory copy: ${result.violations.map(item => item.phrase).join(', ')}`)
   return true
 }

@@ -42,7 +42,7 @@ test('a failed probe is unknown everywhere, never "supported"', async () => {
   const snapshot = await probeCapabilities({
     platform: 'win32',
     cpuInfo: CPUS,
-    runHelper: async () => { throw Object.assign(new Error('helper gone'), { code: 'helper-exit' }) },
+    runHelper: async () => { throw Object.assign(/* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('helper gone'), { code: 'helper-exit' }) },
   })
   for (const name of CAPABILITY_NAMES) {
     assert.equal(snapshot.capabilities[name].state, 'unknown')
@@ -62,7 +62,7 @@ test('a helper that answers with a missing field yields unknown for that field',
 })
 
 test('non-Windows is platform-unsupported, not a probe failure', async () => {
-  const snapshot = await probeCapabilities({ platform: 'darwin', cpuInfo: CPUS, runHelper: async () => { throw new Error('must not be called') } })
+  const snapshot = await probeCapabilities({ platform: 'darwin', cpuInfo: CPUS, runHelper: async () => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('must not be called') } })
   assert.equal(snapshot.capabilities.priority.state, 'no')
   assert.equal(snapshot.capabilities.priority.reason, 'platform-unsupported')
 })

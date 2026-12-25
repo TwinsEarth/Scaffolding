@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Communication layer",
+    "description": "Provides agent-to-agent messaging, an external SDK gateway, proof-gated promotion and Rattle verification tools."
+  }
+}

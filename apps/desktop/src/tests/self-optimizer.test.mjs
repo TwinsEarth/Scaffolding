@@ -73,7 +73,7 @@ test('executor calls self-optimize and records original values', async () => {
       return { ok: true, originalPriority: 32, originalControlMask: 1, originalStateMask: 1 }
     }
     if (command === 'self-status') return { ok: true, priority, ecoqos, cpuSet: 'unsupported' }
-    throw new Error(`unexpected ${command}`)
+    throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`unexpected ${command}`)
   }
   const optimizer = createSelfOptimizer({ runHelper, pid: identity.pid })
   const result = await optimizer.apply('performance')
@@ -103,7 +103,7 @@ test('executor restores through self-restore and only clears after read-back', a
       return { ok: true }
     }
     if (command === 'self-status') return { ok: true, priority, ecoqos, cpuSet: 'unsupported' }
-    throw new Error(`unexpected ${command}`)
+    throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`unexpected ${command}`)
   }
   const optimizer = createSelfOptimizer({ runHelper, pid: identity.pid })
   await optimizer.apply('performance')
@@ -120,7 +120,7 @@ test('restore without a prior apply is refused before calling the helper', async
   const runHelper = async (command) => {
     calls.push(command)
     if (command === 'inspect') return { createdAt: identity.startTicks, name: identity.image }
-    throw new Error('should not write')
+    throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('should not write')
   }
   const optimizer = createSelfOptimizer({ runHelper, pid: identity.pid })
   const result = await optimizer.apply('standard')

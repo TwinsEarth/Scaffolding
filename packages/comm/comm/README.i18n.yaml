@@ -13,25 +13,37 @@
   zh: 76ec96b47997c3de
 /deepseek-ai-dsh-comm/table-of-contents:
   en: 552561bdd06aae11
-  zh: 7136740101a32a25
+  zh: be2f3ec202543652
 /deepseek-ai-dsh-comm/what-is-inside:
   en: b3817fdaea77f779
-  zh: d72d0465347a231b
+  zh: efffd838c5d428bf
 /deepseek-ai-dsh-comm/mount:
   en: e286303fc3071c39
-  zh: 540907dbeb4ebd1a
+  zh: e9337738f2a84647
 /deepseek-ai-dsh-comm/external-permission-tiers:
   en: 87cce874344a7e92
-  zh: a5593544a5b5ae54
+  zh: 88d309d47e3a76df
 /deepseek-ai-dsh-comm/rattle-proof-gate:
   en: 5fd07d51eeca668d
-  zh: d0ccd88ac6653131
+  zh: 2b20c5e6ebd449af
 /deepseek-ai-dsh-comm/model-experience:
-  en: 1a77c573395cb48b
-  zh: fbdfed4eb540be83
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-comm/model-experience/communication-and-rattle-tool-registration:
+  en: 5e97de19053708cd
+  zh: ea9459fec971939d
+/deepseek-ai-dsh-comm/model-experience/communication-and-rattle-tool-registration/what-the-model-sees:
+  en: 194fee54bf46dd01
+  zh: b8c5009b1cb5e2d5
+/deepseek-ai-dsh-comm/model-experience/communication-and-rattle-tool-registration/token-effect:
+  en: 50471aee7ffa5400
+  zh: fa647e8e31f998e8
+/deepseek-ai-dsh-comm/model-experience/communication-and-rattle-tool-registration/kv-cache-effect:
+  en: 3dd6cac94f4c93b2
+  zh: 68cd86283bc4171a
 /deepseek-ai-dsh-comm/known-limitations-and-deferred-work:
   en: f02e74588e620d06
-  zh: 1ab83ed13921dceb
+  zh: 0f08cdac1bafaa55
 /deepseek-ai-dsh-comm/known-limitations-and-deferred-work/dev-note:
   en: 74b4e7acd8e72a81
   zh: 88b50f91dc8a2617

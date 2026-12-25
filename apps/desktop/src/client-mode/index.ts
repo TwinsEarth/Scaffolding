@@ -69,6 +69,7 @@ export function createClientModeRuntime(profile: string): ClientModeRuntime {
     helperPath: executable,
     selfOptimize: true,
     enableV22Probe: true,
+    // oxlint-disable-next-line typescript/require-await -- controller contract is async; stopping managed workloads resolves immediately.
     stopManagedWorkloads: async () => ({
       ok: true,
       stopped: [],
@@ -77,11 +78,11 @@ export function createClientModeRuntime(profile: string): ClientModeRuntime {
     audit: (event: string, detail: unknown) => {
       try {
         appendFileSync(join(dataDir, 'audit.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), event, detail })}\n`)
-      } catch { /* auditing must never block a mode change */ }
+      } catch (_auditWriteFailed) { /* auditing must never block a mode change */ }
     },
   }) as ClientModeBaseController
   const startupIntent = parseLauncherInvocation(process.argv, process.env)
-  const startupMode: string = startupIntent.ok === true && typeof startupIntent.mode === 'string' ? startupIntent.mode : ''
+  const startupMode: string = startupIntent.ok && typeof startupIntent.mode === 'string' ? startupIntent.mode : ''
   const startupDescription = describeLauncherInvocation(startupIntent)
   const controllerWithStartup: ClientModeController = {
     status: () => controller.status(),
@@ -89,10 +90,10 @@ export function createClientModeRuntime(profile: string): ClientModeRuntime {
     applyStartupMode: async () => {
       const current = controller.status()
       if (!shouldApplyStartupMode(current, startupMode)) {
-        return { ...current, startup: { ...startupIntent, description: startupDescription } } as ClientModeStatus
+        return { ...current, startup: { ...startupIntent, description: startupDescription } }
       }
       const applied = await controller.setMode(startupMode)
-      return { ...applied, startup: { ...startupIntent, description: startupDescription } } as ClientModeStatus
+      return { ...applied, startup: { ...startupIntent, description: startupDescription } }
     },
     setMode: (mode: string) => controller.setMode(mode),
     beginMode: (intent: unknown) => controller.beginMode(intent),

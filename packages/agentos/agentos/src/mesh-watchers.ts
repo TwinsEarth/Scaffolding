@@ -295,12 +295,9 @@ export class MeshWatchers {
       visit(root, 0)
       const next = new Map<string, PolledFileState>()
       for (const file of files) {
-        try {
-          const stat = statSync(file)
-          next.set(file, { mtimeMs: stat.mtimeMs, size: stat.size })
-        } catch {
-          // The file may have disappeared between readdir and stat; skip it safely.
-        }
+        let stat
+        try { stat = statSync(file) } catch (_fileVanished) { continue }
+        next.set(file, { mtimeMs: stat.mtimeMs, size: stat.size })
       }
       return next
     }

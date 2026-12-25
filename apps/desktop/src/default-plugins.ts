@@ -62,6 +62,7 @@ export interface SeedDefaultPluginsOptions {
 function readMarker(path: string): SeedMarker | undefined {
   try {
     const value = JSON.parse(readFileSync(path, 'utf8')) as SeedMarker
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- seed markers are read from disk and validated at runtime.
     return value.schemaVersion === 1 ? value : undefined
   } catch {
     return undefined
@@ -94,7 +95,7 @@ function declaresBundle(profileDir: string, name: string): boolean {
 function packageManagerEnvironment(options: SeedDefaultPluginsOptions): NodeJS.ProcessEnv {
   const environment = { ...options.environment }
   for (const key of Object.keys(environment)) {
-    if (/^npm_config_|^(?:NODE_AUTH_TOKEN|NPM_TOKEN|NPM_AUTH_TOKEN)$/i.test(key)) delete environment[key]
+    if (/^npm_config_|^(?:NODE_AUTH_TOKEN|NPM_TOKEN|NPM_AUTH_TOKEN)$/i.test(key)) Reflect.deleteProperty(environment, key)
   }
   const config = join(options.profileDir, NPM_CONFIG_FILE)
   environment.NPM_CONFIG_USERCONFIG = config
@@ -118,7 +119,7 @@ function runPnpm(options: SeedDefaultPluginsOptions, specs: readonly string[]): 
     child.stdout.on('data', collect)
     child.stderr.on('data', collect)
     const timer = setTimeout(() => { child.kill('SIGTERM') }, INSTALL_TIMEOUT_MS)
-    timer.unref?.()
+    timer.unref()
     child.once('error', (error) => {
       clearTimeout(timer)
       resolve({ code: -1, output: `${output}\n${String(error)}` })

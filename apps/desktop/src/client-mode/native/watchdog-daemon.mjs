@@ -47,13 +47,13 @@ const logPath = join(dataDir, 'watchdog-daemon.log')
 function appendAudit(event, detail = {}) {
   try {
     writeFileSync(auditPath, `${JSON.stringify({ at: new Date().toISOString(), event, detail })}\n`, { flag: 'a' })
-  } catch { /* auditing must never break recovery */ }
+  } catch (_auditWriteFailed) { /* auditing must never break recovery */ }
 }
 
 function log(line) {
   try {
     writeFileSync(logPath, `${new Date().toISOString()} ${line}\n`, { flag: 'a' })
-  } catch { /* the daemon must survive a missing log */ }
+  } catch (_logWriteFailed) { /* the daemon must survive a missing log */ }
 }
 
 function readJson(file) {
@@ -103,7 +103,7 @@ function runHelper(command, values = []) {
     execFile(helper, [command, ...values.map(String)], { timeout: 8000, windowsHide: true }, (error, stdout) => {
       if (error) {
         let parsed = null
-        try { parsed = JSON.parse(String(stdout ?? '').trim()) } catch { /* non-JSON failure */ }
+        try { parsed = JSON.parse(String(stdout ?? '').trim()) } catch (_nonJsonFailure) { /* non-JSON failure */ }
         resolve({ ok: false, code: parsed?.error ?? String(error?.code ?? 'helper-failed'), detail: parsed?.detail ?? String(error?.message ?? error) })
         return
       }
@@ -143,9 +143,9 @@ async function recover(reason) {
       if (existsSync(journalPath)) {
         atomicJsonWrite(journalPath, { version: 2, updatedAt: new Date().toISOString(), entries: [] })
       }
-    } catch { /* keeping the file is safer than deleting it */ }
+    } catch (_journalRewriteFailed) { /* keeping the file is safer than deleting it */ }
   } else {
-    try { atomicJsonWrite(journalPath, { version: 2, updatedAt: new Date().toISOString(), entries: kept }) } catch { /* ignore */ }
+    try { atomicJsonWrite(journalPath, { version: 2, updatedAt: new Date().toISOString(), entries: kept }) } catch (_journalWriteFailed) { /* an unwritable journal leaves the previous file readable on the next recovery */ }
   }
 
   const previous = readJson(statePath) ?? {}
@@ -158,7 +158,7 @@ async function recover(reason) {
     lastError: entries.length > 0 ? 'watchdog-recovered-after-crash' : 'watchdog-recovered-empty-journal',
     updatedAt: new Date().toISOString(),
   }
-  try { atomicJsonWrite(statePath, next) } catch { /* the report below still records the gap */ }
+  try { atomicJsonWrite(statePath, next) } catch (_stateWriteFailed) { /* the report below still records the gap */ }
 
   const report = {
     at: new Date().toISOString(),
@@ -172,7 +172,7 @@ async function recover(reason) {
     helper,
     helperAvailable: helper !== '' && existsSync(helper),
   }
-  try { atomicJsonWrite(reportPath, report) } catch { /* ignore */ }
+  try { atomicJsonWrite(reportPath, report) } catch (_reportWriteFailed) { /* the recovery result is returned and audited even when the report file cannot be written */ }
   appendAudit('watchdog-recovered', { reason, entries: entries.length, restored: results.filter((row) => row.ok).length, kept: kept.length })
   log(`recovered reason=${reason} entries=${entries.length} kept=${kept.length}`)
   return report

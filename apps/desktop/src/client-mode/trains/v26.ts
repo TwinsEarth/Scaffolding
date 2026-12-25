@@ -1,3 +1,8 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unnecessary-boolean-literal-compare -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unnecessary-type-conversion, typescript/no-unsafe-argument -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.6 train hub — 休眠与 Weng/Fang 协同.
@@ -32,7 +37,9 @@ function readDeclared(dataDir: string): { declared: unknown[]; source: string } 
   try {
     if (!fs.existsSync(file)) return { declared: [], source: 'absent' }
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
-    const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.services) ? parsed.services : [])
+    let list: unknown[] = []
+    if (Array.isArray(parsed)) list = parsed
+    else if (Array.isArray(parsed?.services)) list = parsed.services
     return { declared: list, source: DECLARATION_FILE }
   } catch {
     return { declared: [], source: 'unreadable' }
@@ -85,11 +92,14 @@ export function createV26Hub(): TrainHub {
       .map(name => ({ name, plan: controller.planPause(name) }))
       .filter(item => item.plan.ok !== true)
       .map(item => ({ name: item.name, code: item.plan.code ?? null }))
+    let probeState = 'probed'
+    if (!windowPlatform) probeState = 'platform-unavailable'
+    else if (rows.length === 0) probeState = 'nothing-declared'
     return {
       declaredSource: source,
       declaredCount: Array.isArray(declared) ? declared.length : 0,
       platform: ctx.platform,
-      probeState: !windowPlatform ? 'platform-unavailable' : (rows.length === 0 ? 'nothing-declared' : 'probed'),
+      probeState,
       rows,
       blocklisted: refused,
       blocklistSize: SYSTEM_SERVICE_BLOCKLIST.length,

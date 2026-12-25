@@ -129,7 +129,7 @@ describe('MeshSessionBridge (v3.2.1 Step 02)', () => {
     expect(second.rt.mesh.log.verify().ok).toBe(true)
   })
 
-  it('links fork children with mesh/stream.forked provenance and preserves original DSH seqs', async () => {
+  it('links fork children with mesh/stream.forked source metadata and preserves original DSH seqs', async () => {
     const { ctx, rt } = await mountRuntime({ meshAutoLeader: true, meshNodeId: 'bridge-fork-mothership' })
     const parent = await createLiveSession(ctx, { id: SessionId('bridge-parent') })
     parent.append('turn/start', { turn: 1 })

@@ -120,8 +120,10 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
   })
   syncWindowsAppearance()
   if (process.platform === 'win32') installMandatoryUpdateOverlay()
-  if (location.protocol === `${SCHEME}:` && location.hostname === 'app' && process.isMainFrame) installClientModePill()
-  if (location.protocol === `${SCHEME}:` && location.hostname === 'app' && process.isMainFrame) installClientUpdateNotice()
+  if (process.isMainFrame) {
+    installClientModePill()
+    installClientUpdateNotice()
+  }
   contextBridge.exposeInMainWorld('__DSH_DIRECTORY_PICKER__', {
     pick: () => ipcRenderer.invoke(DESKTOP_IPC.directoryPick) as Promise<string | null>,
   })

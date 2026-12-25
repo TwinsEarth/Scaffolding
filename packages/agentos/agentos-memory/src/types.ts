@@ -82,7 +82,7 @@ export interface MemoryAccessContext {
 }
 
 /**
- * Provenance of a memory record or candidate.
+ * Source attribution of a memory record or candidate.
  */
 export interface MemorySource {
   /** Input category that produced the memory. */
@@ -165,7 +165,7 @@ export interface MemoryRecord {
   readonly status: MemoryStatus
   /** Visibility class copied from scope for filtering. */
   readonly visibility: MemoryVisibility
-  /** Source provenance. */
+  /** Source attribution. */
   readonly source: MemorySource
   /** Topic tags used for filtering and consolidation. */
   readonly tags: readonly string[]
@@ -197,7 +197,7 @@ export interface MemoryRecord {
   readonly lastAccessedAt: string | null
   /** Retrieval access count. */
   readonly accessCount: number
-  /** SHA-256 digest over the content and provenance fields, excluding access statistics. */
+  /** SHA-256 digest over the content and source-attribution fields, excluding access statistics. */
   readonly contentDigest: string
   /** Record ids superseded by this record. */
   readonly supersedes: readonly string[]
@@ -227,7 +227,7 @@ export interface MemoryCandidate {
   readonly retention: MemoryRetention
   /** Representation; only `explicit` is stored by this kernel. */
   readonly representation?: MemoryRepresentation
-  /** Source provenance. */
+  /** Source attribution. */
   readonly source: MemorySource
   /** Importance score in `[0, 1]`. */
   readonly importance: number
@@ -488,7 +488,7 @@ export interface MemoryContextBlock {
 }
 
 /**
- * Result of context assembly with provenance markers and budget accounting.
+ * Result of context assembly with source-attribution markers and budget accounting.
  */
 export interface MemoryContextResult {
   /** Ordered context blocks. */

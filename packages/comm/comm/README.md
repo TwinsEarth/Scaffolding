@@ -70,7 +70,19 @@ Default catalog: `comm.ping` (observe), `comm.peers.list` (observe, `comm.read`)
 
 ## Model Experience
 
-This package is library-only and does not assemble prompts or call a model itself. It supplies model-facing tool definitions (`rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers`) plus pre-step contract injection and post-execute proof-gate hooks; the host owns the actual prompt and model calls.
+### Communication and Rattle tool registration
+
+#### What the model sees
+
+The host's tool registry receives the seven tool definitions (`rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers`) when `CommService` mounts. Pre-step hooks may inject a Rattle proof contract into the prompt, while post-execute hooks block failed proofs and return bounded failure text. The host owns prompt assembly and all model calls.
+
+#### Token effect
+
+Tool schemas and pre-step contract text consume input tokens only when the host registers them in a session. `comm_send` and `comm_peers` return bounded message and peer summaries; proof-tool failures return the short diagnostic string produced by `toolFailureText`, not raw compiler logs.
+
+#### KV Cache effect
+
+The package adds no per-turn prompt suffix of its own. Tool schemas are placed by the host in its normal tool-definition prefix, and pre-step contract injection can change the prompt prefix when the active contract changes; retry steering from failed proofs alters only the final turn context.
 
 ## Known Limitations and Deferred Work
 

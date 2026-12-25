@@ -33,7 +33,7 @@ test('GiB formatting and misleading copy rejection', () => {
 
 test('a failed collector reports unknown and keeps failures', async () => {
   const result = await collectMemory({
-    readSystem: async () => { throw new Error('wmi down') },
+    readSystem: async () => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('wmi down') },
     readProcesses: async () => [{ pid: 1, image: 'a.exe', workingSetBytes: GB }],
     now: () => 42,
   })

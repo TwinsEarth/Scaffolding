@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "通信层",
+    "description": "提供智能体间消息、外部 SDK 网关、证明门禁晋升与 Rattle 验证工具。"
+  }
+}

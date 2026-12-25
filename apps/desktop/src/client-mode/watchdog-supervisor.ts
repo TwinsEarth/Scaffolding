@@ -1,3 +1,7 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable @stylistic/max-len, typescript/no-unnecessary-condition, typescript/no-unsafe-argument -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access, typescript/no-unsafe-return -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.4 external supervisor lifecycle: owns the detached watchdog daemon, the
@@ -135,9 +139,9 @@ export function createWatchdogSupervisor(options = {}) {
   function stop() {
     if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
     if (daemonPid && pidAlive(daemonPid)) {
-      try { process.kill(daemonPid) } catch { /* already gone */ }
+      try { process.kill(daemonPid) } catch (_processAlreadyGone) { /* already gone */ }
     }
-    try { if (existsSync(ownerPath)) unlinkSync(ownerPath) } catch { /* ignore */ }
+    try { if (existsSync(ownerPath)) unlinkSync(ownerPath) } catch (_ownerUnlinkFailed) { /* ignore */ }
     daemonPid = null
     state = 'stopped'
     return { ok: true }
@@ -187,7 +191,7 @@ export function createWatchdogSupervisor(options = {}) {
     },
     clearRecovery() {
       recoveredReport = null
-      try { if (existsSync(reportPath)) unlinkSync(reportPath) } catch { /* ignore */ }
+      try { if (existsSync(reportPath)) unlinkSync(reportPath) } catch (_reportUnlinkFailed) { /* ignore */ }
       return { ok: true }
     },
   }

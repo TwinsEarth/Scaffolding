@@ -41,9 +41,12 @@ test('same name in different paths is a different application', () => {
 })
 
 test('legacy names migrate only when a path hash is resolved', () => {
-  const result = migrateLegacySelection(['game.exe', 'chat.exe', 'unknown.exe'], (name) => (
-    name === 'unknown.exe' ? null : { pathHash: 'abcdef0123456789', publisher: name === 'game.exe' ? 'Studio' : null }
-  ))
+  const result = migrateLegacySelection(['game.exe', 'chat.exe', 'unknown.exe'], (name) => {
+    if (name === 'unknown.exe') return null
+    let publisher = null
+    if (name === 'game.exe') publisher = 'Studio'
+    return { pathHash: 'abcdef0123456789', publisher }
+  })
   assert.equal(result.ok, false)
   assert.equal(result.selections.length, 2)
   assert.equal(result.unresolved[0].reason, 'path-hash-unresolved')

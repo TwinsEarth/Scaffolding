@@ -135,10 +135,9 @@ function connect() {
       const line = buffer.slice(0, index).trim()
       buffer = buffer.slice(index + 1)
       if (line !== '') {
-        try {
-          const message = JSON.parse(line)
-          if (message?.type === 'command') onCommand(message)
-        } catch { /* a malformed server line is ignored, never fatal */ }
+        let message
+        try { message = JSON.parse(line) } catch (_malformedServerLine) { /* a malformed server line is ignored, never fatal */ }
+        if (message?.type === 'command') onCommand(message)
       }
       index = buffer.indexOf('\n')
     }
@@ -158,7 +157,7 @@ function shutdown(code) {
   writeCheckpoint('shutdown')
   if (heartbeatTimer) clearInterval(heartbeatTimer)
   if (holdTimer) clearTimeout(holdTimer)
-  try { socket?.end() } catch { /* ignore */ }
+  try { socket?.end() } catch (_socketAlreadyClosed) { /* ignore */ }
   process.exit(code)
 }
 

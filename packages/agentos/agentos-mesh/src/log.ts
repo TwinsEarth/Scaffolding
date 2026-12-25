@@ -414,7 +414,7 @@ export class MeshEventLog {
   }
 
   /**
-   * Explicitly branch a stream: create a new stream containing provenance plus a copied prefix.
+   * Explicitly branch a stream: create a new stream containing source metadata plus a copied prefix.
    * The source stream is never mutated.
    * @param sourceStreamId - existing stream to branch from.
    * @param atSeq - inclusive prefix length to copy (1..source length).

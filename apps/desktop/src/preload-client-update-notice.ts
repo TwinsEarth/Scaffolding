@@ -84,7 +84,8 @@ export function installClientUpdateNotice(): void {
   host.append(title, detail, actions)
 
   const mount = (): void => { if (!host.isConnected) document.body.append(host) }
-  if (document.body === null) document.addEventListener('DOMContentLoaded', mount, { once: true })
+  const initialBody = (): HTMLElement | null => document.body
+  if (initialBody() === null) document.addEventListener('DOMContentLoaded', mount, { once: true })
   else mount()
 
   later.addEventListener('click', () => { host.hidden = true })
@@ -103,8 +104,9 @@ export function installClientUpdateNotice(): void {
         : `You have v${snapshot.currentVersion}. Update from GitHub or the Seoul mirror.`
       host.hidden = false
       later.onclick = () => { dismissedVersion = latest.version; host.hidden = true }
-    } catch {
-      // The settings row owns load errors; the passive notice stays silent.
+    } catch (_noticeLoadFailed) {
+      // The settings row owns load errors; keep the passive notice hidden.
+      host.hidden = true
     }
   }
   void refresh()

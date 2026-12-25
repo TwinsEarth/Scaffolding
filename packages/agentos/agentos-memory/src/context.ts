@@ -1,7 +1,7 @@
 /**
  * Context engineering: assemble task, instructions, working memory, retrieved
  * long-term memories and tool results into a deterministic token-bounded
- * prompt with provenance markers and budget accounting.
+ * prompt with source-attribution markers and budget accounting.
  *
  * @module @deepseek-ai/dsh-agentos-memory/context
  */

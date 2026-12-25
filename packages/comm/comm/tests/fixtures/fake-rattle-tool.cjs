@@ -8,7 +8,7 @@ const args = process.argv.slice(3)
 function readIfFile(target) {
   try {
     if (fs.existsSync(target) && fs.statSync(target).isFile()) return fs.readFileSync(target, 'utf8')
-  } catch {
+  } catch (_unreadablePath) {
     // ignore unreadable paths
   }
   return ''
@@ -25,7 +25,7 @@ const logFile = process.env.FAKE_RATTLE_LOG
 if (logFile) {
   try {
     fs.appendFileSync(logFile, `${JSON.stringify({ tool, args })}\n`)
-  } catch {
+  } catch (_logWriteFailed) {
     // logging is best-effort
   }
 }

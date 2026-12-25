@@ -68,7 +68,9 @@ async function call(
   peer: TokenPolicyRoutePeer | null = OWNER,
 ): Promise<TestResponse> {
   const res = new TestResponse()
-  await handler(req as unknown as IncomingMessage, res as unknown as ServerResponse, peer === null ? undefined : peer)
+  const rawReq: unknown = req
+  const rawRes: unknown = res
+  await handler(rawReq as IncomingMessage, rawRes as ServerResponse, peer === null ? undefined : peer)
   return res
 }
 

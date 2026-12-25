@@ -319,7 +319,7 @@ describe('Agent Memory retrieval, context engineering and working memory', () =>
     expect(system.verify().ok).toBe(true)
   })
 
-  it('assembles token-bounded context with working memory, memory provenance markers and tool results', () => {
+  it('assembles token-bounded context with working memory, memory source-attribution markers and tool results', () => {
     const dir = makeDir()
     const clock = makeClock()
     const system = newSystem(dir, clock)

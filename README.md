@@ -1,12 +1,12 @@
 # Scaffolding — TwinsEarth HARNESS
 
+English | [中文](README.zh.md)
+
 Scaffolding v3.2.4 is built from the official DeepSeek Harness `dsh-v0.2.3-alpha.4` source plus the Scaffold V2 client-mode patches. This repository is independently maintained by TwinsEarth and uses the dedicated `https://fleet.geefish.cn/Scaffolding-relay` update mirror; it does not share the Weng Relay service.
 
 The sections below preserve the upstream build and development documentation.
 
 ## Upstream: DeepSeek Harness
-
-English | [中文](README.zh.md)
 
 DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
 

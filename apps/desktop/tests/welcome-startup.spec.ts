@@ -52,61 +52,61 @@ vi.mock('../src/crash-report.ts', async importOriginal => ({
 vi.mock('electron', async () => {
   const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
-  const userData = mkdtempSync(join(tmpdir(), 'dsh-welcome-startup-'))
+  const path = await import('node:path')
+  const userData = mkdtempSync(path.join(tmpdir(), 'dsh-welcome-startup-'))
   return {
-  clipboard: { writeText: state.copy },
-  app: {
-    isPackaged: false,
-    name: 'Harness',
-    requestSingleInstanceLock: () => true,
-    setAsDefaultProtocolClient: vi.fn(),
-    whenReady: () => Promise.resolve(),
-    getLocale: () => 'en',
-    getVersion: () => '1.0.0',
-    setAboutPanelOptions: vi.fn(),
-    setPath: vi.fn(),
-    getAppPath: () => '/development-app',
-    getPath: (name: string) => name === 'userData' ? userData : `/development-${name}`,
-    setAppLogsPath: vi.fn(),
-    getPreferredSystemLanguages: () => ['en-US'],
-    on: (name: string, callback: (...args: unknown[]) => void) => { state.appListeners.set(name, callback) },
-    quit: state.quit,
-    exit: vi.fn(),
-  },
-  powerMonitor: { on: vi.fn(), off: vi.fn() },
-  BrowserWindow: class {
-    constructor(options: BrowserWindowConstructorOptions) { state.windowOptions = options }
-    private ready: (() => void) | undefined
-    webContents = { mainFrame: { url: 'dsh-app://app/' }, setWindowOpenHandler: vi.fn(),
-      on: vi.fn(), once: vi.fn(), send: vi.fn(), openDevTools: state.openDevTools }
-    static getAllWindows() { return [] }
-    once(name: string, callback: () => void) { if (name === 'ready-to-show') this.ready = callback; return this }
-    on() { return this }
-    isDestroyed() { return false }
-    isMinimized() { return false }
-    restore = vi.fn()
-    focus = state.focusWorkspace
-    moveTop = state.moveTopWorkspace
-    hide = vi.fn()
-    setBackgroundColor = vi.fn()
-    show = state.showWorkspace
-    showInactive = state.showInactiveWorkspace
-    async loadURL(url: string) { state.contents = this.webContents; await state.loadWorkspace(url); this.ready?.() }
-  },
-  nativeTheme: state.nativeTheme,
-  session: { defaultSession: {
-    on: vi.fn(), cookies: {},
-    setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), webRequest: { onBeforeSendHeaders: vi.fn() },
-  } },
-  protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
-  ipcMain: {
-    handle: (name: string, callback: (...args: unknown[]) => unknown) => { state.handlers.set(name, callback) },
-    on: (name: string, callback: (...args: unknown[]) => void) => { state.listeners.set(name, callback) },
-  },
-  dialog: { showErrorBox: vi.fn(), showMessageBox: vi.fn() },
-  Menu: { buildFromTemplate: state.menu, setApplicationMenu: vi.fn() },
-  nativeImage: { createFromPath: (path: string) => ({ path }) },
+    clipboard: { writeText: state.copy },
+    app: {
+      isPackaged: false,
+      name: 'Harness',
+      requestSingleInstanceLock: () => true,
+      setAsDefaultProtocolClient: vi.fn(),
+      whenReady: () => Promise.resolve(),
+      getLocale: () => 'en',
+      getVersion: () => '1.0.0',
+      setAboutPanelOptions: vi.fn(),
+      setPath: vi.fn(),
+      getAppPath: () => '/development-app',
+      getPath: (name: string) => name === 'userData' ? userData : `/development-${name}`,
+      setAppLogsPath: vi.fn(),
+      getPreferredSystemLanguages: () => ['en-US'],
+      on: (name: string, callback: (...args: unknown[]) => void) => { state.appListeners.set(name, callback) },
+      quit: state.quit,
+      exit: vi.fn(),
+    },
+    powerMonitor: { on: vi.fn(), off: vi.fn() },
+    BrowserWindow: class {
+      constructor(options: BrowserWindowConstructorOptions) { state.windowOptions = options }
+      private ready: (() => void) | undefined
+      webContents = { mainFrame: { url: 'dsh-app://app/' }, setWindowOpenHandler: vi.fn(),
+        on: vi.fn(), once: vi.fn(), send: vi.fn(), openDevTools: state.openDevTools }
+      static getAllWindows() { return [] }
+      once(name: string, callback: () => void) { if (name === 'ready-to-show') this.ready = callback; return this }
+      on() { return this }
+      isDestroyed() { return false }
+      isMinimized() { return false }
+      restore = vi.fn()
+      focus = state.focusWorkspace
+      moveTop = state.moveTopWorkspace
+      hide = vi.fn()
+      setBackgroundColor = vi.fn()
+      show = state.showWorkspace
+      showInactive = state.showInactiveWorkspace
+      async loadURL(url: string) { state.contents = this.webContents; await state.loadWorkspace(url); this.ready?.() }
+    },
+    nativeTheme: state.nativeTheme,
+    session: { defaultSession: {
+      on: vi.fn(), cookies: {},
+      setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), webRequest: { onBeforeSendHeaders: vi.fn() },
+    } },
+    protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
+    ipcMain: {
+      handle: (name: string, callback: (...args: unknown[]) => unknown) => { state.handlers.set(name, callback) },
+      on: (name: string, callback: (...args: unknown[]) => void) => { state.listeners.set(name, callback) },
+    },
+    dialog: { showErrorBox: vi.fn(), showMessageBox: vi.fn() },
+    Menu: { buildFromTemplate: state.menu, setApplicationMenu: vi.fn() },
+    nativeImage: { createFromPath: (path: string) => ({ path }) },
   }
 })
 // The Windows tray relabels through Menu as well; keep the menu call counts below platform-neutral.

@@ -50,23 +50,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function parseConfig(value: unknown): TokenPolicyConfigView {
-  if (!isRecord(value)) throw new Error('invalid Token policy response: config')
+  if (!isRecord(value)) throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid Token policy response: config')
   const mode = value.mode
   if (mode !== 'economy' && mode !== 'balanced' && mode !== 'performance') {
-    throw new Error('invalid Token policy response: mode')
+    throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid Token policy response: mode')
   }
   const { dailyLimit, taskLimit, outputReserve, allowModelUpgrade, defaultProvider, defaultModel } = value
   if (typeof dailyLimit !== 'number' || typeof taskLimit !== 'number' || typeof outputReserve !== 'number'
     || typeof allowModelUpgrade !== 'boolean' || typeof defaultProvider !== 'string' || typeof defaultModel !== 'string') {
-    throw new Error('invalid Token policy response: fields')
+    throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid Token policy response: fields')
   }
   return { mode, dailyLimit, taskLimit, outputReserve, allowModelUpgrade, defaultProvider, defaultModel }
 }
 
 function parseSnapshot(value: unknown): TokenPolicySnapshot {
-  if (!isRecord(value)) throw new Error('invalid Token policy response')
+  if (!isRecord(value)) throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid Token policy response')
   const state = value.state
-  if (state !== 'unconfigured' && state !== 'confirmed') throw new Error('invalid Token policy response: state')
+  if (state !== 'unconfigured' && state !== 'confirmed') throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid Token policy response: state')
   return {
     state,
     confirmed: value.confirmed === true,
@@ -78,23 +78,24 @@ function parseSnapshot(value: unknown): TokenPolicySnapshot {
 }
 
 function clientError(code: unknown, message: unknown, fallback: string): TokenPolicyClientError {
-  const error = new Error(typeof message === 'string' && message !== '' ? message : fallback) as TokenPolicyClientError
+  const error = /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error(typeof message === 'string' && message !== '' ? message : fallback) as TokenPolicyClientError
   if (typeof code === 'string' && code !== '') error.code = code
   return error
 }
 
 async function readJson(response: Response): Promise<unknown> {
   try {
-    return await response.json() as unknown
+    const payload: unknown = await response.json()
+    return payload
   } catch {
-    throw new Error('invalid Token policy response: JSON')
+    throw /* plain-error: renderer client rejects malformed HTTP payloads with a display message; no HarnessError ships in the browser bundle. */ new Error('invalid Token policy response: JSON')
   }
 }
 
 async function failure(response: Response): Promise<TokenPolicyClientError> {
   let payload: unknown
   try {
-    payload = await response.json() as unknown
+    payload = await response.json()
   } catch {
     payload = undefined
   }
