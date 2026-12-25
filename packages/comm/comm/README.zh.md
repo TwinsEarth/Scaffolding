@@ -1,0 +1,87 @@
+---
+description: "Scaffold 主通讯层：Agent 通信、外部 SDK 网关、审计校验与 Rattle 证明门禁。"
+kind: "package-reference"
+---
+
+# `@deepseek-ai/dsh-comm`
+
+[English](README.md) | 中文
+
+Scaffold 主通讯层（MCL）：Agent 内部通信协议、外部 SDK 网关、共享审计哈希链，以及 Rattle 证明门禁。
+
+本包是 Scaffold 新增包（不属于上游 `deepseek-harness`），只依赖 `@deepseek-ai/cordis` 与 Node 内置模块。
+
+## 概述
+
+使用 `@deepseek-ai/dsh-comm` 可为 Scaffold 组合提供主通信层：树内 Agent 路由、外部 SDK 权限网关、可校验的审计哈希链，以及带晋升门禁的 Rattle 证明验证。
+
+## 目录
+
+- [组成](#组成)
+- [挂载](#挂载)
+- [外部权限分级](#外部权限分级)
+- [Rattle 证明门禁](#rattle-证明门禁)
+- [模型体验](#model-experience)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+## 组成
+
+| 模块 | 职责 |
+| --- | --- |
+| `types.ts` | 线协议类型、协议标识（`scaffold.comm/1`、`scaffold.proof/1`）、默认策略 |
+| `errors.ts` | 稳定的 `COMM_*` / `EXT_*` 错误码与 `CommError` |
+| `audit.ts` | 规范化 JSON、SHA-256 哈希链 `AuditLog`、`verifyAuditChain` |
+| `protocol.ts` | 信封校验/构造与树内授权规则 |
+| `hub.ts` | `CommHub`：Peer 注册、单播/广播路由、请求响应关联、Peer/待处理/速率上限、审计 |
+| `external.ts` | `ExternalGateway`：分级/分域/会话限定的 SDK 方法、JSON-RPC 2.0 适配、默认有界方法目录 |
+| `proof-gate.ts` | `evaluateProofGate`、`createProofRef`、`RattleProofBundle`——“证明闭合才允许晋升” |
+| `rattle.ts` | `RattleVerifier`：真实 `rattle`/`antt`/`x86-run` 子进程 provider、版本探测、路径白名单、编译缓存、超时/中止、审计 |
+| `rattle-tools.ts` | 面向模型的 7 个工具定义：`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers` |
+| `index.ts` | Cordis `CommService`，挂载为 `ctx.comm`；注册工具、hooks、子 Agent 桥接与 `promoteCandidate` 晋升门禁 |
+
+## 挂载
+
+```ts
+import { Context } from '@deepseek-ai/cordis'
+import CommService from '@deepseek-ai/dsh-comm'
+
+const ctx = new Context()
+await ctx.plugin(CommService, {
+  policy: { maxHops: 8, allowPeerMessaging: true },
+  externalMaxCallsPerMinute: 120,
+})
+ctx.comm.registerPeer({ peerId: 'tree-1', treeId: 'tree-1', role: 'lead' })
+```
+
+`ctx.comm` 暴露 `hub`、`external`、`registerPeer`、`send`、`request`、`respond`、`registerExternalMethod`、`invokeExternal`、`auditLog` 与 `verifyAuditChain`。
+
+## 外部权限分级
+
+`observe` < `session` < `mutate` < `admin`。一个 Principal 调用方法必须同时满足：等级不低于方法等级、持有全部所需 scope（或 `*`）、未超出每分钟限流窗口、会话级处理器接受其 `allowedSessions` 白名单。
+
+默认目录：`comm.ping`（observe）、`comm.peers.list`（observe，`comm.read`）、`comm.audit.tail`（observe，`comm.audit`）、`comm.inbox.read`（session，`comm.read`）、`comm.message.send`（session，`comm.send`）。
+
+## Rattle 证明门禁
+
+`evaluateProofGate(bundle, policy)` 返回 `{ allowed, violations, bundleHash? }`。仅当协议为 `scaffold.proof/1`、源码哈希为 SHA-256 十六进制摘要、工具链版本已固定、至少一条证明义务且全部为 `proved`、`antt === 'proved'`、并且（除非 `requireX86Model: false`）`x86Model === 'verified'` 时才允许晋升。记录的环境必须为 `x86_64` 且 `abi: 'none'`，并在提供 `expectedEnvironment` 时与其一致。`createProofRef(bundle)` 生成可随信封携带的紧凑 `CommProofRef`。
+
+`CommService` 通过 `tools` 能力缝注册工具并挂接 `tools/pre-execute`（路径白名单）、`tools/post-execute`（红灯 block 与失败记录）、`agent/pre-step`（契约注入）、`agent/turn-stopping`（失败 steer 重试上限）；监听 `subagent/start`/`subagent/end`/`agent/disposed` 在 `CommHub` 与 DSH 运行时之间桥接消息。`promoteCandidate(...)` 在瓮城晋升前复验证明包、契约匹配与环境配置，并在提供 `sourcePath` 时检测源码哈希漂移。未配置 `rattle.environment` 时证明与晋升 fail-closed。详见 `docs/MCL-RATTLE.zh.md`。
+
+## 模型体验
+
+本包仅为库，不自行组装提示词或调用模型。它提供面向模型的工具定义（`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers`），以及 pre-step 契约注入与 post-execute 证明门禁 hook；实际提示词与模型调用由宿主负责。
+
+## 已知限制与延期工作
+
+- **需要外部 Rattle 工具链** — 真实证明执行依赖宿主安装的 `rattle`、`antt` 与 `x86-run` 可执行文件以及已配置的允许根目录；缺少它们时证明与晋升会 fail closed。
+- **仅限进程内 Hub** — `CommHub` 只路由同一进程内注册的 Peer；跨进程传输由宿主网关负责。
+
+### 开发备注
+
+<details>
+<summary>维护者工作上下文（展开查看）</summary>
+
+本包是 Scaffold 在上游 DeepSeek Harness 之外新增的包。修改行为时请保持协议标识、错误码与审计格式向后兼容，并同步更新中英文 README。
+
+</details>

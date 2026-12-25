@@ -1,0 +1,36 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../agentos-core"
+    },
+    {
+      "path": "../agentos-network"
+    },
+    {
+      "path": "../agentos-policy"
+    },
+    {
+      "path": "../agentos-sandbox"
+    },
+    {
+      "path": "../agentos-task-mesh"
+    },
+    {
+      "path": "../agentos-token"
+    },
+    {
+      "path": "../../core/session"
+    },
+    {
+      "path": "../../session/session-projection"
+    }
+  ]
+}

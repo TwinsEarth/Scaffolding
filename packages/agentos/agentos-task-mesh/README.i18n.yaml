@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentos/agentos-task-mesh/README.md
+/:
+  en: 9fad8c1f7761291b
+  zh: e999999f4f2fa114
+/deepseek-ai-dsh-agentos-task-mesh:
+  en: 0b3ee2fb8634a8e5
+  zh: ac76bdc4677c1d7f
+/deepseek-ai-dsh-agentos-task-mesh/summary:
+  en: 0ba7867860572950
+  zh: b3f16900d13f4c8f
+/deepseek-ai-dsh-agentos-task-mesh/table-of-contents:
+  en: 80b31a934611cb4a
+  zh: 05f3f7f9cb2fd881
+/deepseek-ai-dsh-agentos-task-mesh/use-this-package:
+  en: 3c5ea1f26b335c22
+  zh: d4ad904979f80eb9
+/deepseek-ai-dsh-agentos-task-mesh/use-this-package/when-to-choose-it:
+  en: 86dc01a89ad7aba8
+  zh: be626aeb3ca775e2
+/deepseek-ai-dsh-agentos-task-mesh/use-this-package/key-exports:
+  en: 1fd80cbbb105c6f7
+  zh: 198cd1f0caaec3b7
+/deepseek-ai-dsh-agentos-task-mesh/understand-the-implementation:
+  en: 3d93cc72b33b384b
+  zh: de07414e64c0be53
+/deepseek-ai-dsh-agentos-task-mesh/understand-the-implementation/source-map:
+  en: b8dff2d75815d651
+  zh: 0bc0e37b3998587b
+/deepseek-ai-dsh-agentos-task-mesh/further-exploration:
+  en: d57edeec4a69f89f
+  zh: 34856aa42f897281
+/deepseek-ai-dsh-agentos-task-mesh/known-limitations-and-deferred-work:
+  en: 62ce782bd24964f7
+  zh: 8908051ebd0450a9
+/deepseek-ai-dsh-agentos-task-mesh/known-limitations-and-deferred-work/dev-note:
+  en: 5ad9c9c7d76873e4
+  zh: c43c328aa9f4f87c

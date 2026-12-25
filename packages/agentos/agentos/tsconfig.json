@@ -1,0 +1,75 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../../vendor/cordis"
+    },
+    {
+      "path": "../../../vendor/schemastery"
+    },
+    {
+      "path": "../../core/agent"
+    },
+    {
+      "path": "../../util/brand"
+    },
+    {
+      "path": "../../util/error"
+    },
+    {
+      "path": "../../llm/llm"
+    },
+    {
+      "path": "../../core/session"
+    },
+    {
+      "path": "../../session/session-projection"
+    },
+    {
+      "path": "../../core/tools"
+    },
+    {
+      "path": "../../interaction/permission-presets"
+    },
+    {
+      "path": "../agentos-core"
+    },
+    {
+      "path": "../agentos-memory"
+    },
+    {
+      "path": "../agentos-teamagent"
+    },
+    {
+      "path": "../agentos-mesh"
+    },
+    {
+      "path": "../agentos-network"
+    },
+    {
+      "path": "../agentos-policy"
+    },
+    {
+      "path": "../agentos-sandbox"
+    },
+    {
+      "path": "../agentos-task-mesh"
+    },
+    {
+      "path": "../agentos-token"
+    },
+    {
+      "path": "../agentos-universe"
+    },
+    {
+      "path": "../../comm/comm"
+    }
+  ]
+}

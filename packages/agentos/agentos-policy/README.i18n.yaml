@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentos/agentos-policy/README.md
+/:
+  en: fa87ae4063d4a9f1
+  zh: 92761c351e1ff926
+/deepseek-ai-dsh-agentos-policy:
+  en: 3be93e1907125c9e
+  zh: 67e27e026e825c0c
+/deepseek-ai-dsh-agentos-policy/summary:
+  en: 0e8a6839d3823d5e
+  zh: e050a8d7c7a299b0
+/deepseek-ai-dsh-agentos-policy/table-of-contents:
+  en: 80b31a934611cb4a
+  zh: 05f3f7f9cb2fd881
+/deepseek-ai-dsh-agentos-policy/use-this-package:
+  en: b441310ffe5398ce
+  zh: 6bd21e0e4966f6bf
+/deepseek-ai-dsh-agentos-policy/use-this-package/when-to-choose-it:
+  en: 44ba94e46e5455c3
+  zh: 92f60ad9466e5b0c
+/deepseek-ai-dsh-agentos-policy/use-this-package/key-exports:
+  en: d8a9099161e1753d
+  zh: 3a5cb4bddade91ec
+/deepseek-ai-dsh-agentos-policy/understand-the-implementation:
+  en: d9e115bd6090d60a
+  zh: acd54cd5811b3645
+/deepseek-ai-dsh-agentos-policy/understand-the-implementation/source-map:
+  en: b37b8d6c086fc910
+  zh: 4ee8ef71920794a2
+/deepseek-ai-dsh-agentos-policy/further-exploration:
+  en: db619aebfe6b4386
+  zh: 7368dc52d102d8fe
+/deepseek-ai-dsh-agentos-policy/known-limitations-and-deferred-work:
+  en: 341d00de2d1f31d2
+  zh: 5ac9bffd39873279
+/deepseek-ai-dsh-agentos-policy/known-limitations-and-deferred-work/dev-note:
+  en: 73912e4cc2e56ac0
+  zh: d3a409059985da29

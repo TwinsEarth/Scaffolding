@@ -1,0 +1,55 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentos/agentos-memory/README.md
+/:
+  en: 613c6595d5fc4ceb
+  zh: 3dcc3490ae719f89
+/deepseek-ai-dsh-agentos-memory:
+  en: b4f6d6626234ac3c
+  zh: ad1f39fecd18b568
+/deepseek-ai-dsh-agentos-memory/summary:
+  en: 7a3e9e0ace939329
+  zh: 26a0d05a4c92da18
+/deepseek-ai-dsh-agentos-memory/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-agentos-memory/use-this-package:
+  en: 4b168cadd31a5883
+  zh: 0519e7013c970269
+/deepseek-ai-dsh-agentos-memory/use-this-package/when-to-choose-it:
+  en: 2051b549283a93cf
+  zh: 80b379fd92a1753c
+/deepseek-ai-dsh-agentos-memory/use-this-package/key-exports:
+  en: dafe72bfc25a42b1
+  zh: 472f09601ebfcc0f
+/deepseek-ai-dsh-agentos-memory/understand-the-implementation:
+  en: 3f54d1b514d73417
+  zh: e30d9bfc196cd1bf
+/deepseek-ai-dsh-agentos-memory/understand-the-implementation/source-map:
+  en: 4c2caabf658b95ac
+  zh: 75a2b295259c251b
+/deepseek-ai-dsh-agentos-memory/further-exploration:
+  en: 42e0eaba464ebdc7
+  zh: 110aa7062b89d21c
+/deepseek-ai-dsh-agentos-memory/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-agentos-memory/model-experience/assembled-memory-prompt:
+  en: 771809df40746a68
+  zh: 74dc7b9575ae09f3
+/deepseek-ai-dsh-agentos-memory/model-experience/assembled-memory-prompt/what-the-model-sees:
+  en: f5632991c1f1b1f0
+  zh: 56183ab3646af225
+/deepseek-ai-dsh-agentos-memory/model-experience/assembled-memory-prompt/token-effect:
+  en: f6518bc722df32c0
+  zh: 1c07348d51416f14
+/deepseek-ai-dsh-agentos-memory/model-experience/assembled-memory-prompt/kv-cache-effect:
+  en: 2cdfc5799518838c
+  zh: 75a6365f142ec578
+/deepseek-ai-dsh-agentos-memory/known-limitations-and-deferred-work:
+  en: f76380aae80e618c
+  zh: c63cab8865b886f8
+/deepseek-ai-dsh-agentos-memory/known-limitations-and-deferred-work/dev-note:
+  en: 385be2d995121b72
+  zh: 67c6a7ab3da67c13

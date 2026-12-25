@@ -1,0 +1,68 @@
+{
+  "name": "@deepseek-ai/dsh-agentos",
+  "description": "Scaffold AgentOS host plugin: main-agent governance, Token intelligence, Universe policy gate, sandbox sinks, TaskMesh, AgentNet, Personal Agent Mesh control plane and the Agent Universe permission preset",
+  "version": "3.2.4",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/agentos/agentos"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "locale/*.json",
+    "lib/index.js",
+    "lib/types/**/*.d.ts",
+    "lib/types/**/*.d.ts.map",
+    "lib/**/*.js.map",
+    "src"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@deepseek-ai/dsh-agentos-core": "workspace:*",
+    "@deepseek-ai/dsh-agentos-memory": "workspace:*",
+    "@deepseek-ai/dsh-agentos-mesh": "workspace:*",
+    "@deepseek-ai/dsh-agentos-network": "workspace:*",
+    "@deepseek-ai/dsh-agentos-policy": "workspace:*",
+    "@deepseek-ai/dsh-agentos-sandbox": "workspace:*",
+    "@deepseek-ai/dsh-agentos-task-mesh": "workspace:*",
+    "@deepseek-ai/dsh-agentos-teamagent": "workspace:*",
+    "@deepseek-ai/dsh-agentos-token": "workspace:*",
+    "@deepseek-ai/dsh-agentos-universe": "workspace:*",
+    "@deepseek-ai/dsh-comm": "workspace:*",
+    "@deepseek-ai/dsh-session": "workspace:*",
+    "@deepseek-ai/schemastery": "workspace:~"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-agent": "workspace:*",
+    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
+    "@deepseek-ai/dsh-brand": "workspace:*",
+    "@deepseek-ai/dsh-error": "workspace:*",
+    "@deepseek-ai/dsh-llm": "workspace:*",
+    "@deepseek-ai/dsh-permission-presets": "workspace:*",
+    "@deepseek-ai/dsh-sandbox": "workspace:*",
+    "@deepseek-ai/dsh-session-projection": "workspace:*",
+    "@deepseek-ai/dsh-shell": "workspace:*",
+    "@deepseek-ai/dsh-tools": "workspace:*",
+    "@deepseek-ai/dsh-user-approval": "workspace:*",
+    "@types/js-yaml": "^4.0.9",
+    "js-yaml": "^4.3.2"
+  }
+}

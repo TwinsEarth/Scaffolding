@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentos/README.md
+/:
+  en: c4201d21b30b4afa
+  zh: b6192532c5d92b49
+/agentos-agentos-native-framework-packages:
+  en: 42e245c0e7fa9597
+  zh: 6998357b081e20fa
+/agentos-agentos-native-framework-packages/summary:
+  en: 873e6c05b5488dde
+  zh: 5ac317574322bef6
+/agentos-agentos-native-framework-packages/table-of-contents:
+  en: 09848f4d056e4fc1
+  zh: 8df6139cff0288f6
+/agentos-agentos-native-framework-packages/packages:
+  en: b338a0504b9a3d8b
+  zh: d91a8228f5836c3c
+/agentos-agentos-native-framework-packages/related-documentation:
+  en: 3fee57950c058ad8
+  zh: 145cd23b0ca12793
+/agentos-agentos-native-framework-packages/dev-note:
+  en: 2469f583764a7653
+  zh: 1accee17755b43bf

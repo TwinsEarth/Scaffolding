@@ -1,0 +1,20 @@
+{
+  "meta.title": "Univers des Agents (AgentOS)",
+  "meta.description": "Permissions hôte, budget de jetons, contrôle de politique et réseau de tâches de l'Univers des Agents.",
+  "field.dataDir.label": "Répertoire de données",
+  "field.dataDir.description": "Répertoire du journal d'audit, de la politique de jetons et de l'état de l'univers ; isolé par profil s'il est vide.",
+  "field.featureMaster.label": "Activer l'interrupteur principal AgentOS",
+  "field.featureMaster.description": "Feature flag principal de toutes les capacités AgentOS ; l'admission échoue de façon sécurisée lorsqu'il est désactivé.",
+  "field.featureG0.label": "Activer la base G0",
+  "field.featureG0.description": "Active les lignes rouges de sécurité, le journal d'audit et l'infrastructure de presets de permissions.",
+  "field.featureG1.label": "Activer l'admission G1 de l'univers",
+  "field.featureG1.description": "Active le cinquième preset de permission Univers des Agents et les contrôles d'admission des sessions.",
+  "field.featureG2.label": "Activer l'adoption G2 des sessions",
+  "field.featureG2.description": "Active l'adoption des sessions, le runtime de l'agent principal et les puits de sandbox.",
+  "field.featureG3.label": "Activer le réseau G3 et la flotte",
+  "field.featureG3.description": "Active le réseau de tâches, les récompenses en crédits externes et la coordination de flotte.",
+  "field.maxConcurrentSandboxes.label": "Nombre maximal de sandboxes simultanés",
+  "field.maxConcurrentSandboxes.description": "Limite supérieure de sandboxes actifs en même temps ; au-delà, les nouveaux sandboxes sont refusés.",
+  "field.adoptionTimeoutMs.label": "Délai de confirmation d'adoption (ms)",
+  "field.adoptionTimeoutMs.description": "Nombre maximal de millisecondes d'attente du pont hôte et de la vérification de restauration avant annulation de l'adoption."
+}
