@@ -23,6 +23,7 @@ type ApprovalListener = (
     callId?: string
     reason?: string
     displayReason?: PendingApproval['displayReason']
+    autoApproval?: PendingApproval['autoApproval']
     signal?: AbortSignal
   },
   next: () => Promise<'unavailable'>,
@@ -268,6 +269,24 @@ describe('approval Remote Event consumer', () => {
     await scope.fiber.dispose()
   })
 
+  it('publishes G2 automatic-approval countdown metadata on the pending approval', async () => {
+    const bench = await setupPlugin()
+    const scope = createScope(bench.ctx, id('s1'))
+    await scope.fiber.await()
+    const next = vi.fn(() => Promise.resolve<'unavailable'>('unavailable'))
+    const result = bench.listener.call(scope.ctx, {
+      toolName: 'bash',
+      autoApproval: { countdownMs: 3_000 },
+    }, next)
+    const pending = bench.pending.getSnapshot()[0]!
+
+    expect(pending.autoApproval).toEqual({ countdownMs: 3_000 })
+    await pending.answer('rejected')
+    await expect(result).resolves.toBe('rejected')
+    expect(next).not.toHaveBeenCalled()
+    await scope.fiber.dispose()
+  })
+
   it('propagates request cancellation after removing the pending object', async () => {
     const bench = await setupPlugin()
     const scope = createScope(bench.ctx, id('s1'))
@@ -339,15 +358,20 @@ function panelProps(
     reject: 'Reject',
     allow: 'Allow',
     allowOnce: 'Allow once',
+    autoAllowCountdown: 'Auto-allow ({seconds}s)',
     rememberChoice: 'Remember my choice',
     rememberChoiceForApp: 'Remember my choice for this app',
+  }
+  const translate = (key: string, params?: Record<string, string | number>): string => {
+    const text = messages[key] ?? key
+    return text.replace(/\{(\w+)\}/g, (_match, name: string) => String(params?.[name] ?? ''))
   }
   return {
     matched: pending,
     renderFactorySlot: (_name: string, input: ApprovalCardInput) => <ApprovalCard {...{ ...input, renderSlot,
-      t: (key: string) => messages[key] ?? key, useDocumentPortal: () => Portal } as FactoryComponentPropsOf<'conversation.approval.card'>} />,
+      t: translate, useDocumentPortal: () => Portal } as FactoryComponentPropsOf<'conversation.approval.card'>} />,
     resolveReason: (reason: NonNullable<PendingApproval['displayReason']>) => reason.en,
-    t: (key: string) => messages[key] ?? key,
+    t: translate,
   } as ApprovalComposerProps
 }
 
@@ -499,6 +523,21 @@ describe('ApprovalPanel', () => {
     fireEvent.keyDown(group, { key: 'Enter', code: 'Enter' })
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
     expect(answer).not.toHaveBeenCalled()
+  })
+
+  it('resolves an automatic-approval request as allowed-once when its countdown expires', async () => {
+    vi.useFakeTimers()
+    const pending = new PendingApproval(id('s1'), {
+      toolName: 'bash',
+      autoApproval: { countdownMs: 3_000 },
+    })
+    render(<ApprovalPanel {...panelProps(pending)} />)
+
+    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Auto-allow (3s)' })
+    expect(allow.disabled).toBe(true)
+    await act(async () => { vi.advanceTimersByTime(3_000) })
+    await expect(pending.result).resolves.toBe('allowed-once')
+    expect(pending.answerable).toBe(false)
   })
 
   it('re-enables actions when answering fails', async () => {
@@ -812,4 +851,95 @@ it('requests a countdown hold on pointer movement, keyboard focus or a key press
   fireEvent.mouseMove(card)
   fireEvent.keyDown(detail, { key: 'ArrowDown' })
   expect(onClear).toHaveBeenCalledTimes(3)
+})
+
+it('counts down automatically to allowed-once and ignores Enter during the countdown', async () => {
+  vi.useFakeTimers()
+  const onAllow = vi.fn(async () => {})
+  const onReject = vi.fn(async () => {})
+  const translate = (key: string, params?: Record<string, string | number>): string => {
+    if (key === 'autoAllowCountdown') return `Auto-allow (${String(params?.seconds ?? '')}s)`
+    if (key === 'reject') return 'Reject'
+    if (key === 'allowOnce') return 'Allow once'
+    return key
+  }
+  const props = {
+    requestKey: 'approval-auto',
+    title: 'Allow bash?',
+    canAnswer: () => true,
+    onAllow,
+    onReject,
+    autoApproval: { countdownMs: 3_000 },
+    renderSlot: vi.fn(() => null),
+    t: translate,
+    useDocumentPortal: () => Portal,
+  } as FactoryComponentPropsOf<'conversation.approval.card'>
+  render(<ApprovalCard {...props} />)
+
+  const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Auto-allow (3s)' })
+  expect(allow.disabled).toBe(true)
+  const group = screen.getByRole('group')
+  act(() => { group.focus() })
+  fireEvent.keyDown(group, { key: 'Enter', code: 'Enter' })
+  await act(async () => { await Promise.resolve() })
+  expect(onAllow).not.toHaveBeenCalled()
+  expect(onReject).not.toHaveBeenCalled()
+
+  act(() => { vi.advanceTimersByTime(1_000) })
+  expect(screen.getByRole('button', { name: 'Auto-allow (2s)' })).toBeTruthy()
+  await act(async () => { vi.advanceTimersByTime(2_000) })
+  expect(onAllow).toHaveBeenCalledOnce()
+  expect(onReject).not.toHaveBeenCalled()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Auto-allow (0s)' }).disabled).toBe(true)
+})
+
+it('lets Escape reject an automatic-approval countdown before it grants', async () => {
+  vi.useFakeTimers()
+  const onAllow = vi.fn(async () => {})
+  const onReject = vi.fn(async () => {})
+  const translate = (key: string, params?: Record<string, string | number>): string => {
+    if (key === 'autoAllowCountdown') return `Auto-allow (${String(params?.seconds ?? '')}s)`
+    if (key === 'reject') return 'Reject'
+    return key
+  }
+  const props = {
+    requestKey: 'approval-auto-reject',
+    title: 'Allow bash?',
+    canAnswer: () => true,
+    onAllow,
+    onReject,
+    autoApproval: { countdownMs: 3_000 },
+    renderSlot: vi.fn(() => null),
+    t: translate,
+    useDocumentPortal: () => Portal,
+  } as FactoryComponentPropsOf<'conversation.approval.card'>
+  render(<ApprovalCard {...props} />)
+
+  const group = screen.getByRole('group')
+  act(() => { group.focus() })
+  fireEvent.keyDown(group, { key: 'Escape', code: 'Escape' })
+  await act(async () => { await Promise.resolve() })
+  expect(onReject).toHaveBeenCalledOnce()
+  await act(async () => { vi.advanceTimersByTime(5_000) })
+  expect(onAllow).not.toHaveBeenCalled()
+})
+
+it('cancels an automatic-approval countdown on unmount', () => {
+  vi.useFakeTimers()
+  const onAllow = vi.fn(async () => {})
+  const props = {
+    requestKey: 'approval-auto-unmount',
+    title: 'Allow bash?',
+    canAnswer: () => true,
+    onAllow,
+    onReject: vi.fn(async () => {}),
+    autoApproval: { countdownMs: 3_000 },
+    renderSlot: vi.fn(() => null),
+    t: (key: string) => key,
+    useDocumentPortal: () => Portal,
+  } as FactoryComponentPropsOf<'conversation.approval.card'>
+  const view = render(<ApprovalCard {...props} />)
+  view.unmount()
+  act(() => { vi.advanceTimersByTime(4_000) })
+  expect(onAllow).not.toHaveBeenCalled()
 })

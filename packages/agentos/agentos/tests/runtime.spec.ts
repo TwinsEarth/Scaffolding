@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { createLiveSession, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { LlmAdapter, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import PermissionPresetService from '@deepseek-ai/dsh-permission-presets'
-import ApprovalService from '@deepseek-ai/dsh-user-approval'
+import ApprovalService, { ApprovalRequestId, type ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import { SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import type {} from '@deepseek-ai/dsh-tools'
@@ -552,5 +553,110 @@ describe('AgentOsRuntime red lines and network/consent gates (Decisions 3-5, 7)'
     expect(rt.teamAgent.openApi()['openapi']).toBe('3.1.0')
     expect(rt.teamAgent.mcpTools().length).toBeGreaterThanOrEqual(15)
     expect(rt.teamAgent.local.descriptor.npxCommand).toBe('npx loopforge-cli install')
+  })
+})
+
+describe('AgentOsRuntime G2 automatic approval (v3.3.1)', () => {
+  let approvalSeq = 0
+
+  function emitApproval(
+    session: Session,
+    callId: string,
+    toolName: string,
+    outcome: ApprovalOutcome,
+  ): void {
+    approvalSeq += 1
+    const id = ApprovalRequestId(`g2-auto-request-${String(approvalSeq)}`)
+    session.append('approval/asked', {
+      id,
+      toolName,
+      callId: brandString<ToolCallId>(callId),
+    })
+    session.append('approval/decided', { id, outcome })
+  }
+
+  async function enterUniverse(rt: AgentOsRuntime, ctx: Context, id: string): Promise<Session> {
+    const session = await createLiveSession(ctx, { id: SessionId(id) })
+    ctx.permissionPresets.set(session, AGENT_UNIVERSE_PRESET)
+    await vi.waitFor(() => {
+      expect(rt.universeView(session)?.status).toBe('active')
+    })
+    return session
+  }
+
+  it('records manual approval, offers the 3s countdown on reuse, completes auto approval, and clears trust on rejection', async () => {
+    const { ctx, rt } = await mountStandalone()
+    rt.confirmTokenPolicy()
+    const session = await enterUniverse(rt, ctx, 'g2-auto-approval-session')
+    const sid = String(session.id)
+
+    const manual = rt.evaluateToolCall('bash', { command: 'rm -rf build' }, sid, 'g2-call-manual')
+    expect(manual).toMatchObject({ kind: 'ask' })
+    expect(manual.autoApproval).toBeUndefined()
+    emitApproval(session, 'g2-call-manual', 'bash', 'allowed-once')
+    expect(rt.g2AutoApproval.snapshot(sid, 'bash')).toMatchObject({ tier: 'recent', eligible: true })
+
+    await new Promise(resolve => setTimeout(resolve, 2))
+    const auto = rt.evaluateToolCall('bash', { command: 'rm -rf build' }, sid, 'g2-call-auto')
+    expect(auto).toMatchObject({ kind: 'ask', autoApproval: { countdownMs: 3_000 } })
+    expect(rt.g2AutoApproval.snapshot(sid, 'bash')).toMatchObject({ pendingReservations: 1, remainingQuota: 9 })
+    emitApproval(session, 'g2-call-auto', 'bash', 'allowed-once')
+    expect(rt.g2AutoApproval.snapshot(sid, 'bash')).toMatchObject({
+      automaticApprovalsInWindow: 1,
+      pendingReservations: 0,
+      tier: 'recent',
+    })
+
+    await new Promise(resolve => setTimeout(resolve, 2))
+    const rejected = rt.evaluateToolCall('bash', { command: 'rm -rf build' }, sid, 'g2-call-reject')
+    expect(rejected.autoApproval).toEqual({ countdownMs: 3_000 })
+    emitApproval(session, 'g2-call-reject', 'bash', 'rejected')
+    expect(rt.g2AutoApproval.snapshot(sid, 'bash')).toMatchObject({
+      eligible: false,
+      tier: 'none',
+      pendingReservations: 0,
+      automaticApprovalsInWindow: 1,
+    })
+
+    const afterReject = rt.evaluateToolCall('bash', { command: 'rm -rf build' }, sid, 'g2-call-after-reject')
+    expect(afterReject.kind).toBe('ask')
+    expect(afterReject.autoApproval).toBeUndefined()
+  })
+
+  it('clears trust, quota, and pending reservations when switching preset or explicitly leaving', async () => {
+    const { ctx, rt } = await mountStandalone()
+    rt.confirmTokenPolicy()
+
+    const switched = await enterUniverse(rt, ctx, 'g2-auto-preset-switch')
+    const switchedId = String(switched.id)
+    rt.evaluateToolCall('bash', { command: 'rm -rf build' }, switchedId, 'switch-call-1')
+    emitApproval(switched, 'switch-call-1', 'bash', 'allowed-once')
+    await new Promise(resolve => setTimeout(resolve, 2))
+    const pending = rt.evaluateToolCall('bash', { command: 'rm -rf build' }, switchedId, 'switch-call-2')
+    expect(pending.autoApproval).toEqual({ countdownMs: 3_000 })
+    expect(rt.g2AutoApproval.snapshot(switchedId, 'bash').pendingReservations).toBe(1)
+
+    ctx.permissionPresets.set(switched, 'workspace-write')
+    await vi.waitFor(() => {
+      expect(rt.universeView(switched)?.status).toBe('unadopted')
+    })
+    expect(rt.g2AutoApproval.snapshot(switchedId, 'bash')).toMatchObject({
+      eligible: false,
+      pendingReservations: 0,
+      automaticApprovalsInWindow: 0,
+      remainingQuota: 10,
+    })
+
+    const explicit = await enterUniverse(rt, ctx, 'g2-auto-explicit-leave')
+    const explicitId = String(explicit.id)
+    rt.evaluateToolCall('bash', { command: 'rm -rf build' }, explicitId, 'leave-call-1')
+    emitApproval(explicit, 'leave-call-1', 'bash', 'allowed-once')
+    expect(rt.g2AutoApproval.snapshot(explicitId, 'bash').tier).toBe('recent')
+
+    rt.controller.leave(explicitId, 'explicit-test', true)
+    await vi.waitFor(() => {
+      expect(rt.g2AutoApproval.snapshot(explicitId, 'bash').eligible).toBe(false)
+    })
+    expect(ctx.permissionPresets.current(explicit)).toBe('workspace-write')
   })
 })

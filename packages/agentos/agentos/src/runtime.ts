@@ -23,7 +23,13 @@ import {
   type FeatureFlags,
 } from '@deepseek-ai/dsh-agentos-core'
 import { TokenIntelligence, TokenPolicyStore, type TokenPolicyRecord } from '@deepseek-ai/dsh-agentos-token'
-import { ApprovalStore, CapabilityCatalog, UniversePolicyGate, type PolicyActionRequest } from '@deepseek-ai/dsh-agentos-policy'
+import {
+  ApprovalStore,
+  CapabilityCatalog,
+  G2AutoApprovalTracker,
+  UniversePolicyGate,
+  type PolicyActionRequest,
+} from '@deepseek-ai/dsh-agentos-policy'
 import {
   ContainerSandboxProvider,
   LocalSandboxProvider,
@@ -97,7 +103,22 @@ export interface ToolGateOutcome {
   readonly code: string
   /** Human-readable explanation recorded in denial reason or audit. */
   readonly reason: string
+  /** G2 automatic-allow countdown metadata; absent for ordinary manual asks. */
+  readonly autoApproval?: { readonly countdownMs: number }
 }
+
+/** Correlation record for a governed G2 ask awaiting its `approval/asked` / `approval/decided` pair. */
+interface PendingApprovalCheckpoint {
+  readonly sessionId: string
+  readonly toolName: string
+  readonly autoReservationId?: string
+  readonly createdAt: number
+}
+
+/** How long an ask checkpoint that never reached `approval/asked` is kept before release. */
+const PENDING_ASK_CHECKPOINT_TTL_MS = 60_000
+/** How long an in-flight approval request checkpoint is retained before garbage collection. */
+const PENDING_APPROVAL_CHECKPOINT_TTL_MS = 24 * 60 * 60_000
 
 /**
  * Options for constructing an AgentOsRuntime.
@@ -239,6 +260,11 @@ export class AgentOsRuntime {
    */
   readonly policy: UniversePolicyGate
   /**
+   * G2 automatic-approval trust tracker (3-minute reuse, 3/7-day tiers, permanent trust and
+   * rolling per-session automatic-approval quota).
+   */
+  readonly g2AutoApproval: G2AutoApprovalTracker
+  /**
    * Sandbox routing manager (process/directory/wengcheng/container providers).
    */
   readonly sandbox: SandboxManager
@@ -317,6 +343,8 @@ export class AgentOsRuntime {
   private readonly disposers: Array<() => void> = []
   private readonly ownedHandles: Array<{ dispose(): Promise<void> }> = []
   private readonly explicitLeaveInProgress = new Set<string>()
+  private readonly pendingApprovalByCall = new Map<string, PendingApprovalCheckpoint>()
+  private readonly pendingApprovalByRequest = new Map<string, PendingApprovalCheckpoint>()
   private projectionHandle: ProjectionHandle<UniverseState> | undefined
   private disposed = false
 
@@ -350,6 +378,7 @@ export class AgentOsRuntime {
       approvals: new ApprovalStore({ filePath: join(dataDir, 'policy', 'approvals.json') }),
       capabilities: this.capabilities,
     })
+    this.g2AutoApproval = new G2AutoApprovalTracker()
     const sandboxRoot = join(dataDir, 'sandboxes')
     const maxConcurrentSandboxes = options.maxConcurrentSandboxes ?? 8
     const processProvider = new LocalSandboxProvider('process', {
@@ -589,12 +618,30 @@ export class AgentOsRuntime {
         return { kind: 'deny', reason: `${outcome.code}: ${outcome.reason}` }
       }
       if (outcome.kind === 'ask') {
-        return { kind: 'ask', reason: `${outcome.code}: ${outcome.reason}` }
+        return {
+          kind: 'ask',
+          reason: `${outcome.code}: ${outcome.reason}`,
+          ...outcome.autoApproval === undefined ? {} : { autoApproval: outcome.autoApproval },
+        }
       }
       return next()
     })
     this.disposers.push(() => {
       offPreExecute()
+    })
+
+    const offApprovalEvents = this.ctx.on('session/event', (session, event) => {
+      if (event.type === 'approval/asked') {
+        if (event.data.callId === undefined) return
+        this.handleApprovalAsked(String(session.id), String(event.data.callId), event.data.toolName, String(event.data.id))
+        return
+      }
+      if (event.type === 'approval/decided') {
+        this.handleApprovalDecided(String(event.data.id), event.data.outcome)
+      }
+    })
+    this.disposers.push(() => {
+      offApprovalEvents()
     })
 
     const livePreset: LivePresetContribution = {
@@ -626,6 +673,7 @@ export class AgentOsRuntime {
       },
       onLeave: (session) => {
         const sid = String(session.id)
+        this.clearSessionG2AutoApproval(sid)
         if (this.explicitLeaveInProgress.has(sid)) return
         if (this.controller.isGovernedSession(sid)) {
           this.controller.leave(sid, 'preset-switch', false)
@@ -822,7 +870,15 @@ export class AgentOsRuntime {
     }
     if (decision.kind === 'confirm') {
       if (governed) {
-        return { kind: 'ask', code: decision.code, reason: decision.reason }
+        this.prunePendingAskCheckpoints()
+        const reservation = this.g2AutoApproval.beginAutoApproval(callerSessionId, toolName, invocationId)
+        this.rememberAskCheckpoint(callerSessionId, toolName, invocationId, reservation?.id)
+        return {
+          kind: 'ask',
+          code: decision.code,
+          reason: decision.reason,
+          ...reservation === undefined ? {} : { autoApproval: { countdownMs: reservation.countdownMs } },
+        }
       }
       return { kind: 'allow', code: decision.code, reason: '非宇宙治理会话交由宿主原有 approval 策略处理' }
     }
@@ -858,6 +914,97 @@ export class AgentOsRuntime {
 
   private controllerLocalHealth(): BundleHealthStatus {
     return { ok: true }
+  }
+
+  private approvalCallKey(sessionId: string, callId: string): string {
+    return `${sessionId}\u0000${callId}`
+  }
+
+  private rememberAskCheckpoint(
+    sessionId: string,
+    toolName: string,
+    callId: string,
+    autoReservationId?: string,
+  ): void {
+    const key = this.approvalCallKey(sessionId, callId)
+    const existing = this.pendingApprovalByCall.get(key)
+    if (existing?.autoReservationId !== undefined) {
+      this.g2AutoApproval.cancelAutoApproval(existing.autoReservationId)
+    }
+    this.pendingApprovalByCall.set(key, {
+      sessionId,
+      toolName,
+      ...(autoReservationId === undefined ? {} : { autoReservationId }),
+      createdAt: this.g2AutoApproval.now(),
+    })
+  }
+
+  private prunePendingAskCheckpoints(now: number = this.g2AutoApproval.now()): void {
+    for (const [key, checkpoint] of [...this.pendingApprovalByCall]) {
+      if (now - checkpoint.createdAt <= PENDING_ASK_CHECKPOINT_TTL_MS) continue
+      this.pendingApprovalByCall.delete(key)
+      if (checkpoint.autoReservationId !== undefined) {
+        this.g2AutoApproval.cancelAutoApproval(checkpoint.autoReservationId, now)
+      }
+    }
+  }
+
+  private prunePendingApprovalRequests(now: number = this.g2AutoApproval.now()): void {
+    for (const [requestId, checkpoint] of [...this.pendingApprovalByRequest]) {
+      if (now - checkpoint.createdAt <= PENDING_APPROVAL_CHECKPOINT_TTL_MS) continue
+      this.pendingApprovalByRequest.delete(requestId)
+      if (checkpoint.autoReservationId !== undefined) {
+        this.g2AutoApproval.cancelAutoApproval(checkpoint.autoReservationId, now)
+      }
+    }
+  }
+
+  private handleApprovalAsked(sessionId: string, callId: string, toolName: string, requestId: string): void {
+    this.prunePendingAskCheckpoints()
+    this.prunePendingApprovalRequests()
+    const key = this.approvalCallKey(sessionId, callId)
+    const checkpoint = this.pendingApprovalByCall.get(key)
+    if (checkpoint === undefined || checkpoint.toolName !== toolName) return
+    this.pendingApprovalByCall.delete(key)
+    this.pendingApprovalByRequest.set(requestId, checkpoint)
+  }
+
+  private handleApprovalDecided(
+    requestId: string,
+    outcome: 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable',
+  ): void {
+    this.prunePendingApprovalRequests()
+    const checkpoint = this.pendingApprovalByRequest.get(requestId)
+    if (checkpoint === undefined) return
+    this.pendingApprovalByRequest.delete(requestId)
+    if (checkpoint.autoReservationId !== undefined) {
+      switch (outcome) {
+        case 'allowed-once':
+          this.g2AutoApproval.completeAutoApproval(checkpoint.autoReservationId)
+          break
+        case 'rejected':
+          this.g2AutoApproval.rejectAutoApproval(checkpoint.autoReservationId)
+          break
+        case 'cancelled':
+        case 'unavailable':
+          this.g2AutoApproval.cancelAutoApproval(checkpoint.autoReservationId)
+          break
+      }
+      return
+    }
+    if (outcome === 'allowed-once') {
+      this.g2AutoApproval.recordManualApproval(checkpoint.sessionId, checkpoint.toolName)
+    }
+  }
+
+  private clearSessionG2AutoApproval(sessionId: string): void {
+    this.g2AutoApproval.clearSession(sessionId)
+    for (const [key, checkpoint] of [...this.pendingApprovalByCall]) {
+      if (checkpoint.sessionId === sessionId) this.pendingApprovalByCall.delete(key)
+    }
+    for (const [requestId, checkpoint] of [...this.pendingApprovalByRequest]) {
+      if (checkpoint.sessionId === sessionId) this.pendingApprovalByRequest.delete(requestId)
+    }
   }
 
   private createHostBridge(): NonNullable<ConstructorParameters<typeof UniverseController>[0]['host']> {
@@ -923,6 +1070,7 @@ export class AgentOsRuntime {
     if (this.explicitLeaveInProgress.has(sessionId)) return
     const session = this.ctx.sessions.get(SessionId(sessionId))
     if (session === undefined) return
+    this.clearSessionG2AutoApproval(sessionId)
     this.explicitLeaveInProgress.add(sessionId)
     try {
       this.ctx.permissionPresets.set(session, 'workspace-write')
