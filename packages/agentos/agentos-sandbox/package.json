@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-sandbox",
   "description": "AgentOS sandbox manager and providers (process, directory snapshot, container gate, and Wengcheng avatar adapter) with redacted snapshots",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "publishConfig": {
     "access": "public"
   },

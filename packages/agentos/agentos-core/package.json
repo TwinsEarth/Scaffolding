@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-core",
   "description": "AgentOS core primitives: typed errors, canonical hashing, secret redaction, append-only audit chain, and staged rollout feature flags",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "publishConfig": {
     "access": "public"
   },

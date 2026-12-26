@@ -74,7 +74,7 @@ export function createElectronBuilderConfig(
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
-  // LayerFS 2.0 ships inside the macOS Beta bundle only; Windows is not supported in v3.3.0.
+  // LayerFS 2.0 ships inside the macOS Beta bundle only; Windows is not supported in v3.3.1.
   const layerFsResources = []
   if (resolvedPlatform === 'darwin') {
     const explicitBinDir = env.SCAFFOLD_LAYERFS_BIN_DIR?.trim() ?? ''

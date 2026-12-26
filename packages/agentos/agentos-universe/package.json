@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-universe",
   "description": "AgentOS Universe domain controller: session adoption state machine, hidden main Agent identity, cross-session ACL, Mission audit, and 27 main tools",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "publishConfig": {
     "access": "public"
   },

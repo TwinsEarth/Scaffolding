@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-mesh",
   "description": "AgentOS Personal Agent Mesh: commander identity, leader leases, hash-chained event log, heterogeneous placement, proactive observation, capability seam and unified approvals",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "publishConfig": {
     "access": "public"
   },

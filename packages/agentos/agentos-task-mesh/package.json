@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-task-mesh",
   "description": "AgentOS TaskMesh: SQLite WAL task state machine, fencing tokens, deterministic verification, credits-only escrow ledger, and dispute voting",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "publishConfig": {
     "access": "public"
   },

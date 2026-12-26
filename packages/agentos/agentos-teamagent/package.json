@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-teamagent",
   "description": "AgentOS TeamAgent: team-level AI coding agent fleet collaboration with executors, roles, SOP workflows, sandboxes, human gates, shared chat, delivery tracking, schedules, cost insights and controlled evolution",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "publishConfig": {
     "access": "public"
   },
