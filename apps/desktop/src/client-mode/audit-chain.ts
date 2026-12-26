@@ -15,8 +15,11 @@ function hashRecord(record, previousHash) {
     .slice(0, 32)
 }
 
-export function verifyAuditEntries(entries) {
-  let previous = 'genesis'
+// startHash is 'genesis' for a chain that starts at its first record. A bounded
+// chain that dropped its oldest records passes the hash of the last dropped
+// record here so the surviving head still has to link to it.
+export function verifyAuditEntries(entries, startHash = 'genesis') {
+  let previous = typeof startHash === 'string' && startHash.length > 0 ? startHash : 'genesis'
   const list = Array.isArray(entries) ? entries : []
   for (let index = 0; index < list.length; index += 1) {
     const entry = list[index]

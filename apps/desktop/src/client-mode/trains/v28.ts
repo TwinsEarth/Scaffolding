@@ -44,8 +44,16 @@ export const V28_VERSIONS = [
 
 const POLICY_FILE_NAME = 'v28-policy.json'
 const AUDIT_CHAIN_FILE_NAME = 'v28-audit-chain.json'
+const AUDIT_ANCHOR_FILE_NAME = 'v28-audit-chain-anchor.json'
 const MODE_EVIDENCE_FILE_NAME = 'v28-mode.json'
 const CLOSURE_EVIDENCE_FILE_NAME = 'v28-closure.json'
+
+// v2.8.6: the persisted chain is bounded. When a new decision pushes it past
+// this many entries the oldest entries are dropped and their last hash becomes
+// the chain head anchor (v28-audit-chain-anchor.json), so the surviving records
+// still form one verifiable link and the file never grows without bound.
+export const V28_AUDIT_CHAIN_MAX_ENTRIES = 256
+const AUDIT_HASH_RE = /^[0-9a-f]{32}$/
 
 // Real mode → rollout stage index (ROLLOUT_STAGES = [0, 5, 25, 100]).
 const MODE_STAGE_INDEX: Record<string, number> = {
@@ -158,17 +166,102 @@ function planRealQuota(ctx: TrainContext) {
 }
 
 /**
- * v2.8.6 — replay the persisted chain from disk, verify prior hashes, append
- * the latest decision record, and write the chain back under ctx.dataDir.
+ * v2.8.6 — audit-chain status is a READ path.
+ *
+ * status() is polled by every renderer window (mode pill, 5s interval), so it
+ * must never append, replay or rewrite the chain: doing that made each poll
+ * O(chain length) in heap allocations and rewrote the whole growing file every
+ * 5s (RSS growth root cause, 2026-12-26). Verification is cached by file
+ * identity (inode/size/mtime + anchor hash) so a steady chain costs O(1) per
+ * poll. Decisions are appended only by recordAuditDecision() on a committed
+ * mode change.
  */
-function runAuditChain(ctx: TrainContext, request: ReturnType<typeof buildEvalRequest>, evalResult: { allowed: boolean; ruleId: string | null }, policyDigest: string | null) {
+const auditVerifyCache = new Map<string, { key: string; summary: Record<string, unknown> }>()
+
+function readAuditAnchor(dataDir: string): { ok: boolean; code?: string; hash: string; dropped: number } {
+  const anchorFile = path.join(dataDir, AUDIT_ANCHOR_FILE_NAME)
+  if (!fs.existsSync(anchorFile)) return { ok: true, hash: 'genesis', dropped: 0 }
+  const read = safeReadJson(anchorFile)
+  if (!read.ok) return { ok: false, code: `anchor-${read.code}`, hash: 'genesis', dropped: 0 }
+  const data = read.data as { hash?: unknown; dropped?: unknown } | null
+  if (data === null || typeof data !== 'object' || typeof data.hash !== 'string' || !AUDIT_HASH_RE.test(data.hash)) {
+    return { ok: false, code: 'anchor-invalid', hash: 'genesis', dropped: 0 }
+  }
+  const dropped = Number.isInteger(data.dropped) && (data.dropped as number) >= 0 ? data.dropped as number : 0
+  return { ok: true, hash: data.hash, dropped }
+}
+
+function readPersistedAuditChain(ctx: TrainContext): Record<string, unknown> {
   const chainFile = path.join(ctx.dataDir, AUDIT_CHAIN_FILE_NAME)
+  const anchor = readAuditAnchor(ctx.dataDir)
+  if (!anchor.ok) return { ok: false, code: anchor.code, file: chainFile, length: null, verified: false }
+
+  let stat: fs.Stats
+  try {
+    stat = fs.statSync(chainFile)
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'ENOENT') {
+      // No decision has been committed yet. An empty chain is valid and a read
+      // must not create the file; an anchor without its chain is not.
+      if (anchor.hash === 'genesis') return { ok: true, file: chainFile, length: 0, verified: true, dropped: 0 }
+      return { ok: false, code: 'chain-file-missing', file: chainFile, length: 0, verified: false, dropped: anchor.dropped }
+    }
+    return { ok: false, code: 'chain-file-unreadable', file: chainFile, length: null, verified: false }
+  }
+
+  const key = `${stat.ino}:${stat.size}:${stat.mtimeMs}:${anchor.hash}`
+  const cached = auditVerifyCache.get(chainFile)
+  if (cached !== undefined && cached.key === key) return { ...cached.summary }
+
+  let summary: Record<string, unknown>
   const read = safeReadJson(chainFile)
+  if (!read.ok) {
+    summary = { ok: false, code: 'chain-json-invalid', file: chainFile, length: null, verified: false }
+  } else if (!Array.isArray(read.data)) {
+    summary = { ok: false, code: 'chain-format-invalid', file: chainFile, length: null, verified: false }
+  } else {
+    const verified = verifyAuditEntries(read.data, anchor.hash)
+    summary = verified.ok
+      ? { ok: true, file: chainFile, length: read.data.length, verified: true, dropped: anchor.dropped }
+      : { ok: false, code: verified.code, index: verified.index, file: chainFile, length: read.data.length, verified: false, dropped: anchor.dropped }
+  }
+
+  if (auditVerifyCache.size >= 8) auditVerifyCache.clear()
+  auditVerifyCache.set(chainFile, { key, summary })
+  return { ...summary }
+}
+
+function writeChainFile(file: string, entries: unknown[]): void {
+  const tmp = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(tmp, JSON.stringify(entries))
+  fs.renameSync(tmp, file)
+}
+
+/**
+ * v2.8.6 — append one real decision record to the persisted chain, enforcing
+ * the entry bound. Called only from a committed mode change, never from
+ * status(). A broken chain is reported and left untouched (fail closed).
+ */
+function recordAuditDecision(
+  ctx: TrainContext,
+  request: ReturnType<typeof buildEvalRequest>,
+  evalResult: { allowed: boolean; ruleId: string | null },
+  policyDigest: string | null,
+) {
+  const chainFile = path.join(ctx.dataDir, AUDIT_CHAIN_FILE_NAME)
+  const anchorFile = path.join(ctx.dataDir, AUDIT_ANCHOR_FILE_NAME)
+  const anchor = readAuditAnchor(ctx.dataDir)
+  if (!anchor.ok) return { ok: false, code: anchor.code, file: chainFile, length: null, verified: false }
+
+  const read = safeReadJson(chainFile)
+  if (!read.ok && read.code !== 'policy-file-missing') {
+    return { ok: false, code: 'chain-unreadable', file: chainFile, length: null, verified: false }
+  }
   const prior: unknown[] = read.ok && Array.isArray(read.data) ? read.data : []
 
-  const priorCheck = verifyAuditEntries(prior)
+  const priorCheck = verifyAuditEntries(prior, anchor.hash)
   if (!priorCheck.ok) {
-    return { ok: false, code: priorCheck.code, index: priorCheck.index, file: chainFile, length: prior.length }
+    return { ok: false, code: priorCheck.code, index: priorCheck.index, file: chainFile, length: prior.length, verified: false }
   }
 
   const chain = createAuditChain()
@@ -181,26 +274,46 @@ function runAuditChain(ctx: TrainContext, request: ReturnType<typeof buildEvalRe
       ruleId: record.ruleId,
       policyDigest: record.policyDigest,
     })
-    if (!replayed.ok) return { ok: false, code: 'replay-failed', file: chainFile }
+    if (!replayed.ok) return { ok: false, code: 'replay-failed', file: chainFile, length: prior.length, verified: false }
   }
 
-  chain.append({
+  const appended = chain.append({
     at: ctx.now,
     action: request.action,
     decision: evalResult.allowed ? 'allow' : 'deny',
     ruleId: evalResult.ruleId,
     policyDigest,
   })
+  if (!appended.ok) return { ok: false, code: 'append-failed', file: chainFile, length: prior.length, verified: false }
 
-  const entries = chain.toJSON()
-  fs.writeFileSync(chainFile, JSON.stringify(entries, null, 2))
-  const verified = chain.verify()
+  const chainEntries = chain.toJSON() as Array<{ hash?: unknown }>
+  let entries = chainEntries
+  let headHash = anchor.hash
+  let dropped = anchor.dropped
+  if (entries.length > V28_AUDIT_CHAIN_MAX_ENTRIES) {
+    const dropCount = entries.length - V28_AUDIT_CHAIN_MAX_ENTRIES
+    const lastDropped = entries[dropCount - 1]
+    if (lastDropped === undefined || typeof lastDropped.hash !== 'string') {
+      return { ok: false, code: 'append-failed', file: chainFile, length: prior.length, verified: false }
+    }
+    headHash = lastDropped.hash
+    entries = entries.slice(dropCount)
+    dropped += dropCount
+    writeChainFile(chainFile, entries)
+    fs.writeFileSync(anchorFile, JSON.stringify({ hash: headHash, dropped, updatedAt: ctx.now }))
+  } else {
+    writeChainFile(chainFile, entries)
+  }
+  auditVerifyCache.delete(chainFile)
+
+  const verified = verifyAuditEntries(entries, headHash)
   return {
     ok: verified.ok,
     code: verified.ok ? undefined : verified.code,
     file: chainFile,
     length: entries.length,
     verified: verified.ok,
+    dropped,
   }
 }
 
@@ -249,13 +362,8 @@ export function createV28Hub(): TrainHub {
       // v2.8.5 real scheduling quota.
       const { quota, queueDepth, activeResources } = planRealQuota(ctx)
 
-      // v2.8.6 persistent audit chain.
-      const audit = runAuditChain(
-        ctx,
-        request,
-        evalResult,
-        policyDoc.ok ? policyDoc.digest : null,
-      )
+      // v2.8.6 persistent audit chain — verified read-only; appended on committed mode changes.
+      const audit = readPersistedAuditChain(ctx)
 
       // v2.8.7 real-mode rollout.
       const rollout = runRealRollout(ctx)
@@ -323,6 +431,14 @@ export function createV28Hub(): TrainHub {
       fs.mkdirSync(ctx.dataDir, { recursive: true })
       const evidence = path.join(ctx.dataDir, MODE_EVIDENCE_FILE_NAME)
       fs.writeFileSync(evidence, JSON.stringify({ mode, phase: ctx.phase, at: ctx.now }, null, 2))
+      // v2.8.6: a committed mode change is the policy decision worth recording.
+      const decisionCtx = ctx.mode === mode ? ctx : { ...ctx, mode }
+      const policyDoc = loadPolicyDocument(decisionCtx)
+      const request = buildEvalRequest(decisionCtx)
+      const evalResult = policyDoc.ok
+        ? evaluatePolicy(policyDoc.policy, request)
+        : { ok: false, code: 'policy-unavailable', allowed: false, reason: null, ruleId: null }
+      recordAuditDecision(decisionCtx, request, evalResult, policyDoc.ok ? policyDoc.digest : null)
     },
 
     onDispose(ctx: TrainContext): void {
