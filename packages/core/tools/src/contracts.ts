@@ -482,7 +482,13 @@ export type PreToolDecision =
   | { kind: 'allow' }
   | { kind: 'deny'; reason: string; info?: ToolErrorInfo }
   | { kind: 'cancel' }
-  | { kind: 'ask'; reason?: string; displayReason?: { readonly en: string; readonly [locale: string]: string } }
+  | {
+    kind: 'ask'
+    reason?: string
+    displayReason?: { readonly en: string; readonly [locale: string]: string }
+    /** When present, the client shows an automatic-allow countdown instead of a manual allow button. */
+    autoApproval?: { readonly countdownMs: number }
+  }
 
 /**
  * Post-dispatch decision: accept, replace one projection, attach context for the

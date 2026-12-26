@@ -68,6 +68,8 @@ export interface ApprovalPresentationRequest {
   readonly reason?: string
   /** Localized presentation copy; the audit reason remains unchanged. */
   readonly displayReason?: { readonly en: string; readonly [locale: string]: string }
+  /** G2 automatic-allow countdown; absent for ordinary manual approval cards. */
+  readonly autoApproval?: { readonly countdownMs: number }
   /** Cancellation projected from the Host waterfall. */
   readonly signal?: AbortSignal
 }
@@ -94,6 +96,8 @@ export class PendingApproval {
   readonly reason: string | undefined
   /** Localized presentation copy, when supplied by the asker. */
   readonly displayReason: ApprovalPresentationRequest['displayReason']
+  /** G2 automatic-allow countdown metadata, when supplied by the asker. */
+  readonly autoApproval: ApprovalPresentationRequest['autoApproval']
   /** Result returned by the Remote Event listener to the Host waterfall. */
   readonly result: Promise<ApprovalDecision>
 
@@ -116,6 +120,7 @@ export class PendingApproval {
     this.callId = request.callId
     this.reason = request.reason
     this.displayReason = request.displayReason
+    this.autoApproval = request.autoApproval
     const completion = Promise.withResolvers<ApprovalDecision>()
     this.result = completion.promise
     this.#resolve = completion.resolve
@@ -238,5 +243,10 @@ export interface ApprovalCardInput {
     readonly remainingMs: number
     /** Permanently clear the countdown once the user attends to the card. */
     readonly onClear: () => void
+  }
+  /** G2 automatic-allow countdown. Enter cannot grant early; Esc/reject cancels it. */
+  autoApproval?: {
+    /** Milliseconds before the card answers `allowed-once` without a manual click. */
+    readonly countdownMs: number
   }
 }

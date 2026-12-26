@@ -588,6 +588,7 @@ export class ToolExecutionPipeline {
       callId: exec.callId,
       ...ask.reason !== undefined ? { reason: ask.reason } : {},
       ...ask.displayReason !== undefined ? { displayReason: ask.displayReason } : {},
+      ...ask.autoApproval !== undefined ? { autoApproval: ask.autoApproval } : {},
       signal: exec.signal,
     })
     switch (outcome) {
