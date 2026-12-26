@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-policy",
   "description": "AgentOS capability PolicyGate: action classification, G0-G3 decisions, single-use approval tokens, path realpath checks, and plugin allowlist",
-  "version": "3.2.5",
+  "version": "3.2.6",
   "publishConfig": {
     "access": "public"
   },

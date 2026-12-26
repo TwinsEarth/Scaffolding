@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-network",
   "description": "AgentOS AgentNet domain layer: NetworkConsent quota gate, signed envelopes, agent identity, replay protection, and external task fail-closed rules",
-  "version": "3.2.5",
+  "version": "3.2.6",
   "publishConfig": {
     "access": "public"
   },

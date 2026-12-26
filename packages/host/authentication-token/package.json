@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-host-authentication-token",
   "description": "Default token authentication provider and HTTP cookie exchange",
-  "version": "3.2.5",
+  "version": "3.2.6",
   "publishConfig": { "access": "public" },
   "repository": {
     "type": "git",
