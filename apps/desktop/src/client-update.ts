@@ -89,8 +89,9 @@ interface DownloadJob {
 let cache: { readonly at: number; readonly value: ClientUpdateSnapshot } | undefined
 let activeJob: DownloadJob | undefined
 
+/** Only plain `X.Y.Z` stable versions are eligible for in-client updates. */
 function semverParts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version)
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/u.exec(version)
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
@@ -158,11 +159,12 @@ function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: st
   return undefined
 }
 
-function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string): ClientReleaseView[] {
+/** Parse the public release feed; draft, prerelease and non-stable versions are never offered in the client. */
+export function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string): ClientReleaseView[] {
   if (!Array.isArray(payload)) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: release list is not an array')
   const releases: ClientReleaseView[] = []
   for (const raw of payload as GithubRelease[]) {
-    if (raw.draft === true || typeof raw.tag_name !== 'string') continue
+    if (raw.draft === true || raw.prerelease === true || typeof raw.tag_name !== 'string') continue
     const version = raw.tag_name.replace(/^v/u, '')
     if (semverParts(version) === undefined) continue
     const asset = selectAsset(raw, platform, arch)
@@ -171,7 +173,7 @@ function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string
     releases.push({
       version,
       publishedAt: typeof published === 'string' ? published : new Date(0).toISOString(),
-      prerelease: raw.prerelease === true,
+      prerelease: false,
       asset,
     })
   }
@@ -313,6 +315,7 @@ export async function downloadClientUpdate(
   const snapshot = await listClientUpdates()
   const release = snapshot.releases.find(candidate => candidate.version === version)
   if (release === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is no longer listed')
+  if (release.prerelease || semverParts(version) === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: prerelease versions cannot be installed in the client')
   if (compareVersions(version, snapshot.currentVersion) <= 0) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not newer')
   const directory = updateDirectory()
   await mkdir(directory, { recursive: true })

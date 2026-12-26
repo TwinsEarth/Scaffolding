@@ -23,7 +23,7 @@ interface UpdateSnapshot {
 }
 
 function parts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version)
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/u.exec(version)
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
@@ -96,7 +96,7 @@ export function installClientUpdateNotice(): void {
     try {
       const snapshot = await ipcRenderer.invoke(DESKTOP_IPC.clientUpdatesList) as UpdateSnapshot
       const latest = snapshot.latest
-      if (latest === undefined || !newer(latest.version, snapshot.currentVersion)) return
+      if (latest === undefined || latest.prerelease || !newer(latest.version, snapshot.currentVersion)) return
       if (dismissedVersion === latest.version) return
       label.textContent = chinese ? `发现新版本 v${latest.version}` : `Version v${latest.version} available`
       detail.textContent = chinese

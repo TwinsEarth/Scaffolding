@@ -7,7 +7,7 @@ import type {
 import css from './ClientUpdateRow.module.css'
 
 function parts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version)
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/u.exec(version)
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
@@ -80,9 +80,10 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
   }
 
   const current = snapshot.currentVersion
-  const currentRelease = snapshot.releases.find(release => release.version === current)
-  const newer = snapshot.releases.filter(release => !release.prerelease && compare(release.version, current) > 0)
-  const latest = snapshot.latest
+  const releases = snapshot.releases.filter(release => !release.prerelease)
+  const currentRelease = releases.find(release => release.version === current)
+  const newer = releases.filter(release => compare(release.version, current) > 0)
+  const latest = releases[0]
   const latestVersion = latest?.version
   const available = latestVersion !== undefined && compare(latestVersion, current) > 0
   const age = currentRelease === undefined ? 0 : (Date.now() - Date.parse(currentRelease.publishedAt)) / 86_400_000
@@ -97,8 +98,8 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
   const status = latest === undefined || !available
     ? t('clientUpdate.latest')
     : t('clientUpdate.available', { version: latest.version, date: day(latest.publishedAt) })
-  const shownReleases = expanded ? snapshot.releases : snapshot.releases.slice(0, 3)
-  const hiddenReleases = snapshot.releases.length - shownReleases.length
+  const shownReleases = expanded ? releases : releases.slice(0, 3)
+  const hiddenReleases = releases.length - shownReleases.length
   const queued = busy && progress?.phase === 'queued'
   const queueLabel = progress?.queuePosition === undefined
     ? t('clientUpdate.relayConnecting')
@@ -162,9 +163,9 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
         <div className={css.progress} aria-hidden="true"><span style={{ width: `${String(progress.percent ?? 0)}%` }} /></div>
       ) : null}
       {failed ? <div className={css.error} role="alert">{progress?.message ?? t('clientUpdate.failed')}</div> : null}
-      {snapshot.releases.length > 0 && (
+      {releases.length > 0 && (
         <div className={css.history}>
-          <div className={css.historyToggle}>{t('clientUpdate.history', { count: String(snapshot.releases.length) })}</div>
+          <div className={css.historyToggle}>{t('clientUpdate.history', { count: String(releases.length) })}</div>
           <ul className={css.list}>
             {shownReleases.map((release: ClientReleaseView) => (
               <li key={release.version} className={css.item} data-current={release.version === current ? '' : undefined}>
@@ -175,7 +176,7 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
               </li>
             ))}
           </ul>
-          {snapshot.releases.length > 3 && (
+          {releases.length > 3 && (
             <button
               type="button"
               className={css.historyMore}
