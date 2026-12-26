@@ -13,6 +13,8 @@
   "field.featureG2.description": "Enable session adoption, the main-agent runtime and sandbox sinks.",
   "field.featureG3.label": "Enable G3 network and fleet",
   "field.featureG3.description": "Enable the task network, external credit rewards and joint-fleet coordination.",
+  "field.featureLayerFs.label": "Enable LayerFS 2.0 Agent filesystem",
+  "field.featureLayerFs.description": "Enable LayerFS 2.0 tools on macOS Beta: one Commit per tool call, agent state persistence and sandboxes. Windows is not supported in v3.3.0.",
   "field.maxConcurrentSandboxes.label": "Maximum concurrent sandboxes",
   "field.maxConcurrentSandboxes.description": "Upper bound on simultaneously active sandboxes; new sandboxes are rejected above this limit.",
   "field.adoptionTimeoutMs.label": "Adoption confirmation timeout (ms)",

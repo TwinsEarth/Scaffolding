@@ -101,6 +101,7 @@ export type AgentOsErrorCode =
   | 'AGENTOS_TEAMAGENT_SCHEDULE_INVALID'
   | 'AGENTOS_TEAMAGENT_PERSISTENCE_CORRUPT'
   | 'AGENTOS_TEAMAGENT_PERMISSION_DENIED'
+  | 'LAYERFS_INVALID_ARGUMENT'
 
 /**
  * Error carrying an AgentOS machine code and redacted structured details.

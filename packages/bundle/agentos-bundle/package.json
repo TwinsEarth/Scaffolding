@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-bundle",
   "description": "Scaffold AgentOS profile bundle: mounts the AgentOS host plugin and pins Scaffold default profile and external plugin versions without changing upstream PROFILE_TEMPLATES",
-  "version": "3.2.5",
+  "version": "3.3.0",
   "publishConfig": {
     "access": "public"
   },

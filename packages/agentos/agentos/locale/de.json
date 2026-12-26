@@ -13,6 +13,8 @@
   "field.featureG2.description": "Aktiviert Sitzungsübernahme, Haupt-Agent-Runtime und Sandbox-Senken.",
   "field.featureG3.label": "G3-Netzwerk und Flotte aktivieren",
   "field.featureG3.description": "Aktiviert Aufgabennetzwerk, externe Guthabenprämien und Flottenkoordination.",
+  "field.featureLayerFs.label": "LayerFS-2.0-Agenten-Dateisystem aktivieren",
+  "field.featureLayerFs.description": "Aktiviert LayerFS-2.0-Werkzeuge im macOS-Beta: ein Commit pro Werkzeugaufruf, Agentenzustand-Persistenz und Sandboxes. Windows wird in v3.3.0 nicht unterstützt.",
   "field.maxConcurrentSandboxes.label": "Maximale gleichzeitige Sandboxes",
   "field.maxConcurrentSandboxes.description": "Obergrenze gleichzeitig aktiver Sandboxes; darüber werden neue Sandboxes abgelehnt.",
   "field.adoptionTimeoutMs.label": "Timeout der Übernahmebestätigung (ms)",

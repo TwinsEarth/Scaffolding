@@ -35,6 +35,8 @@ export interface Config {
   featureG2: boolean
   /** Stage G3 flag: TaskMesh external rewards and AgentNet cross-user network. */
   featureG3: boolean
+  /** Enable LayerFS 2.0 Agent tools on macOS (v3.3.0 Beta; Windows is not supported). */
+  featureLayerFs?: boolean
   /** Maximum number of concurrently active sandboxes. */
   maxConcurrentSandboxes: number
   /** Timeout in milliseconds for session adoption and resume confirmation. */
@@ -51,6 +53,7 @@ export const Config: z<Config> = z.object({
   featureG1: z.boolean().default(true),
   featureG2: z.boolean().default(true),
   featureG3: z.boolean().default(true),
+  featureLayerFs: z.boolean().default(true),
   maxConcurrentSandboxes: z.number().default(8),
   adoptionTimeoutMs: z.number().default(15_000),
   meshAutoLeader: z.boolean().default(true),
@@ -63,6 +66,7 @@ const DEFAULT_CONFIG: Config = {
   featureG1: true,
   featureG2: true,
   featureG3: true,
+  featureLayerFs: true,
   maxConcurrentSandboxes: 8,
   adoptionTimeoutMs: 15_000,
   meshAutoLeader: true,
@@ -81,6 +85,7 @@ export async function apply(ctx: Context, config: Config = DEFAULT_CONFIG): Prom
     maxConcurrentSandboxes: config.maxConcurrentSandboxes,
     adoptionTimeoutMs: config.adoptionTimeoutMs,
     meshAutoLeader: config.meshAutoLeader ?? true,
+    featureLayerFs: config.featureLayerFs ?? true,
     flags: {
       master: config.featureMaster,
       G0: config.featureG0,

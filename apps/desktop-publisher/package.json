@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-desktop-publisher",
-  "version": "3.2.5",
+  "version": "3.3.0",
   "description": "Private Desktop release metadata, rollout and website publisher",
   "private": true,
   "type": "module",

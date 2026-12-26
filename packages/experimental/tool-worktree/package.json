@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-experimental-tool-worktree",
   "description": "Model tool that creates and enters a new Git worktree",
-  "version": "3.2.5",
+  "version": "3.3.0",
   "publishConfig": {
     "access": "public"
   },

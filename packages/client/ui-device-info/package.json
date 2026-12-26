@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-device-info",
   "description": "On-demand browser device information from User-Agent and browser APIs",
-  "version": "3.2.5",
+  "version": "3.3.0",
   "publishConfig": {
     "access": "public"
   },

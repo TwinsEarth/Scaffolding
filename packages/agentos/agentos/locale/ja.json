@@ -13,6 +13,8 @@
   "field.featureG2.description": "セッション接続、メインエージェント実行環境、サンドボックス委譲を有効にします。",
   "field.featureG3.label": "G3 ネットワークと艦隊を有効化",
   "field.featureG3.description": "タスクネットワーク、外部クレジット報酬、共同艦隊連携を有効にします。",
+  "field.featureLayerFs.label": "LayerFS 2.0 エージェントファイルシステムを有効化",
+  "field.featureLayerFs.description": "macOS Beta で LayerFS 2.0 ツールを有効にします（ツール呼び出しごとの Commit、エージェント状態の永続化、サンドボックス）。v3.3.0 は Windows 未対応です。",
   "field.maxConcurrentSandboxes.label": "同時実行サンドボックス上限",
   "field.maxConcurrentSandboxes.description": "同時にアクティブにできるサンドボックスの上限数。超過時は新規作成を拒否します。",
   "field.adoptionTimeoutMs.label": "接続確認タイムアウト（ミリ秒）",

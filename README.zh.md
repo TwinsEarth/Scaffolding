@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-Scaffolding v3.2.5 基于官方 DeepSeek Harness `dsh-v0.2.3-alpha.4` 源码加上 Scaffold V2 客户端模式补丁构建。本仓库由 TwinsEarth 独立维护，使用专用更新镜像 `https://fleet.geefish.cn/Scaffolding-relay`，不共享 Weng Relay 服务。
+Scaffolding v3.3.0 基于官方 DeepSeek Harness `dsh-v0.2.3-alpha.4` 源码加上 Scaffold V2 客户端模式补丁构建。本仓库由 TwinsEarth 独立维护，使用专用更新镜像 `https://fleet.geefish.cn/Scaffolding-relay`，不共享 Weng Relay 服务。
 
 以下小节保留上游构建与开发文档。
 

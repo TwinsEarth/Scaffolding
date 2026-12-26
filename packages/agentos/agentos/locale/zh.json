@@ -13,6 +13,8 @@
   "field.featureG2.description": "开启会话接管、主 Agent 运行时与沙箱下沉能力。",
   "field.featureG3.label": "开启 G3 网络与编队",
   "field.featureG3.description": "开启任务网络、外部积分悬赏与联合舰队协同能力。",
+  "field.featureLayerFs.label": "开启 LayerFS 2.0 Agent 文件系统",
+  "field.featureLayerFs.description": "在 macOS Beta 上开启 LayerFS 2.0 工具：工具调用即 Commit、Agent 状态持久化与 Sandbox 工作空间。v3.3.0 暂不支持 Windows。",
   "field.maxConcurrentSandboxes.label": "最大并发沙箱数",
   "field.maxConcurrentSandboxes.description": "同时处于活跃状态的沙箱实例上限，超过上限时拒绝新建。",
   "field.adoptionTimeoutMs.label": "接管确认超时（毫秒）",

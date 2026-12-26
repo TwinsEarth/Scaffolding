@@ -13,6 +13,8 @@
   "field.featureG2.description": "Ativa adoção de sessões, runtime do agente principal e sumidouros de sandbox.",
   "field.featureG3.label": "Ativar rede G3 e frota",
   "field.featureG3.description": "Ativa a rede de tarefas, recompensas externas em créditos e coordenação de frota.",
+  "field.featureLayerFs.label": "Ativar sistema de arquivos de agentes LayerFS 2.0",
+  "field.featureLayerFs.description": "Ativa ferramentas LayerFS 2.0 no macOS Beta: um Commit por chamada de ferramenta, persistência de estado do agente e sandboxes. O Windows não é suportado na v3.3.0.",
   "field.maxConcurrentSandboxes.label": "Máximo de sandboxes simultâneos",
   "field.maxConcurrentSandboxes.description": "Limite superior de sandboxes ativos ao mesmo tempo; acima dele novos sandboxes são recusados.",
   "field.adoptionTimeoutMs.label": "Tempo limite de confirmação de adoção (ms)",

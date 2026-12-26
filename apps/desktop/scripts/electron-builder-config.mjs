@@ -2,9 +2,9 @@ import { readInstallerLocales, renderInstallerStrings } from './installer-locale
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
 import { X509Certificate } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join, relative, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -74,6 +74,21 @@ export function createElectronBuilderConfig(
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
+  // LayerFS 2.0 ships inside the macOS Beta bundle only; Windows is not supported in v3.3.0.
+  const layerFsResources = []
+  if (resolvedPlatform === 'darwin') {
+    const explicitBinDir = env.SCAFFOLD_LAYERFS_BIN_DIR?.trim() ?? ''
+    const layerFsBinDir = explicitBinDir !== ''
+      ? resolve(explicitBinDir)
+      : resolve(fileURLToPath(new URL('../../..', import.meta.url)), '..', '.tools', 'layerfs', 'target', 'release')
+    for (const name of ['layerfs', 'layerfs-daemon']) {
+      const source = join(layerFsBinDir, name)
+      if (!existsSync(source)) {
+        throw new Error(`desktop package: LayerFS 2.0 binary not found at ${source}; build the LayerFS v2.0.0 release binaries or set SCAFFOLD_LAYERFS_BIN_DIR`)
+      }
+      layerFsResources.push({ from: source, to: `layerfs/${name}` })
+    }
+  }
   let primaryRuntimeDestination
   let dshDestination
   let windowsCode = []
@@ -187,6 +202,7 @@ export function createElectronBuilderConfig(
       { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
       // Windows tray bitmaps; macOS keeps the Dock and ships no menu bar icon.
       ...(packagesWindows ? [{ from: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)), to: 'tray.ico' }] : []),
+      ...layerFsResources,
     ],
     mac: {
       icon: fileURLToPath(new URL('../resources/icon-macos.png', import.meta.url)),
@@ -203,7 +219,7 @@ export function createElectronBuilderConfig(
       entitlements: fileURLToPath(new URL('./macos-entitlements.plist', import.meta.url)),
       entitlementsInherit: fileURLToPath(new URL('./macos-entitlements.plist', import.meta.url)),
       // Prepared runtime files retain their signatures; PAK resources are sealed by their enclosing bundle.
-      signIgnore: ['/Contents/Resources/app\\.asar\\.unpacked/dsh(?:/|$)', '/Contents/Resources/runtime/primary-runtime(?:/|$)', '\\.pak$'],
+      signIgnore: ['/Contents/Resources/app\\.asar\\.unpacked/dsh(?:/|$)', '/Contents/Resources/runtime/primary-runtime(?:/|$)', '/Contents/Resources/layerfs(?:/|$)', '\\.pak$'],
       notarize: !unsigned && !skipNotarization,
       target: unsigned ? ['dmg'] : ['dmg', 'zip'],
     },

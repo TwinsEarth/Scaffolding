@@ -13,6 +13,8 @@
   "field.featureG2.description": "Включает принятие сессий, среду исполнения главного агента и песочницы.",
   "field.featureG3.label": "Включить сеть G3 и флот",
   "field.featureG3.description": "Включает сеть задач, внешние вознаграждения кредитами и координацию флота.",
+  "field.featureLayerFs.label": "Включить файловую систему агентов LayerFS 2.0",
+  "field.featureLayerFs.description": "Включает инструменты LayerFS 2.0 в macOS Beta: один Commit на вызов инструмента, сохранение состояния агента и песочницы. Windows в v3.3.0 не поддерживается.",
   "field.maxConcurrentSandboxes.label": "Максимум одновременных песочниц",
   "field.maxConcurrentSandboxes.description": "Верхний предел одновременно активных песочниц; сверх него новые песочницы отклоняются.",
   "field.adoptionTimeoutMs.label": "Тайм-аут подтверждения принятия (мс)",

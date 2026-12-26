@@ -44,6 +44,13 @@ import type {
   ProactiveRule,
 } from '@deepseek-ai/dsh-agentos-mesh'
 import type { UniverseState, W2mAdapterOptions } from '@deepseek-ai/dsh-agentos-universe'
+import {
+  LayerFsService,
+  createLayerFsToolSpecs,
+  defaultLayerFsRoot,
+  type LayerFsRunner,
+  type LayerFsToolSpec,
+} from './layerfs/index.ts'
 import { MeshMothership } from './mesh-mothership.ts'
 import { MeshSessionBridge } from './mesh-session-bridge.ts'
 import { MeshFleetSync } from './mesh-fleet-sync.ts'
@@ -176,6 +183,16 @@ export interface AgentOsRuntimeOptions {
   readonly memory?: Pick<AgentMemoryOptions, 'policy' | 'architecture' | 'embedder'>
   /** Optional TeamAgent overrides (ports, sandbox driver, trackers, watermarks) under `<dataDir>/teamagent/`. */
   readonly teamAgent?: Omit<TeamAgentSystemOptions, 'stateDir' | 'audit'>
+  /** Enable LayerFS 2.0 Agent tools on macOS (default true; Windows is not supported in v3.3.0 Beta). */
+  readonly featureLayerFs?: boolean
+  /** Platform override for LayerFS gating (defaults to `process.platform`). */
+  readonly layerFsPlatform?: NodeJS.Platform
+  /** Explicit LayerFS root passed as `LAYERFS_ROOT` (defaults to env or `<dataDir>/layerfs`). */
+  readonly layerFsRoot?: string
+  /** Explicit directory containing the `layerfs` executable. */
+  readonly layerFsBinDir?: string
+  /** Low-level LayerFS runner override (tests). */
+  readonly layerFsRunner?: LayerFsRunner
 }
 
 function requireStringField(data: Record<string, unknown>, key: string): string {
@@ -310,6 +327,15 @@ export class AgentOsRuntime {
    * The 27 main-Agent-only tool specifications.
    */
   readonly toolSpecs: AgentOsToolSpec[]
+  /**
+   * LayerFS 2.0 macOS Beta tool specifications (empty on non-macOS hosts or when
+   * `featureLayerFs` / master flag is off).
+   */
+  readonly layerFsToolSpecs: LayerFsToolSpec[]
+  /**
+   * LayerFS 2.0 service; calls fail closed with `LAYERFS_MACOS_ONLY` off macOS.
+   */
+  readonly layerFs: LayerFsService
 
   private readonly ctx: Context
   private readonly options: AgentOsRuntimeOptions
@@ -507,6 +533,20 @@ export class AgentOsRuntime {
       ...(options.teamAgent ?? {}),
     })
     this.toolSpecs = createMainAgentToolSpecs(this.controller)
+    const layerFsPlatform = options.layerFsPlatform ?? process.platform
+    const layerFsFeatureEnabled = options.featureLayerFs ?? true
+    const envLayerFsRoot = process.env.LAYERFS_ROOT?.trim()
+    this.layerFs = new LayerFsService({
+      platform: layerFsPlatform,
+      enabled: flags.master && layerFsFeatureEnabled,
+      rootDir: options.layerFsRoot ?? (envLayerFsRoot !== undefined && envLayerFsRoot !== '' ? envLayerFsRoot : defaultLayerFsRoot(dataDir)),
+      ...(options.layerFsBinDir === undefined ? {} : { binDir: options.layerFsBinDir }),
+      ...(options.layerFsRunner === undefined ? {} : { runner: options.layerFsRunner }),
+      cwd: this.cwd,
+    })
+    this.layerFsToolSpecs = layerFsPlatform === 'darwin' && flags.master && layerFsFeatureEnabled
+      ? createLayerFsToolSpecs(this.layerFs)
+      : []
   }
 
   /**
@@ -517,7 +557,7 @@ export class AgentOsRuntime {
     this.projectionHandle = await this.ctx.sessionProjections.register(createUniverseProjectionDefinition())
 
     const toolDisposers: Array<() => void> = []
-    for (const spec of this.toolSpecs) {
+    for (const spec of [...this.toolSpecs, ...this.layerFsToolSpecs]) {
       const toolDef = {
         name: spec.name,
         description: spec.description,
