@@ -3,7 +3,7 @@ import { officePackageDirectories } from '../../../scripts/libreoffice-packages.
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
 import { X509Certificate } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
@@ -74,7 +74,7 @@ export function createElectronBuilderConfig(
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
-  // LayerFS 2.0 ships inside the macOS Beta bundle only; Windows is not supported in v3.3.1.
+  // LayerFS 2.0 ships inside the macOS Beta bundle only; Windows is not supported in v3.3.2.
   const layerFsResources = []
   if (resolvedPlatform === 'darwin') {
     const explicitBinDir = env.SCAFFOLD_LAYERFS_BIN_DIR?.trim() ?? ''
@@ -211,6 +211,8 @@ export function createElectronBuilderConfig(
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
         NSMicrophoneUsageDescription: `${productName} uses your microphone to transcribe speech into message drafts.`,
+        NSLocalNetworkUsageDescription: `${productName} discovers and connects to your other devices on the local network.`,
+        NSBonjourServices: ['_w2m._tcp'],
       },
       // Ad-hoc signing keeps the modified Electron executable runnable without a Developer ID.
       identity: unsigned ? '-' : macOSSigning?.signingIdentity,
@@ -249,6 +251,9 @@ export function createElectronBuilderConfig(
       if (resolvedPlatform === 'darwin' && update !== undefined) {
         await writeMacOSAppUpdateConfig(resourcesDir, resolveMacOSAppUpdateFeed(context.packager.config.publish),
           context.packager.appInfo.updaterCacheDirName)
+      }
+      if (resolvedPlatform === 'darwin') {
+        await chmod(join(resourcesDir, 'client-mode', 'native', 'darwin', 'weng-mode-helper'), 0o755)
       }
       await verifyDesktopRuntime(buildPaths.dsh, productVersion, { platform: resolvedPlatform, arch: resolvedArch })
       // Unsigned Windows builds skip electron-builder's afterSign hook.

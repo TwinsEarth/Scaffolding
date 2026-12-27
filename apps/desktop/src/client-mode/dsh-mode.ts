@@ -347,8 +347,19 @@ export function createDshModeController(options = {}) {
   const include = options.include ?? []
   const exclude = options.exclude ?? []
   const systemAllowlist = options.systemAllowlist ?? DEFAULT_PERFORMANCE_SYSTEM_ALLOWLIST
+  let helperRunnable = false
+  try {
+    if (platform === 'darwin') {
+      fs.accessSync(helperPath, fs.constants.X_OK)
+      helperRunnable = true
+    } else {
+      helperRunnable = fs.existsSync(helperPath)
+    }
+  } catch (_helperUnusable) {
+    helperRunnable = false
+  }
   const supported = options.enabled !== false && (platform === 'win32' || platform === 'darwin')
-    && role === 'mother' && fs.existsSync(helperPath)
+    && role === 'mother' && helperRunnable
   // v2.0.4–v2.0.9: Phase 0 only changes this process (priority + EcoQoS). It
   // never suspends an external application and never needs elevation. Tests
   // inject a stub; production opts in from createClientModeRuntime.

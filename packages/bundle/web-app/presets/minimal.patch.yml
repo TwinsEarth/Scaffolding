@@ -21,6 +21,8 @@
               readImage: true
               write: false
               edit: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
           - id: compaction
             name: cordis:group
             group: true

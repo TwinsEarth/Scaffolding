@@ -365,8 +365,11 @@ export class RattleVerifier {
         signal,
       }).then((outcome) => {
         if (outcome.exitCode !== 0 || outcome.timedOut || outcome.aborted) {
+          const detail = outcome.output.trim().split(/\r?\n/).filter(item => item.length > 0).slice(-3).join(' | ')
+          const reason = outcome.timedOut ? 'timed out' : outcome.aborted ? 'aborted' : detail === '' ? 'no probe output' : detail
           throw new CommError(COMM_ERROR_CODES.RATTLE_TOOLCHAIN_UNAVAILABLE,
-            `${spec.bin} version probe failed (exit=${String(outcome.exitCode)})`, { tool: kind, output: outcome.output.slice(-2048) })
+            `${spec.bin} version probe failed (exit=${String(outcome.exitCode)}): ${reason}. Check comm.rattle.commands.${kind}.bin/version or install ${spec.bin} on PATH.`,
+            { tool: kind, output: outcome.output.slice(-2048) })
         }
         const line = outcome.output.split(/\r?\n/).map(item => item.trim()).find(item => item.length > 0)
         if (line === undefined) {
@@ -740,10 +743,7 @@ export class RattleVerifier {
         resolvePromise({ exitCode, signal: exitSignal, timedOut, aborted, output, truncated })
       }
       child.on('error', (error) => {
-        append(`${output.length === 0 ? '' : '\n'}${spec.bin}: ${error.message}`)
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'EACCES') {
-          this.versions.delete(`${kind}\u0000${spec.bin}`)
-        }
+        append(`${output.length === 0 ? '' : '\n'}failed to spawn ${spec.bin}: ${error.message}`)
         finish(null, null)
       })
       child.on('close', (code, exitSignal) => { finish(code, exitSignal) })

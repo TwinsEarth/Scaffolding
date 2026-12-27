@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -278,12 +278,30 @@ function updateDirectory(): string {
 }
 
 /** A previously verified download can be reused after the user chooses "稍后". */
-async function installerReady(target: string, size: number): Promise<boolean> {
+async function installerReady(target: string, size: number, digest: string | undefined): Promise<boolean> {
+  if (digest === undefined) return false
   try {
     const info = await stat(target)
-    return info.isFile() && info.size > 0 && (size <= 0 || info.size === size)
+    if (!info.isFile() || info.size <= 0 || (size > 0 && info.size !== size)) return false
+    return (await sha256File(target)).toLowerCase() === digest.toLowerCase()
   } catch {
     return false
+  }
+}
+
+/** Remove interrupted downloads and cached installers that no longer match a listed release. */
+async function pruneUpdateCache(directory: string, listedNames: ReadonlySet<string>): Promise<void> {
+  let names: string[]
+  try {
+    names = await readdir(directory)
+  } catch {
+    return
+  }
+  for (const name of names) {
+    const interrupted = name.endsWith('.part')
+    const installer = /^TwinsEarth-Harness-.+-(?:mac-arm64|win-x64)-unsigned\.(?:dmg|exe)$/iu.test(name)
+    if (!interrupted && !(installer && !listedNames.has(name))) continue
+    await rm(join(directory, name), { force: true }).catch(() => {})
   }
 }
 
@@ -319,8 +337,9 @@ export async function downloadClientUpdate(
   if (compareVersions(version, snapshot.currentVersion) <= 0) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not newer')
   const directory = updateDirectory()
   await mkdir(directory, { recursive: true })
+  await pruneUpdateCache(directory, new Set(snapshot.releases.map(item => item.asset.name)))
   const target = join(directory, release.asset.name)
-  if (await installerReady(target, release.asset.size)) {
+  if (await installerReady(target, release.asset.size, release.asset.digest)) {
     await promptInstaller(target, version, report)
     return
   }
@@ -454,24 +473,27 @@ async function downloadFromGithub(
       report({ phase: 'downloading', version, percent, source: 'github' })
     }
   })
+  const part = `${target}.github.part`
+  await rm(part, { force: true })
   try {
-    await pipeline(body, createWriteStream(target, { mode: 0o600 }))
+    await pipeline(body, createWriteStream(part, { mode: 0o600 }))
   } catch (error) {
-    await rm(target, { force: true })
+    await rm(part, { force: true })
     throw error
   }
-  const written = await stat(target)
+  const written = await stat(part)
   if (release.asset.size > 0 && written.size !== release.asset.size) {
-    await rm(target, { force: true })
+    await rm(part, { force: true })
     throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: downloaded installer size does not match the release asset')
   }
   if (release.asset.digest !== undefined) {
-    const actualDigest = await sha256File(target)
-    if (actualDigest !== release.asset.digest) {
-      await rm(target, { force: true })
+    const actualDigest = await sha256File(part)
+    if (actualDigest.toLowerCase() !== release.asset.digest.toLowerCase()) {
+      await rm(part, { force: true })
       throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: downloaded installer SHA-256 does not match the GitHub asset digest')
     }
   }
+  await rename(part, target)
 }
 
 async function downloadFromRelay(
@@ -567,22 +589,25 @@ async function downloadFromRelay(
       report({ phase: 'downloading', version, percent, source: 'relay' })
     }
   })
+  const part = `${target}.relay.part`
+  await rm(part, { force: true })
   try {
-    await pipeline(body, createWriteStream(target, { mode: 0o600 }))
+    await pipeline(body, createWriteStream(part, { mode: 0o600 }))
   } catch (error) {
-    await rm(target, { force: true })
+    await rm(part, { force: true })
     throw error
   }
-  const written = await stat(target)
+  const written = await stat(part)
   if (expectedSize > 0 && written.size !== expectedSize) {
-    await rm(target, { force: true })
+    await rm(part, { force: true })
     throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay installer size does not match')
   }
-  const actualDigest = await sha256File(target)
-  if (actualDigest !== `sha256:${expectedSha.toLowerCase()}`) {
-    await rm(target, { force: true })
+  const actualDigest = await sha256File(part)
+  if (actualDigest.toLowerCase() !== `sha256:${expectedSha.toLowerCase()}`) {
+    await rm(part, { force: true })
     throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay installer SHA-256 does not match')
   }
+  await rename(part, target)
   await promptInstaller(target, version, report)
 }
 

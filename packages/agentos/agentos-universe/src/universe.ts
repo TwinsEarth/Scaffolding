@@ -392,13 +392,13 @@ export class UniverseController {
     options: { role?: 'child' | 'main'; parentSessionId?: string; missionId?: string; timeoutMs?: number } = {},
   ): Promise<AdoptionRecord> {
     this.assertAdmission(sessionId)
+    const role = options.role ?? 'child'
     if (this.activeIds.has(sessionId)) {
       const existing = this.registry.getAdoption(sessionId)
-      if (existing !== undefined) return existing
+      if (existing !== undefined && existing.role === role) return existing
     }
-    const role = options.role ?? 'child'
     const prior = this.registry.getAdoption(sessionId)
-    const parentSessionId = options.parentSessionId ?? prior?.parentSessionId
+    const parentSessionId = role === 'main' ? undefined : (options.parentSessionId ?? prior?.parentSessionId)
     const entryRevision = Math.max(prior?.revision ?? 0, this.revisions.get(sessionId) ?? 0)
     const newAdoptionId = randomId('uad')
     const tokenBudget = this.currentBudgetSummary()
@@ -599,11 +599,11 @@ export class UniverseController {
    */
   startRestoreFromPreset(sessionId: string, parentSessionId?: string): void {
     const existing = this.registry.getAdoption(sessionId)
-    const childOptions: { role: 'child'; parentSessionId?: string } = { role: 'child' }
-    if (parentSessionId !== undefined) childOptions.parentSessionId = parentSessionId
+    const lineageParent = parentSessionId ?? existing?.parentSessionId
+    const spawnedChild = lineageParent !== undefined
     const promise = existing !== undefined && existing.status !== 'unadopted' && parentSessionId === undefined
-      ? this.resumeAfterRestart(sessionId)
-      : this.enter(sessionId, childOptions)
+      ? (spawnedChild ? this.resumeAfterRestart(sessionId) : this.enter(sessionId, { role: 'main' }))
+      : this.enter(sessionId, spawnedChild ? { role: 'child', parentSessionId: lineageParent } : { role: 'main' })
     void promise.catch((error: unknown) => {
       let message = 'unknown error'
       if (error instanceof Error) message = error.message
@@ -683,6 +683,18 @@ export class UniverseController {
   isMainSession(sessionId: string): boolean {
     const mainSid = this.registry.getMainSessionId()
     return mainSid !== undefined && mainSid === sessionId
+  }
+
+  /**
+   * Whether the session is a Universe child spawned by the main Agent (has persisted parent lineage). A standalone user session
+   * that merely selected or restored the preset is not a spawned child and must run as the visible main Agent instead of a child
+   * whose user input is forwarded to a hidden main session.
+   * @param sessionId - session id value.
+   * @returns true when the persisted adoption is a child with parent lineage.
+   */
+  isSpawnedChildSession(sessionId: string): boolean {
+    const record = this.registry.getAdoption(sessionId)
+    return record?.role === 'child' && record.parentSessionId !== undefined
   }
 
   /**
