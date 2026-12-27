@@ -4,24 +4,8 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
   ClientReleaseView, ClientUpdateBridge, ClientUpdateProgress, ClientUpdateSnapshot,
 } from '../types.ts'
+import { compareVersionStrings, sameReleaseLine, versionParts } from './version-order.ts'
 import css from './ClientUpdateRow.module.css'
-
-function parts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version)
-  return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
-}
-
-function compare(left: string, right: string): number {
-  const a = parts(left)
-  const b = parts(right)
-  if (a === undefined || b === undefined) return 0
-  for (let index = 0; index < 3; index++) {
-    const leftPart = a[index] ?? 0
-    const rightPart = b[index] ?? 0
-    if (leftPart !== rightPart) return leftPart - rightPart
-  }
-  return 0
-}
 
 function day(value: string): string {
   const date = new Date(value)
@@ -31,18 +15,30 @@ function day(value: string): string {
 }
 
 function featuresChanged(current: string, latest: string): boolean {
-  const a = parts(current)
-  const b = parts(latest)
-  return a === undefined || b === undefined || a[0] !== b[0] || a[1] !== b[1]
+  const a = versionParts(current)
+  const b = versionParts(latest)
+  return a === undefined || b === undefined || a.major !== b.major || a.minor !== b.minor
 }
 
 type Tone = 'blue' | 'green' | 'red'
+
+interface ChannelWatchBridge {
+  get(): Promise<{ readonly channel?: string | null }>
+  subscribe(listener: (state: { readonly channel?: string | null }) => void): () => void
+}
 
 function bridge(): ClientUpdateBridge | undefined {
   const carrier = (globalThis as typeof globalThis & {
     dshDesktop?: { protocolVersion?: number; clientUpdates?: ClientUpdateBridge }
   }).dshDesktop
   return carrier?.protocolVersion === 1 ? carrier.clientUpdates : undefined
+}
+
+function channelBridge(): ChannelWatchBridge | undefined {
+  const carrier = (globalThis as typeof globalThis & {
+    dshDesktop?: { protocolVersion?: number; updates?: { channels?: ChannelWatchBridge } }
+  }).dshDesktop
+  return carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
 }
 
 /**
@@ -61,16 +57,41 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
   useEffect(() => {
     if (api === undefined) return undefined
     let live = true
-    const unsubscribe = api.subscribe((state) => {
+    let request = 0
+    let requestedChannel: string | null | undefined
+    const reload = (): void => {
+      const current = ++request
+      setSnapshot(undefined)
+      setFailed(false)
+      void api.list().then((value) => {
+        if (!live || current !== request) return
+        requestedChannel = value.channel ?? null
+        setSnapshot(value)
+      }, () => {
+        if (live && current === request) setFailed(true)
+      })
+    }
+    const onChannel = (channel: string | null | undefined): void => {
+      if (!live) return
+      const next = channel ?? null
+      if (requestedChannel === undefined) {
+        requestedChannel = next
+        return
+      }
+      if (next === requestedChannel) return
+      requestedChannel = next
+      reload()
+    }
+    const unsubscribeProgress = api.subscribe((state) => {
       if (live) setProgress(state)
       if (state.phase === 'error') setFailed(true)
     })
-    void api.list().then((value) => {
-      if (live) setSnapshot(value)
-    }, () => {
-      if (live) setFailed(true)
-    })
-    return () => { live = false; unsubscribe() }
+    // The list follows the Desktop update channel: 正式版 lists stable releases, 开发版 lists Beta releases.
+    const watch = channelBridge()
+    void watch?.get().then((state) => { onChannel(state?.channel) }, () => {})
+    const unsubscribeChannel = watch?.subscribe((state) => { onChannel(state?.channel) })
+    reload()
+    return () => { live = false; unsubscribeProgress(); unsubscribeChannel?.() }
   }, [api])
 
   if (api === undefined) return null
@@ -80,11 +101,15 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
   }
 
   const current = snapshot.currentVersion
-  const currentRelease = snapshot.releases.find(release => release.version === current)
-  const newer = snapshot.releases.filter(release => !release.prerelease && compare(release.version, current) > 0)
-  const latest = snapshot.latest
+  // The main process filters by the selected channel; the guard keeps a mismatched feed from mixing channels.
+  const releases = snapshot.channel === 'develop' || snapshot.channel === 'nightly'
+    ? snapshot.releases
+    : snapshot.releases.filter(release => !release.prerelease)
+  const currentRelease = releases.find(release => sameReleaseLine(release.version, current))
+  const newer = releases.filter(release => compareVersionStrings(release.version, current) > 0)
+  const latest = releases[0]
   const latestVersion = latest?.version
-  const available = latestVersion !== undefined && compare(latestVersion, current) > 0
+  const available = latestVersion !== undefined && compareVersionStrings(latestVersion, current) > 0
   const age = currentRelease === undefined ? 0 : (Date.now() - Date.parse(currentRelease.publishedAt)) / 86_400_000
   const urgent = available && newer.length >= 3 && age >= 7
     && !featuresChanged(current, latestVersion)
@@ -97,8 +122,8 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
   const status = latest === undefined || !available
     ? t('clientUpdate.latest')
     : t('clientUpdate.available', { version: latest.version, date: day(latest.publishedAt) })
-  const shownReleases = expanded ? snapshot.releases : snapshot.releases.slice(0, 3)
-  const hiddenReleases = snapshot.releases.length - shownReleases.length
+  const shownReleases = expanded ? releases : releases.slice(0, 3)
+  const hiddenReleases = releases.length - shownReleases.length
   const queued = busy && progress?.phase === 'queued'
   const queueLabel = progress?.queuePosition === undefined
     ? t('clientUpdate.relayConnecting')
@@ -162,20 +187,20 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
         <div className={css.progress} aria-hidden="true"><span style={{ width: `${String(progress.percent ?? 0)}%` }} /></div>
       ) : null}
       {failed ? <div className={css.error} role="alert">{progress?.message ?? t('clientUpdate.failed')}</div> : null}
-      {snapshot.releases.length > 0 && (
+      {releases.length > 0 && (
         <div className={css.history}>
-          <div className={css.historyToggle}>{t('clientUpdate.history', { count: String(snapshot.releases.length) })}</div>
+          <div className={css.historyToggle}>{t('clientUpdate.history', { count: String(releases.length) })}</div>
           <ul className={css.list}>
             {shownReleases.map((release: ClientReleaseView) => (
-              <li key={release.version} className={css.item} data-current={release.version === current ? '' : undefined}>
+              <li key={release.version} className={css.item} data-current={release.version === currentRelease?.version ? '' : undefined}>
                 <span className={css.version}>{release.version}</span>
                 {release.version === latest?.version ? <span className={css.tag}>{t('clientUpdate.latestTag')}</span> : null}
-                {release.version === current ? <span className={css.currentTag}>{t('clientUpdate.currentTag')}</span> : null}
+                {release.version === currentRelease?.version ? <span className={css.currentTag}>{t('clientUpdate.currentTag')}</span> : null}
                 <span className={css.date}>{day(release.publishedAt)}</span>
               </li>
             ))}
           </ul>
-          {snapshot.releases.length > 3 && (
+          {releases.length > 3 && (
             <button
               type="button"
               className={css.historyMore}

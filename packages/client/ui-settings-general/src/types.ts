@@ -90,11 +90,15 @@ export interface ClientReleaseView {
   readonly asset: ClientReleaseAsset
 }
 
-/** Installed shell version and public installers newer than it. */
+/** Update channel the client update list follows (Beta builds belong to `develop`). */
+export type ClientUpdateChannel = 'stable' | 'develop' | 'nightly'
+
+/** Installed shell version and public installers for the selected channel. */
 export interface ClientUpdateSnapshot {
   readonly currentVersion: string
   readonly platform: string
   readonly arch: string
+  readonly channel?: ClientUpdateChannel
   readonly latest?: ClientReleaseView
   readonly releases: readonly ClientReleaseView[]
 }
