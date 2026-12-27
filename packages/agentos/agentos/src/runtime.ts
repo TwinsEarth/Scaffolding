@@ -659,7 +659,7 @@ export class AgentOsRuntime {
         const sid = String(session.id)
         if (this.explicitLeaveInProgress.has(sid)) return
         void this.controller.enter(sid, {
-          role: this.controller.getMainSessionId() === undefined || this.controller.isMainSession(sid) ? 'main' : 'child',
+          role: this.controller.isSpawnedChildSession(sid) ? 'child' : 'main',
         }).catch((error: unknown) => {
           this.audit.append('universe.enter_failed', {
             sessionId: sid,

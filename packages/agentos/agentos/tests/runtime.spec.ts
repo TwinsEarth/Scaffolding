@@ -204,6 +204,42 @@ describe('AgentOsRuntime host integration (Decisions 1-2, 9)', () => {
     expect(restoreTarget.snapshotEvents().some(e => e.type === 'universe/adopt')).toBe(false)
   })
 
+  it('regression v3.3.1: visible user sessions selecting/restoring 智能体宇宙 run as main instead of forwarding into a hidden main', async () => {
+    const { ctx, rt, fake } = await mountStandalone()
+    rt.confirmTokenPolicy()
+    const first = await createLiveSession(ctx, { id: SessionId('session-visible-first') })
+    ctx.permissionPresets.set(first, AGENT_UNIVERSE_PRESET)
+    await vi.waitFor(() => {
+      expect(rt.universeView(first)?.status).toBe('active')
+      expect(rt.controller.isMainSession(String(first.id))).toBe(true)
+    })
+
+    const second = await createLiveSession(ctx, { id: SessionId('session-visible-second') })
+    ctx.permissionPresets.set(second, AGENT_UNIVERSE_PRESET)
+    await vi.waitFor(() => {
+      expect(rt.universeView(second)?.status).toBe('active')
+      expect(rt.controller.isMainSession(String(second.id))).toBe(true)
+    })
+    expect(rt.controller.registry.getAdoption(String(second.id))?.role).toBe('main')
+
+    // A standalone session persisted as an active child (legacy broken state) promotes itself to main on restore.
+    const restored = await createLiveSession(ctx, { id: SessionId('session-legacy-child') })
+    await rt.controller.enter(String(restored.id), { role: 'child' })
+    expect(rt.controller.isMainSession(String(restored.id))).toBe(false)
+    rt.controller.startRestoreFromPreset(String(restored.id))
+    await vi.waitFor(() => {
+      expect(rt.controller.isMainSession(String(restored.id))).toBe(true)
+      expect(rt.universeView(restored)?.status).toBe('active')
+    })
+    expect(rt.controller.registry.getAdoption(String(restored.id))?.role).toBe('main')
+
+    const callsBefore = fake.calls.length
+    await drain(ctx.llm.stream(llmRequest(first, 'deepseek-flash')))
+    await drain(ctx.llm.stream(llmRequest(second, 'deepseek-flash')))
+    await drain(ctx.llm.stream(llmRequest(restored, 'deepseek-flash')))
+    expect(fake.calls.length).toBe(callsBefore + 3)
+  })
+
   it('Decision 9: effectiveStageFlags cumulative semantics and admission/stage convergence inside v3.2.0', async () => {
     expect(effectiveStageFlags({ master: false, G0: true, G1: true, G2: true, G3: true })).toEqual({
       G0: false, G1: false, G2: false, G3: false,

@@ -10,7 +10,7 @@ import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   app,
@@ -413,6 +413,27 @@ async function main(): Promise<void> {
     ? developmentPrimaryRuntime()
     : join(process.resourcesPath, 'runtime', 'primary-runtime')
   const activeProject = paths.profile
+  // Hosts and their child processes must see the bundled runtimes and the real
+  // profile/log/journal locations instead of the upstream ~/.dsh defaults.
+  const runtimeEnvironment = (base: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
+    const dependencies = join(primaryRuntime, 'dependencies')
+    const binDirs = [
+      join(dependencies, 'node', 'bin'),
+      join(dependencies, process.platform === 'win32' ? 'python' : join('python', 'bin')),
+      join(dependencies, 'pnpm', 'bin'),
+      resources.nodeBin,
+    ].filter(directory => existsSync(directory))
+    const inheritedPath = base.PATH ?? ''
+    return {
+      ...base,
+      DSH_PROFILE_DIR: activeProject,
+      DSH_LOG_DIR: app.getPath('logs'),
+      DSH_JOURNAL_DIR: join(app.getPath('userData'), 'plugin-operations'),
+      DSH_PRIMARY_RUNTIME: primaryRuntime,
+      DSH_RUNTIME_DEPS: dependencies,
+      PATH: [...binDirs, inheritedPath].filter(part => part !== '').join(delimiter),
+    }
+  }
   const manager = new DesktopProjectManager(paths, resources)
   const clientMode = createClientModeRuntime(paths.profile)
   void clientMode.controller.initialize()
@@ -571,7 +592,7 @@ async function main(): Promise<void> {
     const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject, {
       inspectPort: developmentHostInspectPort(development),
       environment: {
-        ...hostEnvironment,
+        ...runtimeEnvironment(hostEnvironment),
         DSH_HOME: paths.home,
         DSH_CLIENT_VERSION: desktopClientVersion(),
         DSH_PLATFORM_VERSION,
@@ -746,7 +767,7 @@ async function main(): Promise<void> {
           node: resources.node,
           nodeBin: resources.nodeBin,
           pnpm: resources.pnpm,
-          environment: hostEnvironment,
+          environment: runtimeEnvironment(hostEnvironment),
         })
       })
       if (backend.host !== undefined) await openInitialWindow()

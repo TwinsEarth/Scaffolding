@@ -233,6 +233,10 @@ export class InspectorEndpoint {
     if (!protocols.includes(this.config.clientToken)) return false
     const origin = request.headers.origin
     if (origin === undefined) return true
+    // The desktop renderer is served from the same-origin dsh-app://app document and
+    // presents the per-launch client token in the subprotocol; Chromium sends no
+    // localhost Origin for this custom scheme.
+    if (origin === 'dsh-app://app') return true
     if (this.config.clientOrigins.includes(origin)) return true
     try {
       const hostname = new URL(origin).hostname

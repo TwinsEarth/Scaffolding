@@ -12,7 +12,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const args = {}
@@ -170,7 +170,9 @@ async function recover(reason) {
     results,
     kept: kept.length,
     helper,
-    helperAvailable: helper !== '' && existsSync(helper),
+    helperAvailable: helper !== '' && existsSync(helper) && (process.platform !== 'darwin' || (() => {
+      try { accessSync(helper, constants.X_OK); return true } catch (_helperNotExecutable) { return false }
+    })()),
   }
   try { atomicJsonWrite(reportPath, report) } catch (_reportWriteFailed) { /* the recovery result is returned and audited even when the report file cannot be written */ }
   appendAudit('watchdog-recovered', { reason, entries: entries.length, restored: results.filter((row) => row.ok).length, kept: kept.length })

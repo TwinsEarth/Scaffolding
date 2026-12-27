@@ -294,6 +294,49 @@ describe('UniverseController admission, lifecycle, ACL & tools (Decisions 1, 2, 
     expect(h1.audit.verifyChain().ok).toBe(true)
   })
 
+  it('regression v3.3.1: restoring a standalone user session promotes it to visible main instead of hidden-main child', async () => {
+    const h = makeUniverse()
+    // Legacy broken state: standalone session persisted as active child under a hidden main created by createMainAgent.
+    await h.controller.enter('session-legacy-user', { role: 'child' })
+    expect(h.controller.getMainSessionId()).toBe('main-session-1')
+    expect(h.controller.isSpawnedChildSession('session-legacy-user')).toBe(false)
+    expect(h.controller.routePreStep('session-legacy-user', [userMsg('hello')]).action).toBe('route')
+
+    h.controller.startRestoreFromPreset('session-legacy-user')
+
+    await vi.waitFor(() => {
+      expect(h.controller.getMainSessionId()).toBe('session-legacy-user')
+      expect(h.controller.statusOf('session-legacy-user')).toBe('active')
+    })
+    expect(h.controller.isMainSession('session-legacy-user')).toBe(true)
+    expect(h.controller.registry.getAdoption('session-legacy-user')?.role).toBe('main')
+    expect(h.controller.registry.getAdoption('session-legacy-user')?.parentSessionId).toBeUndefined()
+    // User input in the restored visible session is no longer swallowed by child forwarding.
+    expect(h.controller.routePreStep('session-legacy-user', [userMsg('hello')])).toEqual({ action: 'next' })
+    expect(h.audit.verifyChain().ok).toBe(true)
+  })
+
+  it('regression v3.3.1: restoring a spawned child (with parent lineage) stays a child under its main', async () => {
+    const h = makeUniverse()
+    await h.controller.enter('main-user', { role: 'main' })
+    const child = await h.controller.enter('child-spawned', { role: 'child', parentSessionId: 'main-user' })
+    expect(child.role).toBe('child')
+    expect(h.controller.isSpawnedChildSession('child-spawned')).toBe(true)
+
+    h.controller.startRestoreFromPreset('child-spawned')
+
+    await vi.waitFor(() => {
+      expect(h.controller.statusOf('child-spawned')).toBe('active')
+    })
+    await vi.waitFor(() => {
+      expect(h.emitted.some(e => e.sessionId === 'child-spawned' && e.type === 'universe/status' && e.data['status'] === 'resuming')).toBe(true)
+    })
+    expect(h.controller.registry.getAdoption('child-spawned')?.role).toBe('child')
+    expect(h.controller.registry.getAdoption('child-spawned')?.parentSessionId).toBe('main-user')
+    expect(h.controller.getMainSessionId()).toBe('main-user')
+    expect(h.controller.routePreStep('child-spawned', [userMsg('still user input')]).action).toBe('route')
+  })
+
   it('Decision 6: main Agent cross-session ACL allows main, active universe sessions, and user-explicit refs only', async () => {
     const h = makeUniverse()
     await h.controller.enter('acl-child', { role: 'child' })

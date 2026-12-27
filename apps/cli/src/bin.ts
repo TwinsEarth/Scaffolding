@@ -18,6 +18,13 @@ export type RunCliOptions = Pick<RunProfileOptions, 'packageManager'> & {
   manageDesktopProfile?: boolean
 }
 
+function reportCliError(error: unknown): boolean {
+  if (!(error instanceof Error) || !error.message.startsWith('dsh: ')) return false
+  process.stderr.write(`${error.message}\n`)
+  process.exitCode = 1
+  return true
+}
+
 /**
  * Run the public dsh command-line interface.
  * @param options - Package runtime and Desktop profile access supplied by the installation.
@@ -57,17 +64,25 @@ export async function runCli(options: RunCliOptions = {}): Promise<void> {
     }
     case 'dump-config': {
       const { runDumpConfig } = await import('./dump-config.ts')
-      runDumpConfig(
-        invocation.profile,
-        invocation.defaultOnly,
-        invocation.patches,
-        invocation.fromDefaultProfile,
-      )
+      try {
+        runDumpConfig(
+          invocation.profile,
+          invocation.defaultOnly,
+          invocation.patches,
+          invocation.fromDefaultProfile,
+        )
+      } catch (error) {
+        if (!reportCliError(error)) throw error
+      }
       break
     }
     case 'dump-config-schema': {
       const { runDumpConfigSchema } = await import('./dump-config-schema.ts')
-      await runDumpConfigSchema(invocation.profile, invocation.patches, invocation.fromDefaultProfile)
+      try {
+        await runDumpConfigSchema(invocation.profile, invocation.patches, invocation.fromDefaultProfile)
+      } catch (error) {
+        if (!reportCliError(error)) throw error
+      }
       break
     }
     default:
