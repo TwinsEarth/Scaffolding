@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app, dialog, net, shell } from 'electron'
+import { compareClientVersions, parseClientVersion } from './client-version.ts'
 import { installerProcessName, WINDOWS_HANDOFF_SCRIPT, windowsHandoffArgs } from './install-handoff.ts'
 
 const RELEASES_URL = 'https://api.github.com/repos/TwinsEarth/Scaffolding/releases?per_page=30'
@@ -22,6 +23,9 @@ const FAILURE_WINDOW_MS = 10 * 60 * 1000
 const MAX_ATTEMPTS = 3
 const RELAY_POLL_MS = 2000
 const DAILY_LIMIT = 3
+
+/** Update channel the release list follows: stable builds in `stable`, Beta builds in `develop`. */
+export type ClientUpdateChannel = 'stable' | 'develop' | 'nightly'
 
 /** One installer attached to a public release and usable on this host. */
 export interface ClientReleaseAsset {
@@ -44,6 +48,7 @@ export interface ClientUpdateSnapshot {
   readonly currentVersion: string
   readonly platform: NodeJS.Platform
   readonly arch: string
+  readonly channel: ClientUpdateChannel
   readonly latest?: ClientReleaseView
   readonly releases: readonly ClientReleaseView[]
 }
@@ -86,26 +91,12 @@ interface DownloadJob {
   relayStarted: boolean
 }
 
-let cache: { readonly at: number; readonly value: ClientUpdateSnapshot } | undefined
+const cache = new Map<ClientUpdateChannel, { readonly at: number; readonly value: ClientUpdateSnapshot }>()
 let activeJob: DownloadJob | undefined
-
-/** Only plain `X.Y.Z` stable versions are eligible for in-client updates. */
-function semverParts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)$/u.exec(version)
-  return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
-}
 
 /** @returns Positive when `left` is newer than `right`, zero when equal, negative when older. */
 export function compareVersions(left: string, right: string): number {
-  const a = semverParts(left)
-  const b = semverParts(right)
-  if (a === undefined || b === undefined) return 0
-  for (let index = 0; index < 3; index++) {
-    const leftPart = a[index] ?? 0
-    const rightPart = b[index] ?? 0
-    if (leftPart !== rightPart) return leftPart - rightPart
-  }
-  return 0
+  return compareClientVersions(left, right)
 }
 
 function isAllowedAssetUrl(value: string): boolean {
@@ -147,7 +138,8 @@ async function sha256File(file: string): Promise<string> {
 function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: string): ClientReleaseAsset | undefined {
   let pattern: RegExp | undefined
   if (platform === 'win32') pattern = /-win-x64-unsigned\.exe$/iu
-  else if (platform === 'darwin' && arch === 'arm64') pattern = /-mac-arm64-unsigned\.dmg$/iu
+  // Beta installers carry `-macOS-arm64-unsigned.dmg`; stable installers `-mac-arm64-unsigned.dmg`.
+  else if (platform === 'darwin' && arch === 'arm64') pattern = /-mac(?:OS)?-arm64-unsigned\.dmg$/iu
   if (pattern === undefined || !Array.isArray(release.assets)) return undefined
   for (const candidate of release.assets as GithubAsset[]) {
     if (typeof candidate.name !== 'string' || !pattern.test(candidate.name)) continue
@@ -159,47 +151,77 @@ function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: st
   return undefined
 }
 
-/** Parse the public release feed; draft, prerelease and non-stable versions are never offered in the client. */
+/** Parse the public release feed: stable and prerelease (Beta) releases are classified, drafts and non-version tags skipped. */
 export function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string): ClientReleaseView[] {
   if (!Array.isArray(payload)) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: release list is not an array')
   const releases: ClientReleaseView[] = []
   for (const raw of payload as GithubRelease[]) {
-    if (raw.draft === true || raw.prerelease === true || typeof raw.tag_name !== 'string') continue
+    if (raw.draft === true || typeof raw.tag_name !== 'string') continue
     const version = raw.tag_name.replace(/^v/u, '')
-    if (semverParts(version) === undefined) continue
+    const parsed = parseClientVersion(version)
+    if (parsed === undefined) continue
     const asset = selectAsset(raw, platform, arch)
     if (asset === undefined) continue
     const published = typeof raw.published_at === 'string' ? raw.published_at : raw.created_at
     releases.push({
       version,
       publishedAt: typeof published === 'string' ? published : new Date(0).toISOString(),
-      prerelease: false,
+      prerelease: raw.prerelease === true || parsed.prerelease.length > 0,
       asset,
     })
   }
-  return releases.sort((left, right) => compareVersions(right.version, left.version))
+  return releases.sort((left, right) => compareClientVersions(right.version, left.version))
 }
 
 /**
- * Read public releases without credentials; the result is cached briefly so opening
+ * Releases belonging to one update channel: `stable` lists only formal releases,
+ * `develop` lists Beta prereleases, and the unlocked `nightly` channel lists both.
+ */
+export function channelReleases(releases: readonly ClientReleaseView[], channel: ClientUpdateChannel): ClientReleaseView[] {
+  if (channel === 'stable') return releases.filter(release => !release.prerelease)
+  if (channel === 'develop') return releases.filter(release => release.prerelease)
+  return [...releases]
+}
+
+/**
+ * Read public releases without credentials; the result is cached briefly per channel so opening
  * Settings repeatedly does not exhaust the unauthenticated GitHub quota.
  */
-export async function listClientUpdates(): Promise<ClientUpdateSnapshot> {
+export async function listClientUpdates(channel: ClientUpdateChannel = 'stable'): Promise<ClientUpdateSnapshot> {
   const now = Date.now()
-  if (cache !== undefined && now - cache.at < CACHE_TTL_MS) return cache.value
-  const response = await net.fetch(RELEASES_URL, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'scaffolding-client-update' },
-  })
-  if (!response.ok) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: release request failed with HTTP ${String(response.status)}`)
-  const releases = parseReleases(await response.json(), process.platform, process.arch)
+  const cached = cache.get(channel)
+  if (cached !== undefined && now - cached.at < CACHE_TTL_MS) return cached.value
+  let payload: unknown
+  let failure: unknown
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await net.fetch(RELEASES_URL, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'scaffolding-client-update' },
+      })
+      if (!response.ok) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: release request failed with HTTP ${String(response.status)}`)
+      payload = await response.json()
+      failure = undefined
+      break
+    } catch (error) {
+      failure = error
+      if (attempt < 3) await new Promise((resolve) => { setTimeout(resolve, 400 * attempt) })
+    }
+  }
+  if (failure !== undefined) {
+    // The GitHub API occasionally drops TLS from mainland networks: an expired but verified list is better than an error row.
+    if (cached !== undefined) return cached.value
+    throw failure
+  }
+  const releases = channelReleases(parseReleases(payload, process.platform, process.arch), channel)
   const value: ClientUpdateSnapshot = {
     currentVersion: app.getVersion(),
     platform: process.platform,
     arch: process.arch,
+    channel,
     ...(releases.length === 0 ? {} : { latest: releases[0] }),
     releases,
   }
-  cache = { at: now, value }
+  cache.set(channel, { at: now, value })
   return value
 }
 
@@ -299,7 +321,7 @@ async function pruneUpdateCache(directory: string, listedNames: ReadonlySet<stri
   }
   for (const name of names) {
     const interrupted = name.endsWith('.part')
-    const installer = /^TwinsEarth-Harness-.+-(?:mac-arm64|win-x64)-unsigned\.(?:dmg|exe)$/iu.test(name)
+    const installer = /^TwinsEarth-Harness-.+-(?:mac(?:OS)?-arm64|win-x64)-unsigned\.(?:dmg|exe)$/iu.test(name)
     if (!interrupted && !(installer && !listedNames.has(name))) continue
     await rm(join(directory, name), { force: true }).catch(() => {})
   }
@@ -324,16 +346,20 @@ async function waitForFile(target: string, timeoutMs: number): Promise<void> {
  * slow, or fails three times within ten minutes.
  * @param version - Version the user saw in the settings row.
  * @param report - Progress sink for the renderer.
+ * @param channel - Update channel the settings row listed `version` from.
  */
 export async function downloadClientUpdate(
   version: string,
   report: (progress: ClientUpdateProgress) => void,
+  channel: ClientUpdateChannel = 'stable',
 ): Promise<void> {
   if (activeJob !== undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: another download is already running')
-  const snapshot = await listClientUpdates()
+  const snapshot = await listClientUpdates(channel)
   const release = snapshot.releases.find(candidate => candidate.version === version)
   if (release === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is no longer listed')
-  if (release.prerelease || semverParts(version) === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: prerelease versions cannot be installed in the client')
+  // The stable channel never installs a prerelease, even if a stale renderer asks for one.
+  if ((release.prerelease || parseClientVersion(version) === undefined) && channel === 'stable') throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: prerelease versions cannot be installed in the client')
+  if (parseClientVersion(version) === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not a release version')
   if (compareVersions(version, snapshot.currentVersion) <= 0) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not newer')
   const directory = updateDirectory()
   await mkdir(directory, { recursive: true })

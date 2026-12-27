@@ -41,7 +41,7 @@ import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
 import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
-import { cancelClientUpdate, downloadClientUpdate, listClientUpdates } from './client-update.ts'
+import { cancelClientUpdate, downloadClientUpdate, listClientUpdates, type ClientUpdateChannel } from './client-update.ts'
 import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
@@ -1161,9 +1161,13 @@ async function main(): Promise<void> {
     assertProductSender(event)
     await openUpdatePrompt()
   })
+  // The client update list follows the selected Desktop update channel:
+  // 正式版 (stable) lists formal releases only, 开发版 (develop) lists Beta prereleases.
+  const clientUpdateChannel = (): ClientUpdateChannel =>
+    isDesktopUpdateChannel(channelState?.channel) ? channelState.channel : defaultChannel
   ipcMain.handle(DESKTOP_IPC.clientUpdatesList, async (event) => {
     assertProductSender(event)
-    return listClientUpdates()
+    return listClientUpdates(clientUpdateChannel())
   })
   ipcMain.handle(DESKTOP_IPC.clientUpdatesDownload, async (event, version: unknown) => {
     const window = assertProductSender(event)
@@ -1171,7 +1175,7 @@ async function main(): Promise<void> {
     try {
       await downloadClientUpdate(version, (progress) => {
         if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.clientUpdatesProgress, progress)
-      })
+      }, clientUpdateChannel())
       return { ok: true }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
