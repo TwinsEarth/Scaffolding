@@ -60,3 +60,4 @@ native/system/test/bin/
 
 # macOS AppleDouble resource forks
 ._*
+/review-*.html

@@ -54,8 +54,8 @@ describe('Desktop profile AgentOS integration (Decision 8)', () => {
   it('never injects agentos-bundle into upstream PROFILE_TEMPLATES profiles (web, headless, acp, sdk*)', () => {
     const beforeTemplates = JSON.parse(JSON.stringify(PROFILE_TEMPLATES)) as typeof PROFILE_TEMPLATES
     for (const upstreamName of ['web', 'headless', 'acp', 'sdk', 'sdk-preset', 'sdk-minimal', 'cua-mcp']) {
-      const template = PROFILE_TEMPLATES[upstreamName]
-      if (template === undefined) continue
+      if (!Object.hasOwn(PROFILE_TEMPLATES, upstreamName)) continue
+      const template = PROFILE_TEMPLATES[upstreamName as keyof typeof PROFILE_TEMPLATES]
       const dir = tempDir(upstreamName)
       createPluginProfile(dir, upstreamName)
       expect(bundlesOf(dir)).toEqual(template.bundles)

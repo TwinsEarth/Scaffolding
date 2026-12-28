@@ -8,7 +8,7 @@ import { DESKTOP_IPC, SCHEME, type ClientUpdateProgress, type ClientUpdateSnapsh
 import { PLATFORM_IPC } from './platform-ipc.ts'
 import { markDocumentPlatform, syncWindowFullscreen } from './preload-platform.ts'
 import { syncNativeTheme } from './preload-theme.ts'
-import { syncWindowsAppearance } from './preload-windows.ts'
+import { installWorkspaceCaption } from './preload-caption.ts'
 import { installMandatoryUpdateOverlay } from './preload-mandatory-overlay.ts'
 import { installClientModePill } from './preload-mode-pill.ts'
 import { installClientUpdateNotice } from './preload-client-update-notice.ts'
@@ -118,7 +118,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
     if (previous === null) body.removeAttribute('tabindex')
     else body.setAttribute('tabindex', previous)
   })
-  syncWindowsAppearance()
+  installWorkspaceCaption()
   if (process.platform === 'win32') installMandatoryUpdateOverlay()
   if (process.isMainFrame) {
     installClientModePill()

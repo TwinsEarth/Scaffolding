@@ -173,7 +173,9 @@ describe('PermissionPresetService.registerLivePreset (Decision 2: fifth preset)'
 
     const okId = brandString<SessionId>('restore-ok-agent')
     const okSeed = await seedFor('restore-ok')
-    const { agent } = await ctx.agents.create({ sessionId: okId, seed: okSeed })
+    const { agent } = await ctx.agents.createFromData(
+      await ctx.sessionData.create(okId, undefined, { seed: okSeed }),
+    )
     expect(admit).toHaveBeenCalledTimes(1)
     expect(onRestore).toHaveBeenCalledTimes(1)
     expect(onSelect).not.toHaveBeenCalled()
@@ -189,7 +191,9 @@ describe('PermissionPresetService.registerLivePreset (Decision 2: fifth preset)'
     const published = vi.fn()
     ctx.on('agent/created', published)
 
-    await expect(ctx.agents.create({ sessionId: failId, seed: failSeed })).rejects.toThrow()
+    await expect(ctx.agents.createFromData(
+      await ctx.sessionData.create(failId, undefined, { seed: failSeed }),
+    )).rejects.toThrow()
     expect(published).not.toHaveBeenCalled()
     expect(ctx.agents.get(failId)).toBeUndefined()
     expect(ctx.sessions.get(failId)).toBeUndefined()
