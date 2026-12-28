@@ -187,7 +187,7 @@ jobs:
           fi
           git -C candidate -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin "$MERGE_BASE"
 
-      - uses: pnpm/action-setup@v5.0.0
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: candidate/package.json
       - uses: actions/setup-node@v7.0.0
@@ -244,7 +244,7 @@ jobs:
         with:
           ref: ${{ env.CONTROL_REF }}
           persist-credentials: false
-      - uses: pnpm/action-setup@v5.0.0
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7.0.0
         with:
           node-version: '^24.22.3'
