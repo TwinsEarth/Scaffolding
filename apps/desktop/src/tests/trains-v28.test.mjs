@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { createV28Hub, V28_VERSIONS } from '../client-mode/trains/v28.ts'
+import { createV28Hub, V28_VERSIONS, V28_AUDIT_CHAIN_MAX_ENTRIES } from '../client-mode/trains/v28.ts'
 import { planWorkloadBudget } from '../client-mode/workload-budget.ts'
 import { createQuotaBucket } from '../client-mode/scheduling-quota.ts'
 import { createRollout } from '../client-mode/rollout.ts'
@@ -191,27 +191,58 @@ test('v2.8.5 scheduling-quota: burst over capacity is rejected (反例)', () => 
   assert.equal(rejected.code, 'burst-exceeds-cap')
 })
 
-test('v2.8.6 audit-chain: repeated status calls append verified records to the real chain file', () => {
+test('v2.8.6 audit-chain: status() is read-only — repeated polls neither create nor grow the chain file', () => {
   const ctx = makeCtx()
   writePolicy(ctx, nonConflictingPolicy)
   const hub = createV28Hub()
-  hub.status(ctx)
+  const first = hub.status(ctx)
   const second = hub.status(ctx)
 
+  assert.equal(first.auditChain.ok, true)
+  assert.equal(first.auditChain.length, 0)
+  assert.equal(first.auditChain.verified, true)
   assert.equal(second.auditChain.ok, true)
-  assert.equal(second.auditChain.length, 2)
-  const entries = JSON.parse(fs.readFileSync(second.auditChain.file, 'utf8'))
-  assert.equal(entries.length, 2)
-  // Prior hash links to the previous record's hash.
-  assert.equal(entries[1].previousHash, entries[0].hash)
-  assert.equal(entries[0].previousHash, 'genesis')
+  assert.equal(second.auditChain.length, 0)
+  assert.equal(fs.existsSync(path.join(ctx.dataDir, 'v28-audit-chain.json')), false)
 })
 
-test('v2.8.6 audit-chain: tampered past record breaks the chain (反例)', () => {
+test('v2.8.6 audit-chain: a committed mode change appends one verified record; later status polls never append', () => {
+  const ctx = makeCtx({ mode: 'standard', suspended: 0 })
+  writePolicy(ctx, nonConflictingPolicy)
+  const hub = createV28Hub()
+  hub.onModeChange('standard', ctx)
+
+  const afterChange = hub.status(ctx)
+  assert.equal(afterChange.auditChain.ok, true)
+  assert.equal(afterChange.auditChain.length, 1)
+  assert.equal(afterChange.auditChain.verified, true)
+  const entries = JSON.parse(fs.readFileSync(afterChange.auditChain.file, 'utf8'))
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].previousHash, 'genesis')
+  assert.equal(entries[0].action, 'throttle')
+  assert.equal(entries[0].decision, 'allow')
+  assert.equal(entries[0].ruleId, 'allow-throttle')
+
+  // Polling status() repeatedly is read-only: the chain stays at one record.
+  hub.status(ctx)
+  hub.status(ctx)
+  assert.equal(JSON.parse(fs.readFileSync(afterChange.auditChain.file, 'utf8')).length, 1)
+
+  // A second real decision links to the first record's hash.
+  hub.onModeChange('performance', { ...ctx, mode: 'performance' })
+  const third = hub.status({ ...ctx, mode: 'performance' })
+  assert.equal(third.auditChain.length, 2)
+  const chained = JSON.parse(fs.readFileSync(third.auditChain.file, 'utf8'))
+  assert.equal(chained[1].previousHash, chained[0].hash)
+  assert.equal(chained[1].decision, 'deny')
+  assert.equal(chained[1].ruleId, null)
+})
+
+test('v2.8.6 audit-chain: tampered past record breaks the chain and blocks further appends (反例)', () => {
   const ctx = makeCtx()
   writePolicy(ctx, nonConflictingPolicy)
   const hub = createV28Hub()
-  hub.status(ctx)
+  hub.onModeChange('standard', ctx)
 
   const chainFile = path.join(ctx.dataDir, 'v28-audit-chain.json')
   const entries = JSON.parse(fs.readFileSync(chainFile, 'utf8'))
@@ -221,6 +252,36 @@ test('v2.8.6 audit-chain: tampered past record breaks the chain (反例)', () =>
   const status = hub.status(ctx)
   assert.equal(status.auditChain.ok, false)
   assert.ok(['chain-broken', 'record-tampered'].includes(status.auditChain.code))
+
+  // A real decision against a broken chain is refused; the tampered file stays as-is.
+  hub.onModeChange('performance', { ...ctx, mode: 'performance' })
+  assert.equal(JSON.parse(fs.readFileSync(chainFile, 'utf8')).length, 1)
+})
+
+test('v2.8.6 audit-chain: chain length is bounded; dropped records roll into a head anchor', () => {
+  const ctx = makeCtx()
+  writePolicy(ctx, nonConflictingPolicy)
+  const hub = createV28Hub()
+  const overflow = 5
+  for (let i = 0; i < V28_AUDIT_CHAIN_MAX_ENTRIES + overflow; i += 1) {
+    hub.onModeChange('standard', { ...ctx, now: ctx.now + i })
+  }
+  const status = hub.status(ctx)
+  assert.equal(status.auditChain.ok, true)
+  assert.equal(status.auditChain.length, V28_AUDIT_CHAIN_MAX_ENTRIES)
+  assert.equal(status.auditChain.dropped, overflow)
+  const entries = JSON.parse(fs.readFileSync(status.auditChain.file, 'utf8'))
+  assert.equal(entries.length, V28_AUDIT_CHAIN_MAX_ENTRIES)
+  const anchor = JSON.parse(fs.readFileSync(path.join(ctx.dataDir, 'v28-audit-chain-anchor.json'), 'utf8'))
+  assert.equal(anchor.dropped, overflow)
+  assert.equal(entries[0].previousHash, anchor.hash)
+  assert.notEqual(entries[0].previousHash, 'genesis')
+
+  // Removing the anchor breaks the surviving head and is reported, not silently trusted.
+  fs.unlinkSync(path.join(ctx.dataDir, 'v28-audit-chain-anchor.json'))
+  const anchorless = hub.status(ctx)
+  assert.equal(anchorless.auditChain.ok, false)
+  assert.equal(anchorless.auditChain.code, 'chain-broken')
 })
 
 test('v2.8.7 rollout: stage follows the real mode; cohort is recomputed per machine', () => {

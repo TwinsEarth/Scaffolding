@@ -115,3 +115,32 @@ export function PermissionIconAutoReviewRegular(props: IconProps): ReactNode {
 export function PermissionIconAutoReviewMedium(props: IconProps): ReactNode {
   return <AutoReviewArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
 }
+
+function UniverseArtwork({ size = 16, className, strokeWidth }: PermissionIconArtworkProps): ReactNode {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" strokeWidth={strokeWidth}>
+      <path vectorEffect="non-scaling-stroke" d="M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z" stroke="currentColor" strokeLinejoin="round" />
+      <ellipse vectorEffect="non-scaling-stroke" cx="8" cy="7.7" rx="4.1" ry="1.6" transform="rotate(-24 8 7.7)" stroke="currentColor" />
+      <path vectorEffect="non-scaling-stroke" d="M8 5.8C9.1 5.8 10 6.65 10 7.7C10 8.75 9.1 9.6 8 9.6C6.9 9.6 6 8.75 6 7.7C6 6.65 6.9 5.8 8 5.8Z" stroke="currentColor" />
+      <path vectorEffect="non-scaling-stroke" d="M11.3 5.5H11.31" stroke="currentColor" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/**
+ * Render the agent-universe permission icon with a one-pixel stroke.
+ * @param props - Size and optional class.
+ * @returns The regular decorative permission glyph.
+ */
+export function PermissionIconUniverseRegular(props: IconProps): ReactNode {
+  return <UniverseArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
+}
+
+/**
+ * Render the agent-universe permission icon with a 1.3px stroke.
+ * @param props - Size and optional class.
+ * @returns The medium decorative permission glyph.
+ */
+export function PermissionIconUniverseMedium(props: IconProps): ReactNode {
+  return <UniverseArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
+}

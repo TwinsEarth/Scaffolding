@@ -1,3 +1,7 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access, typescript/no-unsafe-return -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/restrict-plus-operands -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.7.6 soak summary. A rising working set is a trend that needs review, not

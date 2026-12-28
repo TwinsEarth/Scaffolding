@@ -33,13 +33,13 @@ function makeController(overrides = {}) {
     dataDir,
     helperPath,
     selfOptimizer,
-    readRows: async () => { throw new Error('performance must not scan external rows') },
-    stopManagedWorkloads: async () => { throw new Error('performance must not stop workloads') },
+    readRows: async () => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('performance must not scan external rows') },
+    stopManagedWorkloads: async () => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('performance must not stop workloads') },
     runHelper: async (command, args) => {
       calls.push([command, ...(args ?? [])])
       if (command === 'status') return { ok: true, isAdministrator: false }
       if (command === 'inspect') return { ok: true, createdAt: '1', name: 'node.exe' }
-      if (command === 'suspend' || command === 'resume') throw new Error('external suspend is forbidden in Phase 0 performance')
+      if (command === 'suspend' || command === 'resume') throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('external suspend is forbidden in Phase 0 performance')
       return { ok: true }
     },
     ...overrides,

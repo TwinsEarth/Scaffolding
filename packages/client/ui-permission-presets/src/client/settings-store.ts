@@ -13,7 +13,7 @@ import {
 import type { SettingsDescribeFace } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { PermissionCatalog } from '@deepseek-ai/dsh-permission-presets/client'
 import type { PermissionCatalogDirectory } from './catalog.ts'
-import { displayPermissionPreset } from './presentation.ts'
+import { AGENT_UNIVERSE_PRESET, displayPermissionPreset } from './presentation.ts'
 
 /** Permission's settings namespace on the host wire. */
 export const PERMISSION_SETTINGS_NS = 'permission'
@@ -46,9 +46,11 @@ export function permissionDefaultOf(view: SettingsNamespaceView, catalog: Permis
   options: PermissionDefaultOption[]
 } {
   const currentValue = (view.value as { defaultPreset?: string }).defaultPreset ?? catalog.defaultPreset
-  const options = catalog.defaultOptions.map(option => ({
-    id: option.value, label: displayPermissionPreset(option.value, option.name),
-  }))
+  const options = catalog.defaultOptions
+    .filter(option => option.value !== AGENT_UNIVERSE_PRESET)
+    .map(option => ({
+      id: option.value, label: displayPermissionPreset(option.value, option.name),
+    }))
   if (!options.some(option => option.id === currentValue)) throw new Error('permission catalog does not advertise its current default')
   return { currentValue, options }
 }
@@ -72,7 +74,7 @@ export class PermissionPresetSettingsController {
 
   /**
    * @param describeFace - the shared mirror's read/fold face (descriptor and schema source).
-   * @param ctx - the row plugin's context, whose `remote.settings` namespace
+   * @param ctx - the row plugin's context, whose `remote:settings` namespace
    * carries the `defaultPreset` write.
    * @param catalog - configured permission choices and their effective default.
    */

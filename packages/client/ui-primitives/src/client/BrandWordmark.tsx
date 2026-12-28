@@ -1,5 +1,9 @@
 import type { IconProps } from './icons/props.ts'
 
+/** Fixed brand artwork glyphs (aria-hidden wordmark); not translatable product copy. */
+const WORDMARK_NAME = 'TwinsEarth'
+const WORDMARK_SUFFIX = 'HARNESS'
+
 /** Display options for the official brand wordmark. */
 export interface BrandWordmarkProps extends IconProps {
   /** Whether to include the leading twins mark; defaults to true. */
@@ -43,7 +47,7 @@ export function BrandWordmark({ size = 24, className, includeMark = true }: Bran
         fontWeight="600"
         letterSpacing="-0.35"
       >
-        TwinsEarth
+        {WORDMARK_NAME}
       </text>
       <text
         x="127"
@@ -54,7 +58,7 @@ export function BrandWordmark({ size = 24, className, includeMark = true }: Bran
         fontWeight="600"
         letterSpacing="1.45"
       >
-        HARNESS
+        {WORDMARK_SUFFIX}
       </text>
     </svg>
   )

@@ -59,6 +59,12 @@ declare module '@deepseek-ai/dsh-session/types' {
   }
 }
 
+/** Client-safe automatic approval countdown metadata. */
+export interface ApprovalAutoApproval {
+  /** Milliseconds the client counts down before granting `allowed-once` unless rejected. */
+  readonly countdownMs: number
+}
+
 /** Client-safe payload declared for the approval answerer waterfall. */
 export interface ApprovalRequestEvent {
   /** Agent identity projected to the corresponding Client Context in transit. */
@@ -71,6 +77,8 @@ export interface ApprovalRequestEvent {
   readonly reason?: string
   /** Localized presentation only; never persisted in approval audit events. */
   readonly displayReason?: { readonly en: string; readonly [locale: string]: string }
+  /** G2 automatic-allow countdown; absent for ordinary manual approval cards. */
+  readonly autoApproval?: ApprovalAutoApproval
   /** Cancellation lifetime of the pending request. */
   readonly signal?: AbortSignal
 }

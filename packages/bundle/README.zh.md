@@ -29,6 +29,7 @@ kind: "package-group"
 | [`sdk-app`](sdk-app/README.zh.md) | 基于 base 的 SDK JSON-RPC stdio 应用 | 挂载 SDK 服务器 |
 | [`sdk-preset`](sdk-preset/README.zh.md) | 在 SDK 应用之上挂载 Web 应用的 agent preset | —（仅 patch） |
 | [`sdk-minimal`](sdk-minimal/README.zh.md) | 不使用 base 或 Web 的独立极简 SDK 应用 | —（完整 patch 树） |
+| [`agentos-bundle`](agentos-bundle/README.zh.md) | 面向 Scaffold Desktop 与 `scaffold` 的 AgentOS 宇宙宿主层 | 挂载 `agentos` 宿主配置行 |
 
 内置组合包从 dsh 安装目录解析；树外（out-of-tree）组合包通过 `dsh plugin --profile <name> add <package>` 安装进 profile。
 

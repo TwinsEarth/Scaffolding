@@ -54,7 +54,7 @@ export function createTrainRuntime(overrides: readonly TrainHub[] = []): TrainRu
         if (!hub.onInitialize) continue
         try {
           await hub.onInitialize(ctx)
-        } catch {
+        } catch (_initFailed) {
           // status() reports the failure; initialization must not block a mode switch
         }
       }
@@ -64,8 +64,8 @@ export function createTrainRuntime(overrides: readonly TrainHub[] = []): TrainRu
         if (!hub.onModeChange) continue
         try {
           hub.onModeChange(mode, ctx)
-        } catch {
-          // see initialize()
+        } catch (_modeChangeFailed) {
+          // A failed mode-change hook must not block the switch; status() reports it.
         }
       }
     },
@@ -74,8 +74,8 @@ export function createTrainRuntime(overrides: readonly TrainHub[] = []): TrainRu
         if (!hub.onDispose) continue
         try {
           hub.onDispose(ctx)
-        } catch {
-          // see initialize()
+        } catch (_disposeFailed) {
+          // A failed dispose hook must not abort teardown; status() reports it.
         }
       }
     },

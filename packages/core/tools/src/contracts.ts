@@ -238,7 +238,10 @@ export class HostUnavailableError extends HarnessError {
   }
 }
 
-/** Opaque call identity that permits correlation without exposing mutable execution state. */
+/**
+ * Opaque call identity that correlates an execution tree and carries transient
+ * execution-scoped grants such as parent sandbox escalation.
+ */
 export type ToolExecutionToken = symbol & { readonly [toolExecutionTokenBrand]: true }
 
 /**
@@ -254,7 +257,11 @@ export interface ToolExecutionInput {
    */
   readonly rootCallId?: ToolCallId
   readonly name: string
-  /** Binding-time tool schema for a PTC inner call; frozen by its producer and never logged. */
+  /**
+   * Binding-time tool schema projection for a PTC inner call; frozen by its producer and never logged.
+   * Under a confined PTC runtime, canonical escalation fields may be omitted here even though
+   * `definition.parameters` still includes and validates them.
+   */
   readonly schema?: ToolSchema
   /** Losslessly JSON-serializable parsed arguments (tools validate their own schema). */
   readonly arguments: unknown
@@ -287,7 +294,10 @@ export interface ToolExecutionInput {
  * machine, so the nested call stays here.
  */
 export interface ToolCallParent {
-  /** Opaque identity of the enclosing execution, for correlation only. */
+  /**
+   * Opaque identity of the enclosing execution; correlates nested calls and
+   * forwards registered parent sandbox escalation within the same execution tree.
+   */
   readonly token: ToolExecutionToken
   /** Target the enclosing execution was prepared with; undefined for the local host. */
   readonly host: ToolHostTarget | undefined
@@ -311,7 +321,7 @@ export type ToolExecutionMode =
 export interface ToolExecution extends ToolExecutionInput {
   /** Root model-requested call, resolved for every root and nested execution. */
   readonly rootCallId: ToolCallId
-  /** Executor-assigned identity shared with nested calls only as their opaque `parent` token. */
+  /** Executor-assigned identity shared with nested calls as their opaque `parent` token within the same execution tree. */
   readonly token: ToolExecutionToken
   /**
    * The definition the registry resolved for this call, captured before policy
@@ -482,7 +492,13 @@ export type PreToolDecision =
   | { kind: 'allow' }
   | { kind: 'deny'; reason: string; info?: ToolErrorInfo }
   | { kind: 'cancel' }
-  | { kind: 'ask'; reason?: string; displayReason?: { readonly en: string; readonly [locale: string]: string } }
+  | {
+    kind: 'ask'
+    reason?: string
+    displayReason?: { readonly en: string; readonly [locale: string]: string }
+    /** When present, the client shows an automatic-allow countdown instead of a manual allow button. */
+    autoApproval?: { readonly countdownMs: number }
+  }
 
 /**
  * Post-dispatch decision: accept, replace one projection, attach context for the

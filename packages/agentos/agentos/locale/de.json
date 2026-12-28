@@ -1,0 +1,20 @@
+{
+  "meta.title": "Agenten-Universum (AgentOS)",
+  "meta.description": "Host-Berechtigungen, Token-Budgets, Richtlinien-Gates und Aufgabennetzwerk des Agenten-Universums.",
+  "field.dataDir.label": "Datenverzeichnis",
+  "field.dataDir.description": "Verzeichnis für Audit-Ledger, Token-Richtlinie und Universumsstatus; bleibt es leer, wird es pro Profil getrennt.",
+  "field.featureMaster.label": "AgentOS-Hauptschalter aktivieren",
+  "field.featureMaster.description": "Haupt-Feature-Flag für alle AgentOS-Funktionen; bei Deaktivierung schlägt die Zulassung sicher fehl.",
+  "field.featureG0.label": "G0-Grundlage aktivieren",
+  "field.featureG0.description": "Aktiviert Sicherheitsgrenzen, Audit-Ledger und Berechtigungs-Preset-Infrastruktur.",
+  "field.featureG1.label": "G1-Universumszulassung aktivieren",
+  "field.featureG1.description": "Aktiviert das fünfte Berechtigungs-Preset Agenten-Universum und Sitzungszulassungsprüfungen.",
+  "field.featureG2.label": "G2-Sitzungsübernahme aktivieren",
+  "field.featureG2.description": "Aktiviert Sitzungsübernahme, Haupt-Agent-Runtime und Sandbox-Senken.",
+  "field.featureG3.label": "G3-Netzwerk und Flotte aktivieren",
+  "field.featureG3.description": "Aktiviert Aufgabennetzwerk, externe Guthabenprämien und Flottenkoordination.",
+  "field.maxConcurrentSandboxes.label": "Maximale gleichzeitige Sandboxes",
+  "field.maxConcurrentSandboxes.description": "Obergrenze gleichzeitig aktiver Sandboxes; darüber werden neue Sandboxes abgelehnt.",
+  "field.adoptionTimeoutMs.label": "Timeout der Übernahmebestätigung (ms)",
+  "field.adoptionTimeoutMs.description": "Maximale Wartezeit in Millisekunden auf Host-Bridge und Wiederherstellungsprüfung vor Rollback der Übernahme."
+}

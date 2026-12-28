@@ -1,0 +1,20 @@
+{
+  "meta.title": "Universo de Agentes (AgentOS)",
+  "meta.description": "Permisos de host, presupuesto de tokens, puertas de política y red de tareas del Universo de Agentes.",
+  "field.dataDir.label": "Directorio de datos",
+  "field.dataDir.description": "Directorio para el libro de auditoría, la política de tokens y el estado del universo; se aísla por perfil si está vacío.",
+  "field.featureMaster.label": "Activar interruptor maestro de AgentOS",
+  "field.featureMaster.description": "Indicador principal de todas las funciones de AgentOS; la admisión falla de forma segura cuando está desactivado.",
+  "field.featureG0.label": "Activar base G0",
+  "field.featureG0.description": "Activa las líneas rojas de seguridad, el libro de auditoría y la infraestructura de permisos.",
+  "field.featureG1.label": "Activar admisión G1 del universo",
+  "field.featureG1.description": "Activa el quinto preset de permisos Universo de Agentes y las verificaciones de admisión.",
+  "field.featureG2.label": "Activar adopción G2 de sesiones",
+  "field.featureG2.description": "Activa la adopción de sesiones, el runtime del agente principal y los sumideros de sandbox.",
+  "field.featureG3.label": "Activar red G3 y flota",
+  "field.featureG3.description": "Activa la red de tareas, las recompensas en créditos externos y la coordinación de flota.",
+  "field.maxConcurrentSandboxes.label": "Máximo de sandboxes simultáneos",
+  "field.maxConcurrentSandboxes.description": "Límite superior de sandboxes activos a la vez; se rechazan nuevos sandboxes al superarlo.",
+  "field.adoptionTimeoutMs.label": "Tiempo límite de confirmación de adopción (ms)",
+  "field.adoptionTimeoutMs.description": "Milisegundos máximos de espera para el puente del host y la restauración antes de revertir la adopción."
+}

@@ -9,6 +9,7 @@
  * registry, and removes the projection key on unload (HMR safety).
  */
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -220,3 +221,24 @@ it('keeps its own instance off the generated Settings pages', () => omitsGenerat
   await harness({ ctx, withPermission: false })
   return ctx.plugin(PermissionPresetService, {})
 }))
+
+describe('/permission live preset AGENTOS failure codes', () => {
+  it('formats coded refusals with [AGENTOS_*] prefix, leaves non-coded messages unchanged, and writes 0 permission events', async () => {
+    const { ctx, session } = await harness()
+    const { agent } = await agentFor(ctx, session)
+    ctx.permissionPresets.registerLivePreset({
+      value: 'agent-universe',
+      spec: { sandbox: 'workspace-write', approval: 'ask', name: '智能体宇宙' },
+      admit: () => { throw new HarnessError('Token 智能尚未人工确认', 'AGENTOS_TOKEN_UNCONFIGURED') },
+    })
+
+    const presetEventsBefore = session.snapshotEvents().filter(event => event.type === 'permission/preset').length
+    const refused = await ctx.commands.execute(agent, '/permission agent-universe', [], new AbortController().signal)
+    expect(refused?.result).toEqual({
+      kind: 'error',
+      text: '[AGENTOS_TOKEN_UNCONFIGURED] Token 智能尚未人工确认',
+    })
+    expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
+    expect(session.snapshotEvents().filter(event => event.type === 'permission/preset')).toHaveLength(presetEventsBefore)
+  })
+})

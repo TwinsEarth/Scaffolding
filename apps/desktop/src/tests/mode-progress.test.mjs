@@ -73,8 +73,8 @@ test('journal snapshot counts what actually happened, independent of the UI coun
 
 test('a throwing subscriber cannot break the mode change', async () => {
   const { controller } = makeController([DSH_HOST_ROW])
-  controller.subscribeProgress(() => { throw new Error('observer exploded') })
-  controller.subscribeProgress(() => { throw new Error('second observer exploded') })
+  controller.subscribeProgress(() => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('observer exploded') })
+  controller.subscribeProgress(() => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('second observer exploded') })
 
   const result = await controller.setMode('performance')
   assert.equal(result.ok, true)

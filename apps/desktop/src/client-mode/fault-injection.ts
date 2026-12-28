@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.4.7 fault-injection matrix. These are simulations of the failure classes;
@@ -38,7 +41,8 @@ export async function simulateFault(fault, handlers = {}) {
 export function describeFaultMatrix(results) {
   return FAULT_SCENARIOS.map((fault) => {
     const result = results?.find(item => item.fault === fault)
-    const label = result ? (result.ok ? '符合预期' : '不符合预期') : 'NOT_RUN'
+    let label = 'NOT_RUN'
+    if (result) label = result.ok ? '符合预期' : '不符合预期'
     return `${fault}: ${label}（模拟，非真实断电）`
   }).join('\n')
 }

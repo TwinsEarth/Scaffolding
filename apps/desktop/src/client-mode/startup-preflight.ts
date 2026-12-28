@@ -1,3 +1,5 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.5.5 startup preflight. Decisions are explainable and never execute a
@@ -15,7 +17,9 @@ export function evaluateStartupPreflight(input = {}) {
     otherCommitGB: input.otherCommitGB,
   })
   const verdict = evaluateBudgetRequest(input.requestedGB, budget)
-  const level = verdict.level === 'reject' ? 'hard-reject' : verdict.level === 'warn' ? 'soft-warn' : 'allow'
+  let level = 'allow'
+  if (verdict.level === 'reject') level = 'hard-reject'
+  else if (verdict.level === 'warn') level = 'soft-warn'
   return {
     level,
     code: verdict.code,
@@ -28,6 +32,8 @@ export function evaluateStartupPreflight(input = {}) {
 }
 
 export function describePreflight(result) {
-  const suffix = result.level === 'hard-reject' ? '拒绝启动' : result.level === 'soft-warn' ? '告警但允许' : '允许'
+  let suffix = '允许'
+  if (result.level === 'hard-reject') suffix = '拒绝启动'
+  else if (result.level === 'soft-warn') suffix = '告警但允许'
   return `${suffix}：${result.message}（不自动切模式/改堆/冻结）`
 }

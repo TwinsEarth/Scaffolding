@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.2.9 platform matrix closure. Every cell is either backed by evidence or
@@ -53,7 +56,9 @@ export function evaluateMatrix(evidence) {
 export function renderMatrix(result) {
   const lines = ['| OS | 拓扑 | 权限 | 结论 | 证据 |', '|---|---|---|---|---|']
   for (const cell of result.cells) {
-    const label = cell.status === 'pass' ? 'PASS' : cell.status === 'fail' ? 'FAIL' : 'NOT_RUN'
+    let label = 'NOT_RUN'
+    if (cell.status === 'pass') label = 'PASS'
+    else if (cell.status === 'fail') label = 'FAIL'
     lines.push(`| ${cell.os} | ${cell.topology} | ${cell.admin ? '管理员' : '非管理员'} | ${label} | ${cell.evidence ?? '—'} |`)
   }
   if (result.missing.length > 0) lines.push(`\n缺口：${result.missing.length} 格未执行`)

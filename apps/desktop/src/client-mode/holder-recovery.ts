@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.4.3 Broker / Freeze Session Holder crash recovery. A closed Win11 handle

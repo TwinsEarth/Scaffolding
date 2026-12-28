@@ -1,3 +1,5 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unnecessary-type-conversion, typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.6.5 launcher contract: one mode entry for both platforms. CLI wins over
@@ -25,7 +27,9 @@ export function parseLauncherInvocation(argv: string[] = [], env: Record<string,
   if (fromCli.length > 1) return { ok: false, code: 'conflicting-mode-arguments' }
   const cliMode = fromCli[0] ?? null
   const envMode = env.JIAOSHOUJIA_MODE === undefined ? null : String(env.JIAOSHOUJIA_MODE)
-  const source = cliMode !== null ? 'cli' : envMode !== null ? 'env' : 'default'
+  let source = 'default'
+  if (cliMode !== null) source = 'cli'
+  else if (envMode !== null) source = 'env'
   const raw = cliMode ?? envMode ?? 'standard'
   const mode = raw.trim().toLowerCase()
   if (!LAUNCHER_MODES.includes(mode)) return { ok: false, code: 'unknown-mode', raw }

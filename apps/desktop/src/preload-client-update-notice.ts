@@ -8,6 +8,7 @@
  */
 
 import { ipcRenderer } from 'electron'
+import { compareClientVersions } from './client-version.ts'
 import { DESKTOP_IPC } from './ipc.ts'
 
 interface ReleaseView {
@@ -18,24 +19,9 @@ interface ReleaseView {
 
 interface UpdateSnapshot {
   readonly currentVersion: string
+  readonly channel?: 'stable' | 'develop' | 'nightly'
   readonly latest?: ReleaseView
   readonly releases: readonly ReleaseView[]
-}
-
-function parts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version)
-  return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
-}
-
-function newer(left: string, right: string): boolean {
-  const a = parts(left)
-  const b = parts(right)
-  if (a === undefined || b === undefined) return false
-  for (let index = 0; index < 3; index++) {
-    const difference = (a[index] ?? 0) - (b[index] ?? 0)
-    if (difference !== 0) return difference > 0
-  }
-  return false
 }
 
 function openSettings(): void {
@@ -84,7 +70,8 @@ export function installClientUpdateNotice(): void {
   host.append(title, detail, actions)
 
   const mount = (): void => { if (!host.isConnected) document.body.append(host) }
-  if (document.body === null) document.addEventListener('DOMContentLoaded', mount, { once: true })
+  const initialBody = (): HTMLElement | null => document.body
+  if (initialBody() === null) document.addEventListener('DOMContentLoaded', mount, { once: true })
   else mount()
 
   later.addEventListener('click', () => { host.hidden = true })
@@ -95,7 +82,8 @@ export function installClientUpdateNotice(): void {
     try {
       const snapshot = await ipcRenderer.invoke(DESKTOP_IPC.clientUpdatesList) as UpdateSnapshot
       const latest = snapshot.latest
-      if (latest === undefined || !newer(latest.version, snapshot.currentVersion)) return
+      // The list already follows the selected update channel (stable or Beta), so any newer listed release is offered.
+      if (latest === undefined || compareClientVersions(latest.version, snapshot.currentVersion) <= 0) return
       if (dismissedVersion === latest.version) return
       label.textContent = chinese ? `发现新版本 v${latest.version}` : `Version v${latest.version} available`
       detail.textContent = chinese
@@ -103,8 +91,9 @@ export function installClientUpdateNotice(): void {
         : `You have v${snapshot.currentVersion}. Update from GitHub or the Seoul mirror.`
       host.hidden = false
       later.onclick = () => { dismissedVersion = latest.version; host.hidden = true }
-    } catch {
-      // The settings row owns load errors; the passive notice stays silent.
+    } catch (_noticeLoadFailed) {
+      // The settings row owns load errors; keep the passive notice hidden.
+      host.hidden = true
     }
   }
   void refresh()

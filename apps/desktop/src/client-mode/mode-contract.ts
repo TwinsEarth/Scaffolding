@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-misused-spread, typescript/no-unnecessary-boolean-literal-compare -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unnecessary-condition, typescript/no-unnecessary-type-assertion -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
@@ -316,10 +319,11 @@ export function acceptedEnvelope(input: {
   queued?: boolean
   position?: number
 }): AcceptedEnvelope {
-  if (!input.operationId) throw new Error('operationId-required')
-  if (!input.requestId) throw new Error('requestId-required')
-  if (!isModeId(input.mode)) throw new Error('invalid-mode')
-  const envelope: Record<string, unknown> = {
+  if (!input.operationId) throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('operationId-required')
+  if (!input.requestId) throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('requestId-required')
+  if (!isModeId(input.mode)) throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('invalid-mode')
+  const queued = input.queued === true
+  return Object.freeze({
     ok: true,
     accepted: true,
     contractVersion: MODE_CONTRACT_VERSION,
@@ -327,12 +331,8 @@ export function acceptedEnvelope(input: {
     requestId: input.requestId,
     mode: input.mode,
     phase: 'applying',
-  }
-  if (input.queued === true) {
-    envelope.queued = true
-    envelope.position = Math.max(1, Math.floor(Number(input.position) || 1))
-  }
-  return Object.freeze(envelope) as unknown as AcceptedEnvelope
+    ...(queued ? { queued: true, position: Math.max(1, Math.floor(Number(input.position) || 1)) } : {}),
+  })
 }
 
 export interface ProgressEnvelope {

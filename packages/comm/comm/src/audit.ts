@@ -10,19 +10,20 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { CommJsonObject, CommJsonValue } from './types.ts'
+import type { CommJsonObject } from './types.ts'
 
 /** Hash preceding the first audit entry. */
 export const AUDIT_GENESIS_HASH = '0'.repeat(64)
 
 /** Canonical JSON: object keys sorted recursively, arrays preserved in order. */
-export function canonicalJson(value: CommJsonValue): string {
+export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item)).join(',')}]`
-  const keys = Object.keys(value).sort()
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record).sort()
   const parts: string[] = []
   for (const key of keys) {
-    const entry = value[key]
+    const entry = record[key]
     if (entry === undefined) continue
     parts.push(`${JSON.stringify(key)}:${canonicalJson(entry)}`)
   }

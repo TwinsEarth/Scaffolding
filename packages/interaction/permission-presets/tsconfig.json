@@ -12,6 +12,9 @@
       "path": "../../util/brand"
     },
     {
+      "path": "../../util/error"
+    },
+    {
       "path": "../../../vendor/cosmokit"
     },
     {

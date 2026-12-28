@@ -1,19 +1,8 @@
 /**
- * Permission preset plugin, browser half — a popupSelect DECORATION hung on
- * the host `/permission` command: one flat list of presets, current value
- * marked active, a pick executes the switch. One process catalog directory is
- * shared with the composer slot; Session projection carries current value
- * only. The decoration owns only the
- * bare invocation; the host command keeps its catalog row, the argued path
- * (`/permission <preset>` still switches directly), and the lifecycle
- * logging. Options read the process catalog and the active mark reads the
- * session's `permissions` projection; a
- * pick submits the `/permission <preset>` command line, so both surfaces
- * write through one path and the pushed projection frame is the one
- * confirmation. The Full access row carries the same explicit risk gate as
- * the composer chip; the shared popup shell owns the modal mechanics.
- * The General-settings row separately writes the default preset for sessions
- * created later through the host Settings API.
+ * Handles bare /permission and shares the composer's catalog and full-access confirmation. Submit through
+ * the Host command and treat the Session projection as confirmation. Settings changes the default for
+ * future Sessions only.
+ * @see [The picker](../../README.md#the-picker)
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -32,21 +21,29 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // Type-only: pulls the ctx.remote merge and the forwarded-event key face
 // (the settings invalidation rides the allowlist) into this program.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type { CommandUiContract, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
-import type { ClientSessionContext } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+import type { SelectOption } from '@deepseek-ai/dsh-client-commands/client'
+import type { ClientSessionContext } from '@deepseek-ai/dsh-client-input-trigger/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { PermissionCatalogDirectory } from './catalog.ts'
 import { PermissionSelect } from './PermissionSelect.tsx'
 import type { PermissionSelectInjected } from './PermissionSelect.tsx'
 import { PermissionRow } from './PermissionRow.tsx'
 import type { PermissionRowInjected } from './PermissionRow.tsx'
+import { MeshApprovalRow } from './MeshApprovalPanel.tsx'
+import type { MeshApprovalPanelInjected } from './MeshApprovalPanel.tsx'
 import {
   accessEn, accessJa, accessEs, accessFr, accessDe, accessRu, accessPt, accessZh, en, ja, es, fr, de, ru, pt, PERMISSION_ACCESS_NS, zh,
 } from './locales.ts'
 import {
-  AUTO_REVIEW_PRESET, displayPermissionPreset, FULL_ACCESS_PRESET,
+  displayPresetAccessLabel, orderCurrentSessionOptions, presetAccessBadge,
+  presetAccessDescription, presetConfirmationCopy,
 } from './presentation.ts'
+import type { PresetSwitchOutcome } from './presentation.ts'
 import { PermissionPresetSettingsController } from './settings-store.ts'
+import {
+  confirmTokenPolicy as confirmHostTokenPolicy,
+  loadTokenPolicy as loadHostTokenPolicy,
+} from './token-policy.ts'
 
 export type { PermissionRowInjected, PermissionRowProps } from './PermissionRow.tsx'
 export type { PermissionCatalogState } from './catalog.ts'
@@ -58,7 +55,7 @@ export type {
 /** Required services (cordis fiber inject). */
 export const inject = [
   'commandUi', 'connection', 'sessions', 'slots', 'locale', 'remote',
-  'remote.permissionPresets', 'remote.settings',
+  'remote:permissionPresets', 'remote:settings', 'remote:commands',
   'configForms', 'settingsSchema',
 ]
 
@@ -80,30 +77,22 @@ function optionsOf(
   currentValue: string,
   t: TranslateNS<typeof PERMISSION_ACCESS_NS>,
 ): SelectOption[] {
-  return catalog.options
-    .map(option => ({
+  return orderCurrentSessionOptions(catalog.options).map((option) => {
+    const badge = presetAccessBadge(option.value, t)
+    const detail = presetAccessDescription(option.value, option.description, t)
+    const confirmation = presetConfirmationCopy(option.value, t)
+    return {
       id: option.value,
-      label: option.value === AUTO_REVIEW_PRESET
-        ? t('auto.label')
-        : displayPermissionPreset(option.value, option.name, t),
-      ...(option.value === AUTO_REVIEW_PRESET ? { badge: t('auto.badge') } : {}),
-      ...(option.value === AUTO_REVIEW_PRESET
-        ? { detail: t('auto.description') }
-        : option.description !== undefined ? { detail: option.description } : {}),
+      label: displayPresetAccessLabel(option.value, option.name, t),
+      ...(badge !== undefined ? { badge } : {}),
+      ...(detail !== undefined ? { detail } : {}),
       ...(option.value === currentValue ? { active: true } : {}),
-      ...(option.value === FULL_ACCESS_PRESET || option.value === AUTO_REVIEW_PRESET
-        ? {
-          confirmation: {
-            title: t(option.value === AUTO_REVIEW_PRESET ? 'auto.confirm.title' : 'confirm.title'),
-            description: t(option.value === AUTO_REVIEW_PRESET ? 'auto.confirm.description' : 'confirm.description'),
-            acknowledgeLabel: t(option.value === AUTO_REVIEW_PRESET ? 'auto.confirm.acknowledge' : 'confirm.acknowledge'),
-            cancelLabel: t('confirm.cancel'),
-            confirmLabel: t(option.value === AUTO_REVIEW_PRESET ? 'auto.confirm.enable' : 'confirm.enable'),
-          },
-        }
-        : {}),
-    }))
+      ...(confirmation !== undefined ? { confirmation } : {}),
+    }
+  })
 }
+
+const AGENTOS_FAILURE_TEXT = /^\[(AGENTOS_[A-Z0-9_]+)\]\s+([\s\S]*)$/u
 
 /**
  * Client plugin body: register the /permission popup picker over the
@@ -111,7 +100,7 @@ function optionsOf(
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
-  const command = ctx.get('commandUi') as CommandUiContract
+  const command = ctx.commandUi
   const sessions = ctx.sessions
   const accessDictionaries = {
     zh: accessZh,
@@ -130,15 +119,36 @@ export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(PERMISSION_ACCESS_NS)
   const sessionFor = (session: ClientSessionContext): SessionFace | undefined =>
     sessions.binding(session.sessionId)?.session
-  const submit = async (sessionId: SessionId, preset: string): Promise<boolean> => {
+  const runSwitch = async (sessionId: SessionId, preset: string): Promise<PresetSwitchOutcome> => {
     const live = sessions.binding(sessionId)?.session
-    if (live === undefined) throw new Error('this session is not materialized yet')
-    const result = await live.command(`/permission ${preset}`)
-    if (!result.ok) {
-      throw new Error(`permission switch failed: ${result.error.code}: ${result.error.message}`)
+    if (live === undefined) {
+      return { ok: false, code: 'SESSION_UNMATERIALIZED', message: 'this session is not materialized yet' }
     }
-    if (!result.value.matched) throw new Error('the host offers no /permission command')
-    return true
+    // Execute through the same command Remote used by Session.command, but keep
+    // the settled CommandExecution so `kind: 'error'` and its AGENTOS_* machine
+    // code reach precheck guidance instead of being flattened to `matched: true`.
+    const result = await ctx.remote.commands.execute(sessionId, `/permission ${preset}`, [])
+    if (!result.ok) {
+      return { ok: false, code: result.error.code, message: `permission switch failed: ${result.error.code}: ${result.error.message}` }
+    }
+    if (result.value === undefined) {
+      return { ok: false, code: 'PERMISSION_COMMAND_MISSING', message: 'the host offers no /permission command' }
+    }
+    if (result.value.result.kind === 'error') {
+      const match = AGENTOS_FAILURE_TEXT.exec(result.value.result.text)
+      const code = match?.[1]
+      const message = match?.[2]
+      if (code !== undefined && message !== undefined) return { ok: false, code, message }
+      return { ok: false, code: 'PERMISSION_SWITCH_FAILED', message: result.value.result.text }
+    }
+    return { ok: true }
+  }
+  const submit = async (sessionId: SessionId, preset: string): Promise<boolean> => {
+    const outcome = await runSwitch(sessionId, preset)
+    if (outcome.ok) return true
+    const codePart = outcome.code === undefined ? '' : `[${outcome.code}] `
+    const text = `${codePart}${outcome.message ?? 'permission switch failed'}`
+    throw /* plain-error: popup shell renders command refusal messages through PopupState.error. */ new Error(text)
   }
 
   const catalog = new PermissionCatalogDirectory(ctx)
@@ -174,12 +184,23 @@ export function apply(ctx: ClientContext): void {
     inject: injected,
   }, PermissionRow))
 
+  ctx.slots.inject('settings.general.group.display.item', () => ctx.slots.register({
+    name: 'settings.general.group.display.item',
+    id: 'mesh-approvals',
+    order: 10,
+    locale: 'settings.permission',
+    inject: (): MeshApprovalPanelInjected => ({}),
+  }, MeshApprovalRow))
+
   ctx.slots.inject('conversation.input.permission', () => ctx.slots.register({
     name: 'conversation.input.permission',
     locale: PERMISSION_ACCESS_NS,
     inject: (sessionId: SessionId): PermissionSelectInjected => ({
       hooks: { permissionCatalog: catalog.store },
       select: preset => submit(sessionId, preset),
+      selectDetailed: preset => runSwitch(sessionId, preset),
+      loadTokenPolicy: () => loadHostTokenPolicy(),
+      confirmTokenPolicy: patch => confirmHostTokenPolicy(patch),
     }),
   }, PermissionSelect))
 

@@ -1,0 +1,20 @@
+{
+  "meta.title": "智能体宇宙（AgentOS）",
+  "meta.description": "智能体宇宙的宿主权限、Token 智能预算、策略门禁与任务网络治理。",
+  "field.dataDir.label": "数据目录",
+  "field.dataDir.description": "存储审计账本、Token 策略账本与宇宙状态的数据目录；留空时按宿主目录隔离。",
+  "field.featureMaster.label": "启用 AgentOS 主开关",
+  "field.featureMaster.description": "控制全部 AgentOS 能力的总 feature flag；关闭时所有宇宙准入拒绝。",
+  "field.featureG0.label": "开启 G0 基座能力",
+  "field.featureG0.description": "开启安全红线、审计账本与权限预设基础设施。",
+  "field.featureG1.label": "开启 G1 宇宙准入",
+  "field.featureG1.description": "开启第五权限预设「智能体宇宙」与会话准入校验。",
+  "field.featureG2.label": "开启 G2 会话接管",
+  "field.featureG2.description": "开启会话接管、主 Agent 运行时与沙箱下沉能力。",
+  "field.featureG3.label": "开启 G3 网络与编队",
+  "field.featureG3.description": "开启任务网络、外部积分悬赏与联合舰队协同能力。",
+  "field.maxConcurrentSandboxes.label": "最大并发沙箱数",
+  "field.maxConcurrentSandboxes.description": "同时处于活跃状态的沙箱实例上限，超过上限时拒绝新建。",
+  "field.adoptionTimeoutMs.label": "接管确认超时（毫秒）",
+  "field.adoptionTimeoutMs.description": "会话进入宇宙等待宿主桥接与恢复校验的最长毫秒数，超时后回滚为未接管。"
+}

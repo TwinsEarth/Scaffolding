@@ -1,0 +1,55 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentos/agentos-teamagent/README.md
+/:
+  en: 9462261041a16b40
+  zh: 42a48a2de67bdfae
+/deepseek-ai-dsh-agentos-teamagent:
+  en: fc5424751f5ba9ca
+  zh: f62c100aafb181eb
+/deepseek-ai-dsh-agentos-teamagent/summary:
+  en: 7436b1f9b3beac79
+  zh: 3a2284ebeea6dabb
+/deepseek-ai-dsh-agentos-teamagent/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-agentos-teamagent/use-this-package:
+  en: b3d7dc7aaba6286c
+  zh: 341029c147626276
+/deepseek-ai-dsh-agentos-teamagent/use-this-package/when-to-choose-it:
+  en: 4f1eb09ff0fc4007
+  zh: 71c5aeab67ac456c
+/deepseek-ai-dsh-agentos-teamagent/use-this-package/key-exports:
+  en: f0edb21996bea4bc
+  zh: 1d8b53ba3acd2a74
+/deepseek-ai-dsh-agentos-teamagent/understand-the-implementation:
+  en: 1fc69e031e8e2db0
+  zh: a7b698dd9dcb890b
+/deepseek-ai-dsh-agentos-teamagent/understand-the-implementation/source-map:
+  en: 15b419da39c97303
+  zh: 905ca22331a3ccb8
+/deepseek-ai-dsh-agentos-teamagent/further-exploration:
+  en: c37690350872230c
+  zh: 83000eee18c4e49f
+/deepseek-ai-dsh-agentos-teamagent/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-agentos-teamagent/model-experience/role-instructions-and-gathered-artifacts:
+  en: 141739a15b567eab
+  zh: 6fdf94ab10a7895b
+/deepseek-ai-dsh-agentos-teamagent/model-experience/role-instructions-and-gathered-artifacts/what-the-model-sees:
+  en: 5ff7fb49f4c29b8a
+  zh: d5858e8d9e489e28
+/deepseek-ai-dsh-agentos-teamagent/model-experience/role-instructions-and-gathered-artifacts/token-effect:
+  en: 9155ee98501e1ce3
+  zh: f3d7d280d4ed5ed2
+/deepseek-ai-dsh-agentos-teamagent/model-experience/role-instructions-and-gathered-artifacts/kv-cache-effect:
+  en: 0452de35ae1c33c4
+  zh: cf8ce85037027db8
+/deepseek-ai-dsh-agentos-teamagent/known-limitations-and-deferred-work:
+  en: 0e6bccec4f51a812
+  zh: a4b89314b00e70a0
+/deepseek-ai-dsh-agentos-teamagent/known-limitations-and-deferred-work/dev-note:
+  en: d7eba8fc6541f804
+  zh: 123d7f91ab6e1d3f

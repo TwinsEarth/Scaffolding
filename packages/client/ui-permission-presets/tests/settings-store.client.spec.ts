@@ -245,3 +245,20 @@ it('waits for the catalog, follows catalog changes, and contains invalid default
   expect(failed.store.getSnapshot()).toMatchObject({ status: 'error', error: 'catalog unavailable' })
   failed.dispose()
 })
+
+describe('Agent Universe default permission exclusion', () => {
+  it('never lists agent-universe in default permission dropdown even if host leaks it into defaultOptions', () => {
+    const polluted = {
+      ...catalog,
+      defaultPreset: 'workspace-write',
+      defaultOptions: [
+        { value: 'workspace-write', name: 'workspace-write' },
+        { value: 'agent-universe', name: 'agent-universe' },
+        { value: 'read-only', name: 'read-only' },
+      ],
+    }
+    const out = permissionDefaultOf(view('workspace-write'), polluted)
+    expect(out.currentValue).toBe('workspace-write')
+    expect(out.options.map(option => option.id)).toEqual(['workspace-write', 'read-only'])
+  })
+})

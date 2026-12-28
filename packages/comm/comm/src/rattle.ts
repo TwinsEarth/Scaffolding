@@ -10,7 +10,7 @@
  *
  * @module @deepseek-ai/dsh-comm/rattle
  */
-
+/* oxlint-disable typescript/no-unnecessary-condition -- Rattle config, cache and requests are runtime-validated. */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
@@ -25,7 +25,7 @@ import {
   type RattleEnvironment,
   type RattleProofBundle,
 } from './proof-gate.ts'
-import { PROOF_PROTOCOL_ID, type CommJsonObject, type CommJsonValue } from './types.ts'
+import { PROOF_PROTOCOL_ID, type CommJsonObject } from './types.ts'
 
 /** One executable command used by the Rattle toolchain. */
 export interface RattleCommandSpec {
@@ -41,8 +41,11 @@ export interface RattleCommandSpec {
 
 /** Configuration for {@link RattleVerifier}. */
 export interface RattleConfig {
+  /** Command override for the Rattle compiler/prover executable. */
   rattle?: RattleCommandSpec
+  /** Command override for the AnTT obligation checker executable. */
   antt?: RattleCommandSpec
+  /** Command override for the x86-model analyzer executable. */
   x86Model?: RattleCommandSpec
   /** Explicit x86-64 Linux worker assumptions; required for proof bundles. */
   environment?: RattleEnvironment
@@ -337,7 +340,7 @@ export class RattleVerifier {
     let canonical = absolute
     try {
       canonical = realpathSync(absolute)
-    } catch {
+    } catch (_realpathFailed) {
       // Non-existent targets still need a lexical containment check.
     }
     const allowed = this.allowedRoots.some(root => isWithin(pathCaseKey(root), pathCaseKey(canonical)))
@@ -362,8 +365,11 @@ export class RattleVerifier {
         signal,
       }).then((outcome) => {
         if (outcome.exitCode !== 0 || outcome.timedOut || outcome.aborted) {
+          const detail = outcome.output.trim().split(/\r?\n/).filter(item => item.length > 0).slice(-3).join(' | ')
+          const reason = outcome.timedOut ? 'timed out' : outcome.aborted ? 'aborted' : detail === '' ? 'no probe output' : detail
           throw new CommError(COMM_ERROR_CODES.RATTLE_TOOLCHAIN_UNAVAILABLE,
-            `${spec.bin} version probe failed (exit=${String(outcome.exitCode)})`, { tool: kind, output: outcome.output.slice(-2048) })
+            `${spec.bin} version probe failed (exit=${String(outcome.exitCode)}): ${reason}. Check comm.rattle.commands.${kind}.bin/version or install ${spec.bin} on PATH.`,
+            { tool: kind, output: outcome.output.slice(-2048) })
         }
         const line = outcome.output.split(/\r?\n/).map(item => item.trim()).find(item => item.length > 0)
         if (line === undefined) {
@@ -415,10 +421,12 @@ export class RattleVerifier {
     const outcome = await this.run('rattle', args, { signal: request.signal })
     const isAborted = outcome.aborted
     const ok = !isAborted && !outcome.timedOut && outcome.exitCode === 0
-    const status: RattleCompileResult['status'] = !ok ? 'failed' : mode === 'unproved' ? 'unproved' : 'proved'
-    const obligationStatus: ProofObligation['status'] = status === 'proved'
-      ? 'proved'
-      : status === 'unproved' ? 'open' : 'failed'
+    let status: RattleCompileResult['status'] = 'proved'
+    if (!ok) status = 'failed'
+    else if (mode === 'unproved') status = 'unproved'
+    let obligationStatus: ProofObligation['status'] = 'failed'
+    if (status === 'proved') obligationStatus = 'proved'
+    else if (status === 'unproved') obligationStatus = 'open'
     const result: RattleCompileResult = {
       ok,
       mode,
@@ -614,7 +622,7 @@ export class RattleVerifier {
       requireX86Model: this.requireX86Model,
       expectedEnvironment: environment,
     })
-    const bundleHash = hashProofBundle(bundle as unknown as CommJsonValue)
+    const bundleHash = hashProofBundle(bundle)
     this.audit?.({
       type: 'rattle.gate',
       outcome: gate.allowed ? 'passed' : 'failed',
@@ -735,10 +743,7 @@ export class RattleVerifier {
         resolvePromise({ exitCode, signal: exitSignal, timedOut, aborted, output, truncated })
       }
       child.on('error', (error) => {
-        append(`${output.length === 0 ? '' : '\n'}${spec.bin}: ${error.message}`)
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'EACCES') {
-          this.versions.delete(`${kind}\u0000${spec.bin}`)
-        }
+        append(`${output.length === 0 ? '' : '\n'}failed to spawn ${spec.bin}: ${error.message}`)
         finish(null, null)
       })
       child.on('close', (code, exitSignal) => { finish(code, exitSignal) })
@@ -753,7 +758,7 @@ export class RattleVerifier {
     toolVersion: string
   }): RattleCompileResult | undefined {
     if (key.mode !== 'proved') return undefined
-    const file = join(dir, `${sha256Hex(canonicalJson(key as unknown as CommJsonValue))}.json`)
+    const file = join(dir, `${sha256Hex(canonicalJson(key))}.json`)
     if (!existsSync(file)) return undefined
     try {
       const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
@@ -787,10 +792,10 @@ export class RattleVerifier {
       obligations: result.obligations.map(item => ({ id: item.id, statement: item.statement })),
       toolVersion: result.toolVersion,
     }
-    const file = join(dir, `${sha256Hex(canonicalJson(key as unknown as CommJsonValue))}.json`)
+    const file = join(dir, `${sha256Hex(canonicalJson(key))}.json`)
     try {
       writeFileSync(file, JSON.stringify({ ...result, output: result.output.slice(-4096), cacheHit: false }), 'utf8')
-    } catch {
+    } catch (_cacheWriteFailed) {
       // Cache write failure is non-fatal; the verified result is still returned.
     }
   }

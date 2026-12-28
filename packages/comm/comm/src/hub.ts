@@ -209,7 +209,7 @@ export class CommHub {
       depth,
       registeredAt: new Date(this.now()).toISOString(),
       ...(resolvedParentId === undefined ? {} : { parentId: resolvedParentId }),
-      ...(name === undefined ? {} : { name: name as string }),
+      ...(name === undefined ? {} : { name: name }),
       ...(tags === undefined ? {} : { tags: [...tags as string[]] }),
     }
     this.peers.set(peerId, peer)
@@ -238,7 +238,8 @@ export class CommHub {
   /** Return a copy of one registered peer, or undefined when absent. */
   getPeer(peerId: string): CommPeer | undefined {
     const peer = this.peers.get(peerId)
-    return peer === undefined ? undefined : { ...peer, ...(peer.tags === undefined ? {} : { tags: [...peer.tags] }) }
+    if (peer === undefined) return undefined
+    return peer.tags === undefined ? { ...peer } : { ...peer, tags: [...peer.tags] }
   }
 
   /** Return registered peers in registration order, optionally filtered by tree. */
@@ -375,7 +376,12 @@ export class CommHub {
   }
 
   /** Send the correlated response for one received request envelope. */
-  respond(responderPeerId: string, requestEnvelope: CommEnvelope, response: CommResponseInput, options: { id?: string } = {}): CommDeliveryReceipt {
+  respond(
+    responderPeerId: string,
+    requestEnvelope: CommEnvelope,
+    response: CommResponseInput,
+    options: { id?: string } = {},
+  ): CommDeliveryReceipt {
     if (requestEnvelope.kind !== 'request') {
       throw new CommError(COMM_ERROR_CODES.INVALID_ENVELOPE, 'respond requires a request envelope')
     }
@@ -409,7 +415,7 @@ export class CommHub {
   private deliver(input: CommEnvelopeInput): CommDeliveryReceipt {
     if (this.disposed) throw new CommError(COMM_ERROR_CODES.SHUTDOWN, 'communication hub is shut down')
     if (!isPlainObject(input)) throw new CommError(COMM_ERROR_CODES.INVALID_ENVELOPE, 'envelope input must be an object')
-    const rawFrom: unknown = (input as unknown as Record<string, unknown>).from
+    const rawFrom: unknown = (input as { from?: unknown }).from
     if (!isPlainObject(rawFrom) || typeof rawFrom.peerId !== 'string') {
       throw new CommError(COMM_ERROR_CODES.INVALID_ENVELOPE, 'from.peerId is required')
     }

@@ -1,16 +1,7 @@
 /**
- * User-facing permission presets over the independent sandbox-mode and
- * approval-policy knobs. A switch records the selected preset, then writes
- * changed knobs through their canonical setters. Execution, prompt narration,
- * and replay keep reading their knob folds. The preset event preserves user
- * intent when two presets share a bundle. The Auto review integration may
- * publish one fixed, current-session-only preset with a synchronous admission
- * check; settings defaults remain limited to the configured table. The read
- * side exposes a process catalog plus the current-value-only `permissions`
- * Session projection; the write side ships as the `/permission` command and
- * the `set` Remote, whose Session resource the session controller's resolver
- * names from `request.sessionId`.
- *
+ * Records preset intent even when two presets share settings. Write changed sandbox and approval values
+ * through their own setters. Session-only presets cannot become defaults.
+ * @see [Write path](../README.md#write-path)
  * @module dsh-permission-presets
  */
 import type {} from '@deepseek-ai/dsh-settings'
@@ -20,6 +11,7 @@ import type { Volatile } from '@deepseek-ai/cordis'
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
 import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
@@ -72,6 +64,27 @@ export interface PresetSpec {
   name?: string
   /** One user-facing sentence on what the preset means; omitted when not configured. */
   description?: string
+}
+
+/**
+ * A non-configured live preset contributed at runtime (for example AgentOS's
+ * `agent-universe`). Admission runs synchronously before any permission event
+ * is appended; a throwing `admit` or `onRestore` aborts the switch or session
+ * creation with zero permission writes (never a silent downgrade).
+ */
+export interface LivePresetContribution {
+  /** Stable machine preset value (reserved `auto` and `custom` are not allowed here). */
+  value: string
+  /** Sandbox/approval bundle plus client label and description. */
+  spec: PresetSpec
+  /** Synchronous admission gate run before selection or restore writes; throw to refuse. */
+  admit(session: Session): void
+  /** Invoked after a successful switch into this preset from a different preset. */
+  onSelect?(session: Session): void
+  /** Invoked during session creation/restore for a stored live preset selection. */
+  onRestore?(session: Session): void
+  /** Invoked when an active switch moves away from this live preset to another preset. */
+  onLeave?(session: Session): void
 }
 
 /**
@@ -180,13 +193,26 @@ export interface Config {
  * @param error - the thrown value from the preset application.
  * @returns the actionable message, joined when several listeners failed.
  */
+/**
+ * Render one Error with its `AGENTOS_*` machine code prefix preserved, so clients
+ * can route precheck guidance by code instead of parsing localized prose.
+ * @param error - failure thrown by preset admission or application.
+ * @returns localized message prefixed with `[CODE]` for AgentOS errors.
+ */
+function failureText(error: Error): string {
+  if ('code' in error && typeof error.code === 'string' && error.code.startsWith('AGENTOS_')) {
+    return `[${error.code}] ${error.message}`
+  }
+  return error.message
+}
+
 function failureMessage(error: unknown): string {
   if (error instanceof AggregateError) {
     /* v8 ignore next -- listener failures are Error instances */
-    return error.errors.map(member => member instanceof Error ? member.message : String(member)).join('; ')
+    return error.errors.map(member => member instanceof Error ? failureText(member) : String(member)).join('; ')
   }
   /* v8 ignore next -- the setters and the log append only throw Error subclasses */
-  return error instanceof Error ? error.message : String(error)
+  return error instanceof Error ? failureText(error) : String(error)
 }
 
 /**
@@ -220,6 +246,7 @@ export class PermissionPresetService extends TypertRemoteService {
 
   private readonly presets: Record<string, PresetSpec>
   private autoAdmit: (() => void) | undefined
+  private readonly livePresets = new Map<string, LivePresetContribution>()
   private defaultSettings: () => PermissionSettings
 
   private permissionProjectionHandle: ProjectionHandle<PermissionProjectionState> | undefined
@@ -308,11 +335,15 @@ export class PermissionPresetService extends TypertRemoteService {
 
   /**
    * The advertised preset names: configured entries in declaration order,
-   * followed by Auto while its integration is live.
+   * followed by Auto while its integration is live, then registered live presets.
    * @returns every switchable preset name.
    */
   get names(): readonly string[] {
-    return [...Object.keys(this.presets), ...(this.autoAdmit === undefined ? [] : [AUTO_PRESET])]
+    return [
+      ...Object.keys(this.presets),
+      ...(this.autoAdmit === undefined ? [] : [AUTO_PRESET]),
+      ...this.livePresets.keys(),
+    ]
   }
 
   /**
@@ -409,6 +440,38 @@ export class PermissionPresetService extends TypertRemoteService {
   }
 
   /**
+   * Publish a non-Auto live preset (such as `agent-universe`) for the calling
+   * integration's effect lifetime. Settings defaults remain restricted to the
+   * configured table; live presets are always opt-in per session.
+   * @param contribution - live preset specification and admission hooks.
+   * @returns the async effect disposer that removes the live preset.
+   * @throws {HarnessError} when the value is reserved, collides with a configured preset, or is invalid.
+   */
+  registerLivePreset(contribution: LivePresetContribution): () => Promise<void> {
+    const value = contribution.value
+    if (value === CUSTOM_PRESET || value === AUTO_PRESET || value.trim() === '') {
+      throw new HarnessError(`permission: live preset value "${value}" is reserved or empty`, 'PERMISSION_LIVE_PRESET_INVALID')
+    }
+    if (Object.hasOwn(this.presets, value)) {
+      throw new HarnessError(`permission: live preset "${value}" collides with a configured preset`, 'PERMISSION_LIVE_PRESET_COLLISION')
+    }
+    if (!SANDBOX_MODES.includes(contribution.spec.sandbox) || !APPROVAL_POLICIES.includes(contribution.spec.approval)) {
+      throw new HarnessError(`permission: live preset "${value}" has an invalid sandbox or approval knob`, 'PERMISSION_LIVE_PRESET_INVALID')
+    }
+    return this.ctx.effect(() => {
+      if (this.livePresets.has(value)) {
+        throw new HarnessError(`permission: live preset "${value}" is already registered`, 'PERMISSION_LIVE_PRESET_DUPLICATE')
+      }
+      this.livePresets.set(value, contribution)
+      this.emitCatalogChanged()
+      return () => {
+        this.livePresets.delete(value)
+        this.emitCatalogChanged()
+      }
+    }, 'permissionPresets.registerLivePreset()')
+  }
+
+  /**
    * The preset currently selected as the default for future sessions.
    * @returns the resolved settings value, or the composition default without
    * a mounted settings provider.
@@ -497,6 +560,11 @@ export class PermissionPresetService extends TypertRemoteService {
     const spec = this.resolve(name)
     if (name === AUTO_PRESET) this.autoAdmit?.()
     const current = this.current(session)
+    const targetLive = this.livePresets.get(name)
+    if (targetLive !== undefined) {
+      targetLive.admit(session)
+      if (current === name) return
+    }
     const knobs = this.permissionState(session)
     const updateKnobs = (): void => {
       if (spec.sandbox !== (knobs.sandbox ?? this.ctx.shell.sandboxMode)) {
@@ -508,6 +576,13 @@ export class PermissionPresetService extends TypertRemoteService {
     }
     if (current !== name) session.append('permission/preset', { preset: name })
     updateKnobs()
+    const previousLive = this.livePresets.get(current)
+    if (previousLive !== undefined && previousLive !== targetLive) {
+      previousLive.onLeave?.(session)
+    }
+    if (targetLive !== undefined) {
+      targetLive.onSelect?.(session)
+    }
   }
 
   /**
@@ -527,6 +602,11 @@ export class PermissionPresetService extends TypertRemoteService {
         throw new Error('permission: cannot restore preset "auto" without its active integration')
       }
       this.autoAdmit()
+    }
+    const restoredLive = preset === null ? undefined : this.livePresets.get(preset)
+    if (restoredLive !== undefined) {
+      restoredLive.admit(session)
+      if (restoredLive.onRestore !== undefined) restoredLive.onRestore(session)
     }
     if (preset === null && sandbox === null && approval === null && !seeded) {
       const name = this.defaultPreset
@@ -569,6 +649,7 @@ export class PermissionPresetService extends TypertRemoteService {
   private specOf(name: string): PresetSpec | undefined {
     return this.presets[name]
       ?? (name === AUTO_PRESET && this.autoAdmit !== undefined ? AUTO_PRESET_SPEC : undefined)
+      ?? this.livePresets.get(name)?.spec
   }
 }
 

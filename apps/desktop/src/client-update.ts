@@ -3,11 +3,12 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app, dialog, net, shell } from 'electron'
+import { compareClientVersions, parseClientVersion } from './client-version.ts'
 import { installerProcessName, WINDOWS_HANDOFF_SCRIPT, windowsHandoffArgs } from './install-handoff.ts'
 
 const RELEASES_URL = 'https://api.github.com/repos/TwinsEarth/Scaffolding/releases?per_page=30'
@@ -22,6 +23,9 @@ const FAILURE_WINDOW_MS = 10 * 60 * 1000
 const MAX_ATTEMPTS = 3
 const RELAY_POLL_MS = 2000
 const DAILY_LIMIT = 3
+
+/** Update channel the release list follows: stable builds in `stable`, Beta builds in `develop`. */
+export type ClientUpdateChannel = 'stable' | 'develop' | 'nightly'
 
 /** One installer attached to a public release and usable on this host. */
 export interface ClientReleaseAsset {
@@ -44,6 +48,7 @@ export interface ClientUpdateSnapshot {
   readonly currentVersion: string
   readonly platform: NodeJS.Platform
   readonly arch: string
+  readonly channel: ClientUpdateChannel
   readonly latest?: ClientReleaseView
   readonly releases: readonly ClientReleaseView[]
 }
@@ -86,25 +91,12 @@ interface DownloadJob {
   relayStarted: boolean
 }
 
-let cache: { readonly at: number; readonly value: ClientUpdateSnapshot } | undefined
+const cache = new Map<ClientUpdateChannel, { readonly at: number; readonly value: ClientUpdateSnapshot }>()
 let activeJob: DownloadJob | undefined
-
-function semverParts(version: string): readonly number[] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u.exec(version)
-  return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])]
-}
 
 /** @returns Positive when `left` is newer than `right`, zero when equal, negative when older. */
 export function compareVersions(left: string, right: string): number {
-  const a = semverParts(left)
-  const b = semverParts(right)
-  if (a === undefined || b === undefined) return 0
-  for (let index = 0; index < 3; index++) {
-    const leftPart = a[index] ?? 0
-    const rightPart = b[index] ?? 0
-    if (leftPart !== rightPart) return leftPart - rightPart
-  }
-  return 0
+  return compareClientVersions(left, right)
 }
 
 function isAllowedAssetUrl(value: string): boolean {
@@ -144,11 +136,10 @@ async function sha256File(file: string): Promise<string> {
 }
 
 function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: string): ClientReleaseAsset | undefined {
-  const pattern = platform === 'win32'
-    ? /-win-x64-unsigned\.exe$/iu
-    : platform === 'darwin' && arch === 'arm64'
-      ? /-mac-arm64-unsigned\.dmg$/iu
-      : undefined
+  let pattern: RegExp | undefined
+  if (platform === 'win32') pattern = /-win-x64-unsigned\.exe$/iu
+  // Beta installers carry `-macOS-arm64-unsigned.dmg`; stable installers `-mac-arm64-unsigned.dmg`.
+  else if (platform === 'darwin' && arch === 'arm64') pattern = /-mac(?:OS)?-arm64-unsigned\.dmg$/iu
   if (pattern === undefined || !Array.isArray(release.assets)) return undefined
   for (const candidate of release.assets as GithubAsset[]) {
     if (typeof candidate.name !== 'string' || !pattern.test(candidate.name)) continue
@@ -160,51 +151,82 @@ function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: st
   return undefined
 }
 
-function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string): ClientReleaseView[] {
-  if (!Array.isArray(payload)) throw new Error('client update: release list is not an array')
+/** Parse the public release feed: stable and prerelease (Beta) releases are classified, drafts and non-version tags skipped. */
+export function parseReleases(payload: unknown, platform: NodeJS.Platform, arch: string): ClientReleaseView[] {
+  if (!Array.isArray(payload)) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: release list is not an array')
   const releases: ClientReleaseView[] = []
   for (const raw of payload as GithubRelease[]) {
     if (raw.draft === true || typeof raw.tag_name !== 'string') continue
     const version = raw.tag_name.replace(/^v/u, '')
-    if (semverParts(version) === undefined) continue
+    const parsed = parseClientVersion(version)
+    if (parsed === undefined) continue
     const asset = selectAsset(raw, platform, arch)
     if (asset === undefined) continue
     const published = typeof raw.published_at === 'string' ? raw.published_at : raw.created_at
     releases.push({
       version,
       publishedAt: typeof published === 'string' ? published : new Date(0).toISOString(),
-      prerelease: raw.prerelease === true,
+      prerelease: raw.prerelease === true || parsed.prerelease.length > 0,
       asset,
     })
   }
-  return releases.sort((left, right) => compareVersions(right.version, left.version))
+  return releases.sort((left, right) => compareClientVersions(right.version, left.version))
 }
 
 /**
- * Read public releases without credentials; the result is cached briefly so opening
+ * Releases belonging to one update channel: `stable` lists only formal releases,
+ * `develop` lists Beta prereleases, and the unlocked `nightly` channel lists both.
+ */
+export function channelReleases(releases: readonly ClientReleaseView[], channel: ClientUpdateChannel): ClientReleaseView[] {
+  if (channel === 'stable') return releases.filter(release => !release.prerelease)
+  if (channel === 'develop') return releases.filter(release => release.prerelease)
+  return [...releases]
+}
+
+/**
+ * Read public releases without credentials; the result is cached briefly per channel so opening
  * Settings repeatedly does not exhaust the unauthenticated GitHub quota.
  */
-export async function listClientUpdates(): Promise<ClientUpdateSnapshot> {
+export async function listClientUpdates(channel: ClientUpdateChannel = 'stable'): Promise<ClientUpdateSnapshot> {
   const now = Date.now()
-  if (cache !== undefined && now - cache.at < CACHE_TTL_MS) return cache.value
-  const response = await net.fetch(RELEASES_URL, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'scaffolding-client-update' },
-  })
-  if (!response.ok) throw new Error(`client update: release request failed with HTTP ${String(response.status)}`)
-  const releases = parseReleases(await response.json(), process.platform, process.arch)
+  const cached = cache.get(channel)
+  if (cached !== undefined && now - cached.at < CACHE_TTL_MS) return cached.value
+  let payload: unknown
+  let failure: unknown
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await net.fetch(RELEASES_URL, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'scaffolding-client-update' },
+      })
+      if (!response.ok) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: release request failed with HTTP ${String(response.status)}`)
+      payload = await response.json()
+      failure = undefined
+      break
+    } catch (error) {
+      failure = error
+      if (attempt < 3) await new Promise((resolve) => { setTimeout(resolve, 400 * attempt) })
+    }
+  }
+  if (failure !== undefined) {
+    // The GitHub API occasionally drops TLS from mainland networks: an expired but verified list is better than an error row.
+    if (cached !== undefined) return cached.value
+    throw failure
+  }
+  const releases = channelReleases(parseReleases(payload, process.platform, process.arch), channel)
   const value: ClientUpdateSnapshot = {
     currentVersion: app.getVersion(),
     platform: process.platform,
     arch: process.arch,
+    channel,
     ...(releases.length === 0 ? {} : { latest: releases[0] }),
     releases,
   }
-  cache = { at: now, value }
+  cache.set(channel, { at: now, value })
   return value
 }
 
 function abortError(): Error {
-  const error = new Error('client update: aborted')
+  const error = /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: aborted')
   error.name = 'AbortError'
   return error
 }
@@ -242,12 +264,9 @@ async function readRelayPayload(response: Response): Promise<RelayPayload> {
 
 async function getClientId(): Promise<string> {
   const file = join(app.getPath('userData'), 'scaffolding-client-id')
-  try {
-    const value = (await readFile(file, 'utf8')).trim()
-    if (/^[A-Za-z0-9-]{8,64}$/u.test(value)) return value
-  } catch {
-    // First run, or the file was removed.
-  }
+  let existing
+  try { existing = (await readFile(file, 'utf8')).trim() } catch (_missingClientId) { /* First run, or the file was removed. */ }
+  if (existing !== undefined && /^[A-Za-z0-9-]{8,64}$/u.test(existing)) return existing
   const value = randomUUID()
   await writeFile(file, value, { mode: 0o600 })
   return value
@@ -256,7 +275,7 @@ async function getClientId(): Promise<string> {
 function platformKey(): 'win-x64' | 'mac-arm64' {
   if (process.platform === 'win32') return 'win-x64'
   if (process.platform === 'darwin' && process.arch === 'arm64') return 'mac-arm64'
-  throw new Error('client update: unsupported platform')
+  throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: unsupported platform')
 }
 
 async function showFallbackDialog(reason: 'blocked' | 'slow' | 'failures'): Promise<boolean> {
@@ -281,12 +300,30 @@ function updateDirectory(): string {
 }
 
 /** A previously verified download can be reused after the user chooses "稍后". */
-async function installerReady(target: string, size: number): Promise<boolean> {
+async function installerReady(target: string, size: number, digest: string | undefined): Promise<boolean> {
+  if (digest === undefined) return false
   try {
     const info = await stat(target)
-    return info.isFile() && info.size > 0 && (size <= 0 || info.size === size)
+    if (!info.isFile() || info.size <= 0 || (size > 0 && info.size !== size)) return false
+    return (await sha256File(target)).toLowerCase() === digest.toLowerCase()
   } catch {
     return false
+  }
+}
+
+/** Remove interrupted downloads and cached installers that no longer match a listed release. */
+async function pruneUpdateCache(directory: string, listedNames: ReadonlySet<string>): Promise<void> {
+  let names: string[]
+  try {
+    names = await readdir(directory)
+  } catch {
+    return
+  }
+  for (const name of names) {
+    const interrupted = name.endsWith('.part')
+    const installer = /^TwinsEarth-Harness-.+-(?:mac(?:OS)?-arm64|win-x64)-unsigned\.(?:dmg|exe)$/iu.test(name)
+    if (!interrupted && !(installer && !listedNames.has(name))) continue
+    await rm(join(directory, name), { force: true }).catch(() => {})
   }
 }
 
@@ -294,15 +331,12 @@ async function installerReady(target: string, size: number): Promise<boolean> {
 async function waitForFile(target: string, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    try {
-      const info = await stat(target)
-      if (info.isFile()) return
-    } catch {
-      // The helper has not written the marker yet.
-    }
+    let info
+    try { info = await stat(target) } catch (_markerMissing) { /* The helper has not written the marker yet. */ }
+    if (info?.isFile()) return
     await new Promise((resolve) => { setTimeout(resolve, 100) })
   }
-  throw new Error('安装交接脚本未能在超时前启动')
+  throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('安装交接脚本未能在超时前启动')
 }
 
 /**
@@ -312,20 +346,26 @@ async function waitForFile(target: string, timeoutMs: number): Promise<void> {
  * slow, or fails three times within ten minutes.
  * @param version - Version the user saw in the settings row.
  * @param report - Progress sink for the renderer.
+ * @param channel - Update channel the settings row listed `version` from.
  */
 export async function downloadClientUpdate(
   version: string,
   report: (progress: ClientUpdateProgress) => void,
+  channel: ClientUpdateChannel = 'stable',
 ): Promise<void> {
-  if (activeJob !== undefined) throw new Error('client update: another download is already running')
-  const snapshot = await listClientUpdates()
+  if (activeJob !== undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: another download is already running')
+  const snapshot = await listClientUpdates(channel)
   const release = snapshot.releases.find(candidate => candidate.version === version)
-  if (release === undefined) throw new Error('client update: the requested version is no longer listed')
-  if (compareVersions(version, snapshot.currentVersion) <= 0) throw new Error('client update: the requested version is not newer')
+  if (release === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is no longer listed')
+  // The stable channel never installs a prerelease, even if a stale renderer asks for one.
+  if ((release.prerelease || parseClientVersion(version) === undefined) && channel === 'stable') throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: prerelease versions cannot be installed in the client')
+  if (parseClientVersion(version) === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not a release version')
+  if (compareVersions(version, snapshot.currentVersion) <= 0) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: the requested version is not newer')
   const directory = updateDirectory()
   await mkdir(directory, { recursive: true })
+  await pruneUpdateCache(directory, new Set(snapshot.releases.map(item => item.asset.name)))
   const target = join(directory, release.asset.name)
-  if (await installerReady(target, release.asset.size)) {
+  if (await installerReady(target, release.asset.size, release.asset.digest)) {
     await promptInstaller(target, version, report)
     return
   }
@@ -350,6 +390,14 @@ export async function downloadClientUpdate(
     return promise
   }
 
+  const settleRelay = async (): Promise<boolean> => {
+    const relay = job.relayPromise
+    if (relay === undefined) return false
+    await relay
+    keepTarget = true
+    return true
+  }
+
   const askFallback = async (reason: 'blocked' | 'slow' | 'failures'): Promise<void> => {
     if (promptOpen || job.relayStarted || job.cancelled) return
     promptOpen = true
@@ -368,7 +416,9 @@ export async function downloadClientUpdate(
     }
   }, BLOCKED_AFTER_MS)
   const slowTimer = setTimeout(() => {
-    const ratio = progress.total > 0 ? progress.received / progress.total : (progress.received === 0 ? 0 : 1)
+    let ratio = 1
+    if (progress.total > 0) ratio = progress.received / progress.total
+    else if (progress.received === 0) ratio = 0
     if (ratio < 0.1 && !slowAsked && !job.cancelled) {
       slowAsked = true
       void askFallback('slow').catch(() => {})
@@ -393,11 +443,7 @@ export async function downloadClientUpdate(
         await promptInstaller(target, version, report)
         return
       } catch (error) {
-        if (job.relayPromise !== undefined) {
-          await job.relayPromise
-          keepTarget = true
-          return
-        }
+        if (await settleRelay()) return
         if (job.cancelled || isAbortError(error)) throw error
         if (firstFailureAt === 0) firstFailureAt = Date.now()
         if (attempt < MAX_ATTEMPTS) {
@@ -406,21 +452,13 @@ export async function downloadClientUpdate(
         }
         if (Date.now() - firstFailureAt <= FAILURE_WINDOW_MS) {
           await askFallback('failures')
-          if (job.relayPromise !== undefined) {
-            await job.relayPromise
-            keepTarget = true
-            return
-          }
+          if (await settleRelay()) return
         }
         throw error
       }
     }
   } catch (error) {
-    if (job.relayPromise !== undefined && !job.cancelled) {
-      await job.relayPromise
-      keepTarget = true
-      return
-    }
+    if (!job.cancelled && await settleRelay()) return
     throw error
   } finally {
     clearTimeout(blockedTimer)
@@ -445,7 +483,7 @@ async function downloadFromGithub(
     signal,
   })
   if (!response.ok || response.body === null) {
-    throw new Error(`client update: download failed with HTTP ${String(response.status)}`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: download failed with HTTP ${String(response.status)}`)
   }
   const total = release.asset.size > 0 ? release.asset.size : Number(response.headers.get('content-length') ?? 0)
   let received = 0
@@ -461,24 +499,27 @@ async function downloadFromGithub(
       report({ phase: 'downloading', version, percent, source: 'github' })
     }
   })
+  const part = `${target}.github.part`
+  await rm(part, { force: true })
   try {
-    await pipeline(body, createWriteStream(target, { mode: 0o600 }))
+    await pipeline(body, createWriteStream(part, { mode: 0o600 }))
   } catch (error) {
-    await rm(target, { force: true })
+    await rm(part, { force: true })
     throw error
   }
-  const written = await stat(target)
+  const written = await stat(part)
   if (release.asset.size > 0 && written.size !== release.asset.size) {
-    await rm(target, { force: true })
-    throw new Error('client update: downloaded installer size does not match the release asset')
+    await rm(part, { force: true })
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: downloaded installer size does not match the release asset')
   }
   if (release.asset.digest !== undefined) {
-    const actualDigest = await sha256File(target)
-    if (actualDigest !== release.asset.digest) {
-      await rm(target, { force: true })
-      throw new Error('client update: downloaded installer SHA-256 does not match the GitHub asset digest')
+    const actualDigest = await sha256File(part)
+    if (actualDigest.toLowerCase() !== release.asset.digest.toLowerCase()) {
+      await rm(part, { force: true })
+      throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: downloaded installer SHA-256 does not match the GitHub asset digest')
     }
   }
+  await rename(part, target)
 }
 
 async function downloadFromRelay(
@@ -500,20 +541,20 @@ async function downloadFromRelay(
   if (createResponse.status === 429) {
     const used = integer(payload.used) ?? DAILY_LIMIT
     const limit = integer(payload.limit) ?? DAILY_LIMIT
-    throw new Error(`每日下载次数已用完 ${used}/${limit} 次`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`每日下载次数已用完 ${used}/${limit} 次`)
   }
   if (!createResponse.ok) {
-    throw new Error(text(payload.message) ?? `client update: relay request failed with HTTP ${String(createResponse.status)}`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(text(payload.message) ?? `client update: relay request failed with HTTP ${String(createResponse.status)}`)
   }
   const ticketId = text(payload.id)
-  if (ticketId === undefined) throw new Error('client update: relay did not return a ticket')
+  if (ticketId === undefined) throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay did not return a ticket')
   job.relayTicket = ticketId
 
   while (true) {
     const state = text(payload.state)
     if (state === 'active' || state === 'downloading') break
     if (state === 'cancelled' || state === 'expired' || state === 'limit') {
-      throw new Error(text(payload.message) ?? 'client update: relay ticket is no longer active')
+      throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(text(payload.message) ?? 'client update: relay ticket is no longer active')
     }
     const position = integer(payload.position)
     const total = integer(payload.total)
@@ -532,21 +573,21 @@ async function downloadFromRelay(
     })
     payload = await readRelayPayload(statusResponse)
     if (!statusResponse.ok) {
-      throw new Error(text(payload.message) ?? `client update: relay status failed with HTTP ${String(statusResponse.status)}`)
+      throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(text(payload.message) ?? `client update: relay status failed with HTTP ${String(statusResponse.status)}`)
     }
   }
 
   const fileUrl = text(payload.fileUrl)
   if (fileUrl === undefined || !isAllowedRelayUrl(fileUrl)) {
-    throw new Error('client update: relay returned an invalid download URL')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay returned an invalid download URL')
   }
   if (text(payload.asset) !== release.asset.name) {
-    throw new Error('client update: relay returned a different installer')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay returned a different installer')
   }
   const expectedSize = integer(payload.size) ?? release.asset.size
   const expectedSha = text(payload.sha256)
   if (expectedSha === undefined || !/^[a-f0-9]{64}$/iu.test(expectedSha)) {
-    throw new Error('client update: relay returned an invalid SHA-256')
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay returned an invalid SHA-256')
   }
 
   const directory = updateDirectory()
@@ -559,7 +600,7 @@ async function downloadFromRelay(
     signal: relay.signal,
   })
   if (!response.ok || response.body === null) {
-    throw new Error(`client update: relay download failed with HTTP ${String(response.status)}`)
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error(`client update: relay download failed with HTTP ${String(response.status)}`)
   }
   const total = expectedSize > 0 ? expectedSize : Number(response.headers.get('content-length') ?? 0)
   let received = 0
@@ -574,22 +615,25 @@ async function downloadFromRelay(
       report({ phase: 'downloading', version, percent, source: 'relay' })
     }
   })
+  const part = `${target}.relay.part`
+  await rm(part, { force: true })
   try {
-    await pipeline(body, createWriteStream(target, { mode: 0o600 }))
+    await pipeline(body, createWriteStream(part, { mode: 0o600 }))
   } catch (error) {
-    await rm(target, { force: true })
+    await rm(part, { force: true })
     throw error
   }
-  const written = await stat(target)
+  const written = await stat(part)
   if (expectedSize > 0 && written.size !== expectedSize) {
-    await rm(target, { force: true })
-    throw new Error('client update: relay installer size does not match')
+    await rm(part, { force: true })
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay installer size does not match')
   }
-  const actualDigest = await sha256File(target)
-  if (actualDigest !== `sha256:${expectedSha.toLowerCase()}`) {
-    await rm(target, { force: true })
-    throw new Error('client update: relay installer SHA-256 does not match')
+  const actualDigest = await sha256File(part)
+  if (actualDigest.toLowerCase() !== `sha256:${expectedSha.toLowerCase()}`) {
+    await rm(part, { force: true })
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: relay installer SHA-256 does not match')
   }
+  await rename(part, target)
   await promptInstaller(target, version, report)
 }
 
@@ -680,7 +724,7 @@ export async function cancelClientUpdate(): Promise<void> {
         method: 'POST',
         headers: { 'User-Agent': 'scaffolding-client-update' },
       })
-    } catch {
+    } catch (_cancelRequestFailed) {
       // The server reaps abandoned tickets; cancellation is best effort.
     }
   }

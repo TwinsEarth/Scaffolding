@@ -17,7 +17,7 @@ function manifestAt(file: string): WorkspaceManifest {
  * development symlink. An incomplete checkout is an error, never a registry fallback.
  * @param name - Official catalog package name.
  * @param installAnchor - Running application's DSH package.json, possibly reached through a symlink.
- * @param version - Running DSH version used by its release family.
+ * @param version - Running DSH version used by its release family for source checkouts.
  * @returns An ordinary package-manager spec and its package version.
  * @throws when a source installation lacks its workspace package, bundle patch, or built runtime.
  */
@@ -26,7 +26,14 @@ export function officialBundleInstallTarget(name: string, installAnchor: string,
   const installation = manifestAt(anchor)
   const source = installation.name === '@deepseek-ai/dsh'
     && Object.values(installation.dependencies ?? {}).some(value => value.startsWith('workspace:'))
-  if (!source) return { spec: `${name}@${version}`, version }
+  if (!source) {
+    // Packed distributions may rewrite the CLI manifest to the upstream platform version
+    // official bundles publish against; the product release version does not exist on npm.
+    const published = typeof installation.version === 'string' && installation.version.trim() !== ''
+      ? installation.version
+      : version
+    return { spec: `${name}@${published}`, version: published }
+  }
   const root = resolve(dirname(anchor), '../..')
   if (anchor !== join(root, 'apps', 'cli', 'package.json')
     || !existsSync(join(root, 'package.json'))

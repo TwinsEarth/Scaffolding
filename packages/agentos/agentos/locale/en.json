@@ -1,0 +1,20 @@
+{
+  "meta.title": "Agent Universe (AgentOS)",
+  "meta.description": "Host permission, Token budget, policy gate and task network governance for the Agent Universe.",
+  "field.dataDir.label": "Data directory",
+  "field.dataDir.description": "Directory for the audit ledger, Token policy ledger and Universe state; isolated per host profile when left empty.",
+  "field.featureMaster.label": "Enable AgentOS master switch",
+  "field.featureMaster.description": "Master feature flag for all AgentOS capabilities; admission fails closed while disabled.",
+  "field.featureG0.label": "Enable G0 foundation",
+  "field.featureG0.description": "Enable safety red lines, the audit ledger and permission preset infrastructure.",
+  "field.featureG1.label": "Enable G1 Universe admission",
+  "field.featureG1.description": "Enable the fifth permission preset Agent Universe and session admission checks.",
+  "field.featureG2.label": "Enable G2 session adoption",
+  "field.featureG2.description": "Enable session adoption, the main-agent runtime and sandbox sinks.",
+  "field.featureG3.label": "Enable G3 network and fleet",
+  "field.featureG3.description": "Enable the task network, external credit rewards and joint-fleet coordination.",
+  "field.maxConcurrentSandboxes.label": "Maximum concurrent sandboxes",
+  "field.maxConcurrentSandboxes.description": "Upper bound on simultaneously active sandboxes; new sandboxes are rejected above this limit.",
+  "field.adoptionTimeoutMs.label": "Adoption confirmation timeout (ms)",
+  "field.adoptionTimeoutMs.description": "Maximum milliseconds to wait for host bridge and restore checks during Universe adoption before rolling back."
+}

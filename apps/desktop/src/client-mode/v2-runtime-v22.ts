@@ -1,3 +1,7 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unnecessary-boolean-literal-compare, typescript/no-unsafe-argument -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access, typescript/no-unsafe-return -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.2 runtime facade. This is the single runtime import point used by
@@ -147,19 +151,20 @@ export function createV22Runtime(options = {}) {
   let snapshot = null
   let lastCpuSet = null
 
-  if (typeof runHelper !== 'function') throw new Error('createV22Runtime requires runHelper')
+  if (typeof runHelper !== 'function') throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('createV22Runtime requires runHelper')
 
   async function probe(force = false) {
     if (!force && snapshot && now() < snapshot.expiresAt) return snapshot
     const capabilities = await probeCapabilities({ runHelper, platform, now, ttlMs })
     let selfStatus = null
-    try { selfStatus = await runHelper('self-status', [String(pid)]) } catch { /* status is still useful without it */ }
+    try { selfStatus = await runHelper('self-status', [String(pid)]) } catch (_selfStatusFailed) { /* status is still useful without it */ }
+    let isAdministrator: boolean | null = null
+    if (typeof capabilities.isAdministrator === 'boolean') isAdministrator = capabilities.isAdministrator
+    else if (typeof selfStatus?.isAdministrator === 'boolean') isAdministrator = selfStatus.isAdministrator
     snapshot = {
       ...capabilities,
       platform,
-      isAdministrator: typeof capabilities.isAdministrator === 'boolean'
-        ? capabilities.isAdministrator
-        : (typeof selfStatus?.isAdministrator === 'boolean' ? selfStatus.isAdministrator : null),
+      isAdministrator,
       ecoQos: selfStatus?.ecoqos ?? null,
       cpuSet: Array.isArray(selfStatus?.cpuSet) ? selfStatus.cpuSet.map(Number) : [],
     }

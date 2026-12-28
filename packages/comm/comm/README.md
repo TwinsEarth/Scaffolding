@@ -21,6 +21,8 @@ Use `@deepseek-ai/dsh-comm` to give a Scaffold composition an in-process agent c
 - [Mount](#mount)
 - [External permission tiers](#external-permission-tiers)
 - [Rattle proof gate](#rattle-proof-gate)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
 
 ## What is inside
@@ -56,26 +58,36 @@ ctx.comm.registerPeer({ peerId: 'tree-1', treeId: 'tree-1', role: 'lead' })
 
 ## External permission tiers
 
-`observe` < `session` < `mutate` < `admin`. A principal passes a method only when
-its tier is at least the method's tier, every required scope is held (or `*`),
-its per-minute rate window is not exhausted, and session-scoped handlers accept
-its `allowedSessions` allowlist.
+`observe` < `session` < `mutate` < `admin`. A principal passes a method only when its tier is at least the method's tier, every required scope is held (or `*`), its per-minute rate window is not exhausted, and session-scoped handlers accept its `allowedSessions` allowlist.
 
-Default catalog: `comm.ping` (observe), `comm.peers.list` (observe, `comm.read`),
-`comm.audit.tail` (observe, `comm.audit`), `comm.inbox.read` (session, `comm.read`),
-`comm.message.send` (session, `comm.send`).
+Default catalog: `comm.ping` (observe), `comm.peers.list` (observe, `comm.read`), `comm.audit.tail` (observe, `comm.audit`), `comm.inbox.read` (session, `comm.read`), `comm.message.send` (session, `comm.send`).
 
 ## Rattle proof gate
 
-`evaluateProofGate(bundle, policy)` returns `{ allowed, violations, bundleHash? }`.
-Promotion is allowed only when the bundle protocol is `scaffold.proof/1`, the
-source hash is a SHA-256 hex digest, the toolchain is pinned, at least one proof
-obligation exists and all are `proved`, `antt === 'proved'`, and (unless
-`requireX86Model: false`) `x86Model === 'verified'`. The recorded environment
-must be `x86_64` with `abi: 'none'` and match `expectedEnvironment` when given.
-`createProofRef(bundle)` produces the compact `CommProofRef` carried on envelopes.
+`evaluateProofGate(bundle, policy)` returns `{ allowed, violations, bundleHash? }`. Promotion is allowed only when the bundle protocol is `scaffold.proof/1`, the source hash is a SHA-256 hex digest, the toolchain is pinned, at least one proof obligation exists and all are `proved`, `antt === 'proved'`, and (unless `requireX86Model: false`) `x86Model === 'verified'`. The recorded environment must be `x86_64` with `abi: 'none'` and match `expectedEnvironment` when given. `createProofRef(bundle)` produces the compact `CommProofRef` carried on envelopes.
 
 `CommService` registers the tools through the `tools` capability seam and hooks `tools/pre-execute` (allowed-root policy), `tools/post-execute` (red-gate blocking and failure records), `agent/pre-step` (contract injection), and `agent/turn-stopping` (bounded steer on proof failure). It listens to `subagent/start`/`subagent/end`/`agent/disposed` to bridge messages between `CommHub` and the DSH runtime. `promoteCandidate(...)` re-evaluates the proof bundle, contract match, and environment configuration before promotion, and detects source-hash drift when `sourcePath` is given. Without `rattle.environment`, proving and promotion fail closed. See `docs/MCL-RATTLE.zh.md`.
+
+## Model Experience
+
+### Communication and Rattle tool registration
+
+#### What the model sees
+
+The host's tool registry receives the seven tool definitions (`rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers`) when `CommService` mounts. Pre-step hooks may inject a Rattle proof contract into the prompt, while post-execute hooks block failed proofs and return bounded failure text. The host owns prompt assembly and all model calls.
+
+#### Token effect
+
+Tool schemas and pre-step contract text consume input tokens only when the host registers them in a session. `comm_send` and `comm_peers` return bounded message and peer summaries; proof-tool failures return the short diagnostic string produced by `toolFailureText`, not raw compiler logs.
+
+#### KV Cache effect
+
+The package adds no per-turn prompt suffix of its own. Tool schemas are placed by the host in its normal tool-definition prefix, and pre-step contract injection can change the prompt prefix when the active contract changes; retry steering from failed proofs alters only the final turn context.
+
+## Known Limitations and Deferred Work
+
+- **External Rattle toolchain required** — real proof execution depends on host-installed `rattle`, `antt`, and `x86-run` binaries and configured allowed roots; without them proving and promotion fail closed.
+- **In-process hub only** — `CommHub` routes peers registered in one process; cross-process transport belongs to the host gateway.
 
 ### Dev Note
 

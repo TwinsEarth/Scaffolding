@@ -16,7 +16,7 @@ import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { remoteDefaultResponses } from '@deepseek-ai/dsh-client-test-runtime/src/assembly/remote-default-responses.ts'
 import { RemoteMock } from '@deepseek-ai/dsh-remote-mock'
 import { apply as settingsApply, inject as settingsInject } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { CommandDecoration, PopupSelectSpec } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type { CommandDecoration, PopupSelectSpec } from '@deepseek-ai/dsh-client-commands/client'
 import { PopupSelectController } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type {
   PermissionCatalog, PermissionSelection,
@@ -68,7 +68,49 @@ async function bench() {
       return Promise.resolve({ ok: true as const, value: catalog })
     },
   }
-  const remote = new TestRemote(ctx, { settings: mock.remote.settings, permissionPresets })
+  const values = new Map<SessionId, PermissionSelection>()
+  const commands: string[] = []
+  const permissionWrites: string[] = []
+  let commandResult: { ok: boolean; matched?: boolean; errorText?: string } = { ok: true, matched: true }
+  const commandsRemote = {
+    execute: (_id: SessionId, line: string) => {
+      commands.push(line)
+      if (!commandResult.ok) {
+        return Promise.resolve({ ok: false as const, error: { code: 'gateway/internal', message: 'boom' } })
+      }
+      if (commandResult.matched === false) return Promise.resolve({ ok: true as const, value: undefined })
+      const errorText = commandResult.errorText
+      if (errorText !== undefined) {
+        return Promise.resolve({
+          ok: true as const,
+          value: { commandId: 'bench-command', result: { kind: 'error' as const, text: errorText } },
+        })
+      }
+      permissionWrites.push(line)
+      return Promise.resolve({
+        ok: true as const,
+        value: { commandId: 'bench-command', result: { kind: 'success' as const } },
+      })
+    },
+  }
+  const session = (id: SessionId) => ({
+    projections: {
+      faceOf: (key: string) => ({
+        getSnapshot: () => (key === 'permissions' ? values.get(id) : undefined),
+        subscribe: () => () => {},
+      }),
+    },
+    command: (line: string) => {
+      commands.push(line)
+      return Promise.resolve(commandResult.ok
+        ? { ok: true as const, value: { matched: commandResult.matched ?? true } }
+        : { ok: false as const, error: { code: 'gateway/internal', message: 'boom' } })
+    },
+  })
+  ctx.provide('sessions', {
+    binding: (id: SessionId) => (values.has(id) ? { sessionId: id, session: session(id) } : undefined),
+  })
+  const remote = new TestRemote(ctx, { settings: mock.remote.settings, permissionPresets, commands: commandsRemote })
   ctx.provide('connection', {
     generation: {
       getSnapshot: () => ({ id: 1, host: { home: '/host', isLoopback: true } }),
@@ -101,38 +143,18 @@ async function bench() {
       if (shell.state.getSnapshot().command === name) shell.dismiss()
     },
   })
-  const values = new Map<SessionId, PermissionSelection>()
-  const commands: string[] = []
-  let commandResult: { ok: boolean; matched?: boolean } = { ok: true, matched: true }
-  const session = (id: SessionId) => ({
-    projections: {
-      faceOf: (key: string) => ({
-        getSnapshot: () => (key === 'permissions' ? values.get(id) : undefined),
-        subscribe: () => () => {},
-      }),
-    },
-    command: (line: string) => {
-      commands.push(line)
-      return Promise.resolve(commandResult.ok
-        ? { ok: true as const, value: { matched: commandResult.matched ?? true } }
-        : { ok: false as const, error: { code: 'gateway/internal', message: 'boom' } })
-    },
-  })
-  ctx.provide('sessions', {
-    binding: (id: SessionId) => (values.has(id) ? { sessionId: id, session: session(id) } : undefined),
-  })
   const fiber = ctx.plugin({ inject: [...inject], apply })
   await fiber.await()
   await vi.waitFor(() => { expect(catalogCalls).toBe(1) })
   return {
-    ctx, fiber, locale, values, commands, remote, dismissed,
+    ctx, fiber, locale, values, commands, permissionWrites, remote, dismissed,
     catalogCalls: () => catalogCalls,
     setCatalog: (value: PermissionCatalog) => {
       catalog = value
       remote.emit('permission-presets/catalog-changed', [])
     },
     setCatalogFailure: (message: string | undefined) => { catalogFailure = message },
-    setResult: (r: { ok: boolean; matched?: boolean }) => { commandResult = r },
+    setResult: (r: { ok: boolean; matched?: boolean; errorText?: string }) => { commandResult = r },
     decoration: () => decoration,
     shell: () => shell,
     openShell: (): PopupSelectController<{ sessionId: SessionId }> => {
@@ -336,5 +358,127 @@ describe('ui-permission browser plugin', () => {
     expect(b.decoration()).toBeUndefined()
     expect(b.permissionRow()).toBeUndefined()
     expect(b.permissionSelect()).toBeUndefined()
+  })
+})
+
+describe('Agent Universe fifth preset (browser plugin)', () => {
+  const universeHostOption = { value: 'agent-universe', name: 'agent-universe', description: 'Host universe description' }
+  const fiveCatalog: PermissionCatalog = {
+    ...CATALOG,
+    // Deliberately place agent-universe BEFORE auto to verify client ordering.
+    options: [universeHostOption, ...CATALOG.options],
+  }
+
+  it('orders agent-universe right after auto with OS badge and localized confirmation in en and zh', async () => {
+    const b = await bench()
+    const proj = { sessionId: sid('s1') }
+    b.values.set(sid('s1'), { currentValue: 'workspace-write' })
+    b.setCatalog(fiveCatalog)
+
+    const enOptions = await b.popup().options(proj, new AbortController().signal)
+    expect(enOptions.map(option => option.id)).toEqual([
+      'read-only', 'workspace-write', 'danger-full-access', 'auto', 'agent-universe',
+    ])
+    const enUniverse = enOptions.at(-1)!
+    expect(enUniverse.label).toBe('Agent Universe')
+    expect(enUniverse.badge).toBe('OS')
+    expect(enUniverse.detail).toBe(accessEn['universe.description'])
+    expect(enUniverse.confirmation).toEqual({
+      title: accessEn['universe.confirm.title'],
+      description: accessEn['universe.confirm.description'],
+      acknowledgeLabel: accessEn['universe.confirm.acknowledge'],
+      cancelLabel: accessEn['confirm.cancel'],
+      confirmLabel: accessEn['universe.confirm.enable'],
+    })
+
+    b.locale.setLocale('zh')
+    const zhOptions = await b.popup().options(proj, new AbortController().signal)
+    expect(zhOptions.map(option => option.id)).toEqual([
+      'read-only', 'workspace-write', 'danger-full-access', 'auto', 'agent-universe',
+    ])
+    expect(zhOptions.at(-1)).toMatchObject({
+      label: '智能体宇宙',
+      badge: 'OS',
+      detail: accessZh['universe.description'],
+      confirmation: {
+        title: '确认进入智能体宇宙？',
+        confirmLabel: '确认并启用智能体宇宙',
+      },
+    })
+  })
+
+  it('keeps shell confirmation gated, writes nothing on cancel, and submits real agent-universe after acknowledgement', async () => {
+    const b = await bench()
+    b.values.set(sid('s1'), { currentValue: 'workspace-write' })
+    b.setCatalog(fiveCatalog)
+
+    const shell = b.openShell()
+    await vi.waitFor(() => { expect(shell.state.getSnapshot().status).toBe('ready') })
+    const state0 = shell.state.getSnapshot()
+    const universeIndex = state0.options.findIndex(option => option.id === 'agent-universe')
+    expect(universeIndex).toBe(4)
+
+    await shell.select(universeIndex)
+    expect(shell.state.getSnapshot().confirming?.id).toBe('agent-universe')
+    expect(shell.state.getSnapshot().acknowledged).toBe(false)
+    expect(shell.state.getSnapshot().open).toBe(true)
+
+    await shell.confirm()
+    expect(b.commands).toEqual([])
+    expect(b.permissionWrites).toEqual([])
+
+    shell.cancelConfirmation()
+    expect(shell.state.getSnapshot().confirming).toBeNull()
+    expect(shell.state.getSnapshot().acknowledged).toBe(false)
+    expect(b.commands).toEqual([])
+    expect(b.permissionWrites).toEqual([])
+
+    await shell.select(universeIndex)
+    shell.acknowledge(true)
+    await shell.confirm()
+    expect(b.commands).toEqual(['/permission agent-universe'])
+    expect(b.permissionWrites).toEqual(['/permission agent-universe'])
+    expect(shell.state.getSnapshot().open).toBe(false)
+  })
+
+  it('surfaces AGENTOS_TOKEN_UNCONFIGURED through shell error and selectDetailed without permission writes', async () => {
+    const b = await bench()
+    b.values.set(sid('s1'), { currentValue: 'workspace-write' })
+    b.setCatalog(fiveCatalog)
+    b.setResult({
+      ok: true,
+      errorText: '[AGENTOS_TOKEN_UNCONFIGURED] Token 智能尚未人工确认，主 Agent 模型请求被拒绝',
+    })
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => { errSpy.mockRestore() })
+
+    const shell = b.openShell()
+    await vi.waitFor(() => { expect(shell.state.getSnapshot().status).toBe('ready') })
+    const index = shell.state.getSnapshot().options.findIndex(option => option.id === 'agent-universe')
+    await shell.select(index)
+    shell.acknowledge(true)
+    await shell.confirm()
+
+    const settled = shell.state.getSnapshot()
+    expect(settled.open).toBe(true)
+    expect(settled.error).toContain('AGENTOS_TOKEN_UNCONFIGURED')
+    expect(settled.error).toContain('Token 智能尚未人工确认')
+    expect(settled.submitting).toBe(false)
+    expect(b.commands).toEqual(['/permission agent-universe'])
+    expect(b.permissionWrites).toEqual([])
+
+    const entry = b.permissionSelect()
+    expect(entry?.inject).toBeTypeOf('function')
+    const injectSlot = entry!.inject as (sessionId: SessionId) => {
+      selectDetailed?: (preset: string) => Promise<{ ok: boolean; code?: string; message?: string }>
+    }
+    const detailed = injectSlot(sid('s1'))
+    const outcome = await detailed.selectDetailed!('agent-universe')
+    expect(outcome).toEqual({
+      ok: false,
+      code: 'AGENTOS_TOKEN_UNCONFIGURED',
+      message: 'Token 智能尚未人工确认，主 Agent 模型请求被拒绝',
+    })
+    expect(b.permissionWrites).toEqual([])
   })
 })

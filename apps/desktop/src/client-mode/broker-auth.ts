@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access, typescript/restrict-plus-operands -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.3.4 caller authentication: instance token, one-time nonce with a replay
@@ -11,7 +14,7 @@ export function createBrokerAuth(options = {}) {
     windowMs = 1_000,
     maxRequestsPerWindow = 10,
   } = options
-  if (typeof token !== 'string' || token.length < 16) throw new Error('broker token must be at least 16 characters')
+  if (typeof token !== 'string' || token.length < 16) throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('broker token must be at least 16 characters')
 
   const nonces = new Map()
   const hits = []

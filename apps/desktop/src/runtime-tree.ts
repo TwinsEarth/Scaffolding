@@ -6,6 +6,7 @@ import { isAbsolute, join, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { valid } from 'semver'
 import { DESKTOP_HOST_PACKAGE } from './core-package-set.ts'
+import { DSH_PLATFORM_VERSION } from './platform-version.ts'
 import { parseDesktopRelease, type DesktopRelease } from './release.ts'
 
 /** Descriptor at the root of the immutable Desktop resource tree. */
@@ -194,10 +195,12 @@ export function readDesktopRuntime(root: string): DesktopRuntimeDescriptor {
     throw new Error('desktop runtime: duplicate shared package')
   }
   const files = value.files as DesktopRuntimeFile[]
-  for (const name of ['@deepseek-ai/dsh', DESKTOP_HOST_PACKAGE]) {
-    if (sharedPackages.find(entry => entry.name === name)?.version !== release.version) {
-      throw new Error(`desktop runtime: missing or mismatched ${name}`)
-    }
+  const dsh = sharedPackages.find(entry => entry.name === '@deepseek-ai/dsh')
+  if (dsh === undefined || (dsh.version !== release.version && dsh.version !== DSH_PLATFORM_VERSION)) {
+    throw /* plain-error: desktop startup packaging check fails fast with a readable message; no typed carrier crosses this boundary. */ new Error('desktop runtime: missing or mismatched @deepseek-ai/dsh')
+  }
+  if (sharedPackages.find(entry => entry.name === DESKTOP_HOST_PACKAGE)?.version !== release.version) {
+    throw /* plain-error: desktop startup packaging check fails fast with a readable message; no typed carrier crosses this boundary. */ new Error(`desktop runtime: missing or mismatched ${DESKTOP_HOST_PACKAGE}`)
   }
   return { schemaVersion: value.schemaVersion as 1, release, platform: value.platform as NodeJS.Platform,
     arch: value.arch, sharedPackages, files }

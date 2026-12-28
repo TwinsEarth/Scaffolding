@@ -1,3 +1,5 @@
+/* oxlint-disable typescript/no-unsafe-assignment -- Vitest asymmetric matchers return any inside toMatchObject literals. */
+/* oxlint-disable typescript/unbound-method -- setupHub fixture destructures a CommHub instance; methods stay bound to it. */
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import {
@@ -8,7 +10,6 @@ import {
   COMM_PROTOCOL_ID,
   CommError,
   CommHub,
-  CommService,
   DEFAULT_COMM_POLICY,
   EXTERNAL_TIER_LEVEL,
   ExternalGateway,
@@ -39,13 +40,13 @@ import {
   verifyAuditChain,
   type CommEnvelope,
   type CommEnvelopeInput,
-  type CommJsonValue,
   type CommPeer,
   type CommPeerInput,
   type ExternalPrincipal,
   type ExternalMethodSpec,
   type RattleProofBundle,
-} from '../src/index.ts'
+} from '../src/library.ts'
+import { CommService } from '../src/index.ts'
 
 function expectCommError(fn: () => unknown, code: string): CommError {
   try {
@@ -110,6 +111,10 @@ const validProofBundle: RattleProofBundle = {
   x86Model: 'verified',
 }
 
+function invalid(value: unknown): never {
+  return value as never
+}
+
 describe('protocol primitives', () => {
   it('detects plain JSON values and rejects non-JSON ones', () => {
     expect(isCommJsonValue(null)).toBe(true)
@@ -172,15 +177,24 @@ describe('protocol primitives', () => {
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: null }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { peerId: 'x' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...createEnvelope(validEnvelope()).from, role: 'boss' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
-    expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...createEnvelope(validEnvelope()).from, depth: -1 } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
+    expectCommError(() => validateEnvelope({
+      ...createEnvelope(validEnvelope()),
+      from: { ...createEnvelope(validEnvelope()).from, depth: -1 },
+    }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     const baseFrom = createEnvelope(validEnvelope()).from
     const leadFrom = { peerId: 'tree-1', treeId: 'tree-1', role: 'lead' as const, depth: 0 }
-    expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...leadFrom, depth: 1 } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
+    expectCommError(() => validateEnvelope({
+      ...createEnvelope(validEnvelope()),
+      from: { ...leadFrom, depth: 1 },
+    }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...baseFrom, role: 'subagent', depth: 0 } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...baseFrom, role: 'external', depth: 1 } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...leadFrom, parentId: 'p' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...baseFrom, parentId: '-bad' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
-    expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...baseFrom, parentId: undefined } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
+    expectCommError(() => validateEnvelope({
+      ...createEnvelope(validEnvelope()),
+      from: { ...baseFrom, parentId: undefined },
+    }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), from: { ...baseFrom, parentId: 'child-1' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), to: null }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), to: { kind: 'agent', peerId: '-bad' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
@@ -213,7 +227,7 @@ describe('protocol primitives', () => {
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), proof: { contractId: 'c', bundleHash: 'xyz', gate: 'passed' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), proof: { contractId: 'c', bundleHash: 'a'.repeat(64), gate: 'other' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => validateEnvelope({ ...createEnvelope(validEnvelope()), proof: { contractId: '-bad', bundleHash: 'a'.repeat(64), gate: 'passed' } }), COMM_ERROR_CODES.INVALID_ENVELOPE)
-    expectCommError(() => createEnvelope(null as unknown as CommEnvelopeInput), COMM_ERROR_CODES.INVALID_ENVELOPE)
+    expectCommError(() => createEnvelope(invalid(null)), COMM_ERROR_CODES.INVALID_ENVELOPE)
   })
 
   it('accepts valid response, error, ttl, proof, and trace fields', () => {
@@ -250,33 +264,33 @@ describe('protocol primitives', () => {
     const allowed = { allowPeerMessaging: true }
     const blocked = { allowPeerMessaging: false }
 
-    expectCommError(() => assertUnicastAuthorized(lead, otherLead, 'event', allowed), COMM_ERROR_CODES.TREE_MISMATCH)
-    expect(() => assertUnicastAuthorized(ext, lead, 'event', allowed)).not.toThrow()
-    expectCommError(() => assertUnicastAuthorized(ext, child, 'event', allowed), COMM_ERROR_CODES.FORBIDDEN)
-    expect(() => assertUnicastAuthorized(lead, ext, 'event', allowed)).not.toThrow()
-    expectCommError(() => assertUnicastAuthorized(child, ext, 'event', allowed), COMM_ERROR_CODES.FORBIDDEN)
-    expect(() => assertUnicastAuthorized(lead, grand, 'event', allowed)).not.toThrow()
-    expect(() => assertUnicastAuthorized(child, lead, 'event', blocked)).not.toThrow()
-    expect(() => assertUnicastAuthorized(child, grand, 'event', blocked)).not.toThrow()
-    expect(() => assertUnicastAuthorized(grand, child, 'event', blocked)).not.toThrow()
-    expect(() => assertUnicastAuthorized(child, sibling, 'event', allowed)).not.toThrow()
-    expectCommError(() => assertUnicastAuthorized(child, sibling, 'event', blocked), COMM_ERROR_CODES.FORBIDDEN)
+    expectCommError(() =>{  assertUnicastAuthorized(lead, otherLead, 'event', allowed) }, COMM_ERROR_CODES.TREE_MISMATCH)
+    expect(() =>{  assertUnicastAuthorized(ext, lead, 'event', allowed) }).not.toThrow()
+    expectCommError(() =>{  assertUnicastAuthorized(ext, child, 'event', allowed) }, COMM_ERROR_CODES.FORBIDDEN)
+    expect(() =>{  assertUnicastAuthorized(lead, ext, 'event', allowed) }).not.toThrow()
+    expectCommError(() =>{  assertUnicastAuthorized(child, ext, 'event', allowed) }, COMM_ERROR_CODES.FORBIDDEN)
+    expect(() =>{  assertUnicastAuthorized(lead, grand, 'event', allowed) }).not.toThrow()
+    expect(() =>{  assertUnicastAuthorized(child, lead, 'event', blocked) }).not.toThrow()
+    expect(() =>{  assertUnicastAuthorized(child, grand, 'event', blocked) }).not.toThrow()
+    expect(() =>{  assertUnicastAuthorized(grand, child, 'event', blocked) }).not.toThrow()
+    expect(() =>{  assertUnicastAuthorized(child, sibling, 'event', allowed) }).not.toThrow()
+    expectCommError(() =>{  assertUnicastAuthorized(child, sibling, 'event', blocked) }, COMM_ERROR_CODES.FORBIDDEN)
 
-    expectCommError(() => assertBroadcastAuthorized(lead, 'tree', 'request', allowed), COMM_ERROR_CODES.FORBIDDEN)
-    expectCommError(() => assertBroadcastAuthorized(ext, 'tree', 'event', allowed), COMM_ERROR_CODES.FORBIDDEN)
-    expectCommError(() => assertBroadcastAuthorized(child, 'tree', 'event', allowed), COMM_ERROR_CODES.FORBIDDEN)
-    expect(() => assertBroadcastAuthorized(lead, 'tree', 'event', allowed)).not.toThrow()
-    expect(() => assertBroadcastAuthorized(child, 'children', 'event', blocked)).not.toThrow()
-    expect(() => assertBroadcastAuthorized(child, 'subtree', 'event', blocked)).not.toThrow()
-    expect(() => assertBroadcastAuthorized(child, 'siblings', 'event', allowed)).not.toThrow()
-    expectCommError(() => assertBroadcastAuthorized(child, 'siblings', 'event', blocked), COMM_ERROR_CODES.FORBIDDEN)
+    expectCommError(() =>{  assertBroadcastAuthorized(lead, 'tree', 'request', allowed) }, COMM_ERROR_CODES.FORBIDDEN)
+    expectCommError(() =>{  assertBroadcastAuthorized(ext, 'tree', 'event', allowed) }, COMM_ERROR_CODES.FORBIDDEN)
+    expectCommError(() =>{  assertBroadcastAuthorized(child, 'tree', 'event', allowed) }, COMM_ERROR_CODES.FORBIDDEN)
+    expect(() =>{  assertBroadcastAuthorized(lead, 'tree', 'event', allowed) }).not.toThrow()
+    expect(() =>{  assertBroadcastAuthorized(child, 'children', 'event', blocked) }).not.toThrow()
+    expect(() =>{  assertBroadcastAuthorized(child, 'subtree', 'event', blocked) }).not.toThrow()
+    expect(() =>{  assertBroadcastAuthorized(child, 'siblings', 'event', allowed) }).not.toThrow()
+    expectCommError(() =>{  assertBroadcastAuthorized(child, 'siblings', 'event', blocked) }, COMM_ERROR_CODES.FORBIDDEN)
   })
 })
 
 describe('audit log', () => {
   it('canonicalizes and chains entries', () => {
     expect(canonicalJson({ b: 1, a: [2, { d: null, c: true }] })).toBe('{"a":[2,{"c":true,"d":null}],"b":1}')
-    expect(canonicalJson({ a: undefined as unknown as CommJsonValue, b: 1 })).toBe('{"b":1}')
+    expect(canonicalJson({ a: invalid(undefined), b: 1 })).toBe('{"b":1}')
     expect(canonicalJson('x')).toBe('"x"')
     expect(canonicalJson(null)).toBe('null')
     expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
@@ -311,7 +325,7 @@ describe('CommHub', () => {
       expectCommError(() => resolveCommPolicy({ [key]: 0 }), COMM_ERROR_CODES.INVALID_CONFIG)
       expectCommError(() => resolveCommPolicy({ [key]: 1.5 }), COMM_ERROR_CODES.INVALID_CONFIG)
     }
-    expectCommError(() => resolveCommPolicy({ allowPeerMessaging: 'yes' as unknown as boolean }), COMM_ERROR_CODES.INVALID_CONFIG)
+    expectCommError(() => resolveCommPolicy({ allowPeerMessaging: invalid('yes') }), COMM_ERROR_CODES.INVALID_CONFIG)
   })
 
   it('registers peers and rejects malformed identities', () => {
@@ -325,13 +339,13 @@ describe('CommHub', () => {
     expectCommError(() => hub.registerPeer({ peerId: 'ext-2', treeId: 'tree-1', role: 'external' }), COMM_ERROR_CODES.PEER_LIMIT)
 
     const other = new CommHub()
-    expectCommError(() => other.registerPeer(null as unknown as CommPeerInput), COMM_ERROR_CODES.INVALID_PEER)
+    expectCommError(() => other.registerPeer(invalid(null)), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, peerId: '-bad' }), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, treeId: '-bad' }), COMM_ERROR_CODES.INVALID_PEER)
-    expectCommError(() => other.registerPeer({ ...leadInput, role: 'boss' as unknown as 'lead' }), COMM_ERROR_CODES.INVALID_PEER)
+    expectCommError(() => other.registerPeer({ ...leadInput, role: invalid('boss') }), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, name: '' }), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, name: 'x'.repeat(129) }), COMM_ERROR_CODES.INVALID_PEER)
-    expectCommError(() => other.registerPeer({ ...leadInput, tags: 'x' as unknown as string[] }), COMM_ERROR_CODES.INVALID_PEER)
+    expectCommError(() => other.registerPeer({ ...leadInput, tags: invalid('x') }), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, tags: Array.from({ length: 17 }, (_, i) => `t${i}`) }), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, tags: [''] }), COMM_ERROR_CODES.INVALID_PEER)
     expectCommError(() => other.registerPeer({ ...leadInput, tags: ['x'.repeat(65)] }), COMM_ERROR_CODES.INVALID_PEER)
@@ -364,7 +378,7 @@ describe('CommHub', () => {
     expect(hub.listPeers('tree-1')).toHaveLength(4)
     expect(hub.listPeers('tree-2')).toHaveLength(0)
     expectCommError(() => hub.onMessage('missing', () => {}), COMM_ERROR_CODES.UNKNOWN_PEER)
-    expectCommError(() => hub.onMessage('tree-1', 'nope' as unknown as () => void), COMM_ERROR_CODES.INVALID_PEER)
+    expectCommError(() => hub.onMessage('tree-1', invalid('nope')), COMM_ERROR_CODES.INVALID_PEER)
     const seen: CommEnvelope[] = []
     const handler = (envelope: CommEnvelope): void => { seen.push(envelope) }
     const off = hub.onMessage('tree-1', handler)
@@ -399,8 +413,8 @@ describe('CommHub', () => {
     expectCommError(() => hub.send(validEnvelope({ id: 'msg-bad', to: { kind: 'agent', peerId: 'missing' } })), COMM_ERROR_CODES.UNKNOWN_PEER)
     expectCommError(() => hub.send({ ...validEnvelope({ id: 'msg-spoof' }), from: { ...peerRefOf(child), depth: 2 } }), COMM_ERROR_CODES.UNAUTHORIZED)
     expectCommError(() => hub.send({ ...validEnvelope({ id: 'msg-unreg' }), from: { peerId: 'ghost', treeId: 'tree-1', role: 'subagent', depth: 1 } }), COMM_ERROR_CODES.UNAUTHORIZED)
-    expectCommError(() => hub.send({ ...validEnvelope({ id: 'msg-nofrom' }), from: undefined as unknown as CommEnvelopeInput['from'] }), COMM_ERROR_CODES.INVALID_ENVELOPE)
-    expectCommError(() => hub.send(null as unknown as CommEnvelopeInput), COMM_ERROR_CODES.INVALID_ENVELOPE)
+    expectCommError(() => hub.send({ ...validEnvelope({ id: 'msg-nofrom' }), from: invalid(undefined) }), COMM_ERROR_CODES.INVALID_ENVELOPE)
+    expectCommError(() => hub.send(invalid(null)), COMM_ERROR_CODES.INVALID_ENVELOPE)
     expectCommError(() => hub.send(validEnvelope({ id: 'msg-bc-big', kind: 'event', from: peerRefOf(hub.getPeer('tree-1') as CommPeer), to: { kind: 'broadcast', scope: 'tree' } })), COMM_ERROR_CODES.BROADCAST_TOO_LARGE)
 
     const { hub: hub2 } = setupHub({ maxBroadcastRecipients: 10 })
@@ -527,16 +541,16 @@ describe('ExternalGateway', () => {
     expectCommError(() => new ExternalGateway({ maxCallsPerMinute: 0 }), COMM_ERROR_CODES.INVALID_CONFIG)
     expect(gateway.registerMethod(ping)).toEqual({ name: 'comm.ping', tier: 'observe', scopes: [], description: 'ping' })
     expectCommError(() => gateway.registerMethod(ping), COMM_ERROR_CODES.DUPLICATE_METHOD)
-    expectCommError(() => gateway.registerMethod(null as unknown as ExternalMethodSpec), COMM_ERROR_CODES.INVALID_METHOD)
+    expectCommError(() => gateway.registerMethod(invalid(null)), COMM_ERROR_CODES.INVALID_METHOD)
     expectCommError(() => gateway.registerMethod({ ...ping, name: 'ping' }), COMM_ERROR_CODES.INVALID_METHOD)
     expectCommError(() => gateway.registerMethod({ ...ping, name: 'Bad.ping' }), COMM_ERROR_CODES.INVALID_METHOD)
     expectCommError(() => gateway.registerMethod({ ...ping, name: `a.${'b'.repeat(130)}` }), COMM_ERROR_CODES.INVALID_METHOD)
-    expectCommError(() => gateway.registerMethod({ ...ping, name: 'x.y', tier: 'root' as unknown as 'observe' }), COMM_ERROR_CODES.INVALID_METHOD)
+    expectCommError(() => gateway.registerMethod({ ...ping, name: 'x.y', tier: invalid('root') }), COMM_ERROR_CODES.INVALID_METHOD)
     expectCommError(() => gateway.registerMethod({ ...ping, name: 'x.y', scopes: [''] }), COMM_ERROR_CODES.INVALID_METHOD)
     expectCommError(() => gateway.registerMethod({ ...ping, name: 'x.y', description: '' }), COMM_ERROR_CODES.INVALID_METHOD)
-    expectCommError(() => gateway.registerMethod({ ...ping, name: 'x.y', handler: null as unknown as () => CommJsonValue }), COMM_ERROR_CODES.INVALID_METHOD)
+    expectCommError(() => gateway.registerMethod({ ...ping, name: 'x.y', handler: invalid(null) }), COMM_ERROR_CODES.INVALID_METHOD)
     expect(gateway.registerMethods([{ ...ping, name: 'comm.other', scopes: ['comm.read'] }])).toHaveLength(1)
-    expectCommError(() => gateway.listMethods(null as unknown as ExternalPrincipal), COMM_ERROR_CODES.INVALID_PRINCIPAL)
+    expectCommError(() => gateway.listMethods(invalid(null)), COMM_ERROR_CODES.INVALID_PRINCIPAL)
     expect(gateway.listMethods(observe).map(method => method.name)).toEqual(['comm.ping', 'comm.other'])
     expect(gateway.listMethods({ ...observe, scopes: [] }).map(method => method.name)).toEqual(['comm.ping'])
     expect(gateway.listMethods({ ...observe, tier: 'session' }).map(method => method.name)).toEqual(['comm.ping', 'comm.other'])
@@ -545,14 +559,14 @@ describe('ExternalGateway', () => {
   it('enforces tier, scope, rate, session, and handler checks', async () => {
     let clock = 1_000_000
     const gateway = new ExternalGateway({ now: () => clock, maxCallsPerMinute: 2 })
-    gateway.registerMethod({ name: 'comm.echo', tier: 'session', scopes: ['comm.read'], description: 'echo', handler: (params) => params ?? null })
-    gateway.registerMethod({ name: 'comm.badjson', tier: 'observe', scopes: [], description: 'bad', handler: () => Number.NaN as unknown as CommJsonValue })
+    gateway.registerMethod({ name: 'comm.echo', tier: 'session', scopes: ['comm.read'], description: 'echo', handler: params => params ?? null })
+    gateway.registerMethod({ name: 'comm.badjson', tier: 'observe', scopes: [], description: 'bad', handler: () => invalid(Number.NaN) })
     gateway.registerMethod({ name: 'comm.commerr', tier: 'observe', scopes: [], description: 'err', handler: () => { throw new CommError(COMM_ERROR_CODES.SESSION_DENIED, 'denied') } })
     gateway.registerMethod({ name: 'comm.throw', tier: 'observe', scopes: [], description: 'throw', handler: () => { throw new Error('boom') } })
     gateway.registerMethod({ name: 'comm.throw2', tier: 'observe', scopes: [], description: 'throw2', handler: () => { throw 'raw' } })
 
-    await expectCommReject(gateway.invoke(null as unknown as ExternalPrincipal, 'comm.echo'), COMM_ERROR_CODES.INVALID_PRINCIPAL)
-    await expectCommReject(gateway.invoke(observe, 'comm.echo', Number.NaN as unknown as CommJsonValue), COMM_ERROR_CODES.INVALID_PARAMS)
+    await expectCommReject(gateway.invoke(invalid(null), 'comm.echo'), COMM_ERROR_CODES.INVALID_PRINCIPAL)
+    await expectCommReject(gateway.invoke(observe, 'comm.echo', invalid(Number.NaN)), COMM_ERROR_CODES.INVALID_PARAMS)
     await expectCommReject(gateway.invoke(observe, 'comm.missing'), COMM_ERROR_CODES.UNKNOWN_METHOD)
     await expectCommReject(gateway.invoke({ ...observe, scopes: ['*'] }, 'comm.echo'), COMM_ERROR_CODES.FORBIDDEN_TIER)
     await expectCommReject(gateway.invoke({ id: 'sdk-x', tier: 'session', scopes: [] }, 'comm.echo'), COMM_ERROR_CODES.SCOPE_DENIED)
@@ -598,13 +612,13 @@ describe('ExternalGateway', () => {
     expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', id: null, method: 'comm.ping' })).toMatchObject({ id: null, result: { ok: true } })
     expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', method: 'comm.ping' })).toMatchObject({ id: null, result: { ok: true } })
     expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', id: 4, method: 'comm.nope' })).toMatchObject({ id: 4, error: { code: -32601, data: { code: COMM_ERROR_CODES.UNKNOWN_METHOD } } })
-    expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', id: 5, method: 'comm.ping' }).then(async () => handleJsonRpcRequest(gateway, null as unknown as ExternalPrincipal, { jsonrpc: '2.0', id: 6, method: 'comm.ping' }))).toMatchObject({ id: 6, error: { code: -32600 } })
-    expect(await handleJsonRpcRequest(gateway, { id: 'sdk-obs', tier: 'observe', scopes: [] } as ExternalPrincipal, { jsonrpc: '2.0', id: 7, method: 'comm.other' })).toMatchObject({ id: 7, error: { code: -32601 } })
+    expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', id: 5, method: 'comm.ping' }).then(async () => handleJsonRpcRequest(gateway, invalid(null), { jsonrpc: '2.0', id: 6, method: 'comm.ping' }))).toMatchObject({ id: 6, error: { code: -32600 } })
+    expect(await handleJsonRpcRequest(gateway, { id: 'sdk-obs', tier: 'observe', scopes: [] }, { jsonrpc: '2.0', id: 7, method: 'comm.other' })).toMatchObject({ id: 7, error: { code: -32601 } })
     gateway.registerMethod({ name: 'comm.invalidParams', tier: 'observe', scopes: [], description: 'x', handler: () => { throw new CommError(COMM_ERROR_CODES.INVALID_PARAMS, 'bad params') } })
     expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', id: 8, method: 'comm.invalidParams' })).toMatchObject({ id: 8, error: { code: -32602 } })
     gateway.registerMethod({ name: 'comm.denied', tier: 'admin', scopes: [], description: 'x', handler: () => null })
     expect(await handleJsonRpcRequest(gateway, principal, { jsonrpc: '2.0', id: 9, method: 'comm.denied' })).toMatchObject({ id: 9, error: { code: -32000, data: { code: COMM_ERROR_CODES.FORBIDDEN_TIER } } })
-    const broken = { invoke: async () => { throw new Error('transport exploded') } } as unknown as ExternalGateway
+    const broken = invalid({ invoke: async () => { throw new Error('transport exploded') } })
     expect(await handleJsonRpcRequest(broken, principal, { jsonrpc: '2.0', id: 10, method: 'comm.ping' })).toMatchObject({ id: 10, error: { code: -32603 } })
   })
 
@@ -678,7 +692,7 @@ describe('Rattle proof gate', () => {
     const ok = evaluateProofGate(bundle)
     expect(ok.allowed).toBe(true)
     expect(ok.violations).toEqual([])
-    expect(ok.bundleHash).toBe(hashProofBundle(bundle as unknown as CommJsonValue))
+    expect(ok.bundleHash).toBe(hashProofBundle(bundle))
     expect(evaluateProofGate(bundle, { requireX86Model: false }).allowed).toBe(true)
     expect(evaluateProofGate({ ...bundle, x86Model: 'skipped' }, { requireX86Model: false }).allowed).toBe(true)
     expect(evaluateProofGate(bundle, { expectedEnvironment: { ...bundle.environment, cpuFeatures: ['sse4_2', 'avx2', 'avx2'] } }).allowed).toBe(true)
@@ -711,7 +725,7 @@ describe('Rattle proof gate', () => {
     expect(codes(cyclic)).toContain(PROOF_VIOLATIONS.INVALID_BUNDLE)
     // createProofRef carries only contract id, hash, gate.
     const ref = createProofRef(bundle)
-    expect(ref).toEqual({ contractId: bundle.contractId, bundleHash: hashProofBundle(bundle as unknown as CommJsonValue), gate: 'passed' })
+    expect(ref).toEqual({ contractId: bundle.contractId, bundleHash: hashProofBundle(bundle), gate: 'passed' })
     expect(createProofRef(bundle, 'not-required').gate).toBe('not-required')
     expect(bundle.environment.abi).toBe('none')
   })
@@ -745,7 +759,7 @@ describe('CommService plugin', () => {
     const ctx = new Context()
     await ctx.plugin(CommService, { enableDefaultExternalCatalog: false })
     expect(ctx.comm.external.listMethods({ id: 'p', tier: 'admin', scopes: [] })).toEqual([])
-    expectCommError(() => new CommService(new Context(), { policy: 'bad' as unknown as Record<string, never> }), COMM_ERROR_CODES.INVALID_CONFIG)
+    expectCommError(() => new CommService(new Context(), { policy: invalid('bad') }), COMM_ERROR_CODES.INVALID_CONFIG)
     expectCommError(() => new CommService(new Context(), { policy: { maxHops: 0 } }), COMM_ERROR_CODES.INVALID_CONFIG)
   })
 })

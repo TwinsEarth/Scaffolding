@@ -1887,6 +1887,16 @@ it('lists absent Official entries offline without resolving their packages or co
   expect(registry).not.toHaveBeenCalled()
 })
 
+it('offers absent Official entries at the packed CLI platform version', async () => {
+  const { manager, profile } = await fixture()
+  const platform = '0.3.0-rc.5'
+  writeFileSync(profile.installAnchor, JSON.stringify({ name: '@deepseek-ai/dsh', version: platform }))
+  const entry = OFFICIAL_ON_DEMAND_CATALOG[0]!
+  expect((await manager.listBundles()).find(bundle => bundle.name === entry.packageName)).toMatchObject({
+    installTarget: { spec: `${entry.packageName}@${platform}`, version: platform },
+  })
+})
+
 it.each([false, true])('applies offline platform admission to an uninstalled Official bundle (selected=%s)', async (selected) => {
   const entry = OFFICIAL_ON_DEMAND_CATALOG[0]!
   const previous = Object.getOwnPropertyDescriptor(entry, 'platforms')

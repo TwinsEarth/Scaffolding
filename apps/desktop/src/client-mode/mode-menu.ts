@@ -51,10 +51,10 @@ export const MODE_MENU_HINTS = Object.freeze({
  */
 export function buildModeMenu(input: ModeMenuInput = {}): ModeMenu {
   const supported = input.supported === true
-  const phase = String(input.phase ?? 'idle')
+  const phase = input.phase ?? 'idle'
   const busy = phase === 'applying' || phase === 'accepted' || phase === 'rolling_back'
   const degraded = phase === 'degraded'
-  const current = String(input.mode ?? 'standard')
+  const current = input.mode ?? 'standard'
   const queueDepth = Math.max(0, Number(input.queueDepth) || 0)
 
   const items = MODE_IDS.map(mode => ({
@@ -83,7 +83,7 @@ export function menuKeyAction(
   count: number,
 ): { type: 'focus'; index: number } | { type: 'select' } | { type: 'close' } | { type: 'none' } {
   if (count <= 0) return { type: 'none' }
-  const current = Math.min(Math.max(0, Number(index) || 0), count - 1)
+  const current = Math.min(Math.max(0, index || 0), count - 1)
   switch (key) {
     case 'ArrowDown':
     case 'ArrowRight':

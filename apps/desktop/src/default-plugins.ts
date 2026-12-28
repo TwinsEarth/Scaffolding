@@ -1,8 +1,8 @@
 /**
  * First-run seeding of the third-party bundles this Desktop build ships with.
  *
- * The packages are installed from the registry at their latest version into the
- * active profile, then enabled as bundle layers. Only missing packages are
+ * The packages are installed from the registry at their pinned exact versions
+ * into the active profile, then enabled as bundle layers. Only missing packages are
  * installed: an existing profile keeps the versions its owner chose. A marker
  * records the attempt so a successful seed never runs again, while a failed one
  * is retried a bounded number of times on later launches.
@@ -14,16 +14,25 @@ import { appendFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readProfileManifest, writeProfileBundles } from '@deepseek-ai/dsh-app-boot'
 import { desktopNodeEnvironment } from './node-environment.ts'
+import { FANG_PLUGIN_EXACT_VERSION, W2M_PLUGIN_EXACT_VERSION } from '@deepseek-ai/dsh-agentos-bundle'
 
-/** Third-party bundles a fresh Desktop profile carries. */
+/**
+ * Third-party bundles a fresh Desktop profile carries (Decision 8): only the two
+ * pinned bundles; timemachine / ai-prison / dsh-2xray / dsh-im / dshmarket are
+ * never seeded by default.
+ */
 export const DEFAULT_PLUGIN_PACKAGES = [
   '@twinsearth/fang-dsh-plugin',
   '@twinsearth/w2m-dsh-plugin',
-  '@twinsearth/timemachine-dsh-plugin',
-  '@twinsearth/ai-prison-dsh-plugin',
-  '@twinsearth/dsh-2xray',
-  'dshmarket',
 ] as const
+
+type DefaultPluginPackageName = (typeof DEFAULT_PLUGIN_PACKAGES)[number]
+
+/** Exact versions seeded for DEFAULT_PLUGIN_PACKAGES (never dist-tags). */
+const DEFAULT_PLUGIN_EXACT_VERSIONS: Readonly<Record<DefaultPluginPackageName, string>> = {
+  '@twinsearth/fang-dsh-plugin': FANG_PLUGIN_EXACT_VERSION,
+  '@twinsearth/w2m-dsh-plugin': W2M_PLUGIN_EXACT_VERSION,
+}
 
 const MARKER_FILE = '.scaffold-default-plugins.json'
 const LOG_FILE = 'scaffold-default-plugins.log'
@@ -53,6 +62,7 @@ export interface SeedDefaultPluginsOptions {
 function readMarker(path: string): SeedMarker | undefined {
   try {
     const value = JSON.parse(readFileSync(path, 'utf8')) as SeedMarker
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- seed markers are read from disk and validated at runtime.
     return value.schemaVersion === 1 ? value : undefined
   } catch {
     return undefined
@@ -85,7 +95,7 @@ function declaresBundle(profileDir: string, name: string): boolean {
 function packageManagerEnvironment(options: SeedDefaultPluginsOptions): NodeJS.ProcessEnv {
   const environment = { ...options.environment }
   for (const key of Object.keys(environment)) {
-    if (/^npm_config_|^(?:NODE_AUTH_TOKEN|NPM_TOKEN|NPM_AUTH_TOKEN)$/i.test(key)) delete environment[key]
+    if (/^npm_config_|^(?:NODE_AUTH_TOKEN|NPM_TOKEN|NPM_AUTH_TOKEN)$/i.test(key)) Reflect.deleteProperty(environment, key)
   }
   const config = join(options.profileDir, NPM_CONFIG_FILE)
   environment.NPM_CONFIG_USERCONFIG = config
@@ -109,7 +119,7 @@ function runPnpm(options: SeedDefaultPluginsOptions, specs: readonly string[]): 
     child.stdout.on('data', collect)
     child.stderr.on('data', collect)
     const timer = setTimeout(() => { child.kill('SIGTERM') }, INSTALL_TIMEOUT_MS)
-    timer.unref?.()
+    timer.unref()
     child.once('error', (error) => {
       clearTimeout(timer)
       resolve({ code: -1, output: `${output}\n${String(error)}` })
@@ -150,7 +160,7 @@ export async function seedDefaultPlugins(options: SeedDefaultPluginsOptions): Pr
 
   let failure: readonly string[] = []
   if (missing.length > 0) {
-    const specs = missing.map(name => `${name}@latest`)
+    const specs = missing.map(name => `${name}@${DEFAULT_PLUGIN_EXACT_VERSIONS[name]}`)
     await log(`installing ${specs.join(', ')}`)
     const result = await runPnpm(options, specs)
     await log(`pnpm add exit=${String(result.code)}\n${result.output.slice(-4000)}`)

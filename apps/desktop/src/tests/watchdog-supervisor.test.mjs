@@ -19,7 +19,7 @@ function waitFor(predicate, timeoutMs = 15000, stepMs = 100) {
   return new Promise((resolve, reject) => {
     const timer = setInterval(() => {
       if (predicate()) { clearInterval(timer); resolve(true) }
-      else if (Date.now() - started > timeoutMs) { clearInterval(timer); reject(new Error('timeout')) }
+      else if (Date.now() - started > timeoutMs) { clearInterval(timer); reject(/* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('timeout')) }
     }, stepMs)
   })
 }

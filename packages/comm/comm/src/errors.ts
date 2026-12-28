@@ -55,7 +55,7 @@ export const COMM_ERROR_CODES = {
 export type CommErrorCode = typeof COMM_ERROR_CODES[keyof typeof COMM_ERROR_CODES]
 
 /** Typed error thrown by every MCL entry point. */
-export class CommError extends Error {
+export class CommError extends /* plain-error: CommError is the coded error base; comm has no dsh-error dependency. */ Error {
   readonly code: CommErrorCode
   readonly details?: CommJsonValue
 

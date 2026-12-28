@@ -12,7 +12,8 @@
  * - performance never detours through the administrator launcher;
  * - hibernate may still ask for the launcher when Windows requires elevation.
  */
-
+/* oxlint-disable typescript/no-unnecessary-condition -- preload IPC payloads are runtime-validated beyond their static shapes. */
+/* oxlint-disable typescript/no-unnecessary-type-conversion -- preload normalizes IPC values with String() intentionally. */
 import { ipcRenderer } from 'electron'
 import { DESKTOP_IPC } from './ipc.ts'
 import { MODE_MENU_HINTS, MODE_MENU_LABELS } from './client-mode/mode-menu.ts'
@@ -240,7 +241,10 @@ export function installClientModePill(): void {
   function showNote(text: string, tone: 'info' | 'ok' | 'bad' = 'info'): void {
     note.hidden = false
     note.textContent = text
-    note.style.background = tone === 'bad' ? 'rgba(127,29,29,.94)' : tone === 'ok' ? 'rgba(20,83,45,.94)' : 'rgba(17,24,39,.92)'
+    let background = 'rgba(17,24,39,.92)'
+    if (tone === 'bad') background = 'rgba(127,29,29,.94)'
+    else if (tone === 'ok') background = 'rgba(20,83,45,.94)'
+    note.style.background = background
     if (noteTimer !== null) window.clearTimeout(noteTimer)
     noteTimer = window.setTimeout(() => { note.hidden = true; noteTimer = null }, 3500)
   }
@@ -445,7 +449,7 @@ export function installClientModePill(): void {
     }
     toggleMenu()
   })
-  menu.addEventListener('click', event => event.stopPropagation())
+  menu.addEventListener('click', (event) => { event.stopPropagation() })
   document.addEventListener('click', () => { if (menuOpen) closeMenu() })
   document.addEventListener('keydown', (event) => {
     if (!menuOpen) return

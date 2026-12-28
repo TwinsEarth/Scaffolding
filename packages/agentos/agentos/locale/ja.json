@@ -1,0 +1,20 @@
+{
+  "meta.title": "エージェント・ユニバース（AgentOS）",
+  "meta.description": "エージェント・ユニバースのホスト権限、Token 予算、ポリシーゲート、タスクネットワークを管理します。",
+  "field.dataDir.label": "データディレクトリ",
+  "field.dataDir.description": "監査台帳、Token ポリシー台帳、ユニバース状態を保存するディレクトリ。空欄の場合はプロファイルごとに分離されます。",
+  "field.featureMaster.label": "AgentOS マスタースイッチを有効化",
+  "field.featureMaster.description": "すべての AgentOS 機能のマスター feature flag。無効時は宇宙への准入を拒否します。",
+  "field.featureG0.label": "G0 基盤を有効化",
+  "field.featureG0.description": "安全レッドライン、監査台帳、権限プリセット基盤を有効にします。",
+  "field.featureG1.label": "G1 宇宙准入を有効化",
+  "field.featureG1.description": "5 つ目の権限プリセット「エージェント・ユニバース」とセッション准入チェックを有効にします。",
+  "field.featureG2.label": "G2 セッション接続を有効化",
+  "field.featureG2.description": "セッション接続、メインエージェント実行環境、サンドボックス委譲を有効にします。",
+  "field.featureG3.label": "G3 ネットワークと艦隊を有効化",
+  "field.featureG3.description": "タスクネットワーク、外部クレジット報酬、共同艦隊連携を有効にします。",
+  "field.maxConcurrentSandboxes.label": "同時実行サンドボックス上限",
+  "field.maxConcurrentSandboxes.description": "同時にアクティブにできるサンドボックスの上限数。超過時は新規作成を拒否します。",
+  "field.adoptionTimeoutMs.label": "接続確認タイムアウト（ミリ秒）",
+  "field.adoptionTimeoutMs.description": "宇宙接続時にホストブリッジと復元チェックを待機する最大ミリ秒数。超過するとロールバックされます。"
+}

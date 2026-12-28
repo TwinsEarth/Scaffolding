@@ -36,6 +36,13 @@ it('keeps an installation without workspace dependencies on the registry path', 
   expect(officialBundleInstallTarget(name, anchor, version)).toEqual({ spec: `${name}@${version}`, version })
 })
 
+it('uses the packed CLI platform version for registry targets instead of the product release', () => {
+  const { anchor } = fixture()
+  const platform = '0.3.0-rc.5'
+  writeFileSync(anchor, JSON.stringify({ name: '@deepseek-ai/dsh', version: platform }))
+  expect(officialBundleInstallTarget(name, anchor, version)).toEqual({ spec: `${name}@${platform}`, version: platform })
+})
+
 it('finds the package by manifest name rather than assuming its workspace directory', () => {
   const { anchor, directory } = fixture()
   expect(officialBundleInstallTarget(name, anchor, version)).toEqual({ spec: `link:${directory}`, version })

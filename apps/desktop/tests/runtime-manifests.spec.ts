@@ -3,8 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { prepareRuntimeManifests } from '../scripts/prepare-runtime-manifests.ts'
+import { DSH_PLATFORM_VERSION } from '../src/platform-version.ts'
 import { verifyDesktopRuntime, writeDesktopRuntime } from '../src/runtime-tree.ts'
 import { runtimeFixture } from './runtime-fixture.ts'
+
+function manifestVersion(path: string): unknown {
+  return (JSON.parse(readFileSync(path, 'utf8')) as { version?: unknown }).version
+}
 
 it('seals dependency metadata that remains unchanged by archive preparation', async () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-manifests-'))
@@ -20,6 +25,10 @@ it('seals dependency metadata that remains unchanged by archive preparation', as
     await prepareRuntimeManifests(root)
     expect(JSON.parse(readFileSync(manifest, 'utf8'))).toEqual({ name: 'nested', version: '1.0.0',
       main: 'index.js', dependencies: { runtime: '1.0.0' } })
+    expect(manifestVersion(join(root, 'node_modules/@deepseek-ai/dsh/package.json')))
+      .toBe(DSH_PLATFORM_VERSION)
+    expect(manifestVersion(join(root, 'node_modules/@deepseek-ai/dsh-base/package.json')))
+      .toBe('1.0.0')
     writeDesktopRuntime(root, fixture.release, fixture.sharedPackages.map(entry => entry.name))
     await prepareRuntimeManifests(root)
     await verifyDesktopRuntime(root, fixture.release.version)

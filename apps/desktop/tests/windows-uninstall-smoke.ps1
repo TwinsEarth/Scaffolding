@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$ProductName,
     [Parameter(Mandatory)][string]$RegistryKey, [Parameter(Mandatory)][string]$OutputDirectory,
-    [Parameter(Mandatory)][string]$Language, [Parameter(Mandatory)][string]$PackageName)
+    [Parameter(Mandatory)][string]$Language, [Parameter(Mandatory)][string]$PackageName,
+    [Parameter(Mandatory)][string]$ScaffoldUserDataDirName)
 $ErrorActionPreference = 'Stop'
 $copy = (Get-Content (Join-Path $PSScriptRoot "../installer/locales/$Language.json") -Encoding UTF8 -Raw | ConvertFrom-Json).uninstaller
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
@@ -16,6 +17,7 @@ $installPath = Join-Path $OutputDirectory 'Uninstall App'
 $homePath = Join-Path $OutputDirectory 'Harness Home'
 $externalPath = Join-Path $OutputDirectory 'External Project'
 $productDataPath = Join-Path $roaming $ProductName
+$scaffoldUserDataPath = Join-Path $roaming $ScaffoldUserDataDirName
 # Electron nests user data under the package scope; electron-builder strips the separator from the updater cache name.
 $scopePath = Join-Path $roaming $PackageName.Split('/')[0]
 $userDataPath = Join-Path $roaming ($PackageName -replace '/', '\')
@@ -62,13 +64,14 @@ try {
         if ($deepAsset.Length -le 260) { throw 'Uninstall fixture must exceed MAX_PATH' }
         [IO.Directory]::CreateDirectory('\\?\' + [IO.Path]::GetDirectoryName($deepAsset)) | Out-Null
         [IO.File]::WriteAllText(('\\?\' + $deepAsset), 'long path payload')
-        foreach ($path in @($homePath, $productDataPath, $userDataPath, $cachePath, $externalPath)) { New-Item -ItemType Directory -Force -Path $path | Out-Null }
+        foreach ($path in @($homePath, $productDataPath, $scaffoldUserDataPath, $userDataPath, $cachePath, $externalPath)) { New-Item -ItemType Directory -Force -Path $path | Out-Null }
         [IO.File]::WriteAllText((Join-Path $externalPath 'keep.txt'), 'outside data root')
         if (-not (Test-Path -LiteralPath (Join-Path $userDataPath 'linked-project'))) {
             New-Item -ItemType Junction -Path (Join-Path $userDataPath 'linked-project') -Target $externalPath | Out-Null
         }
         [IO.File]::WriteAllText((Join-Path $homePath 'session.txt'), 'keep session')
         [IO.File]::WriteAllText((Join-Path $productDataPath 'state.txt'), 'product data')
+        [IO.File]::WriteAllText((Join-Path $scaffoldUserDataPath 'preferences.json'), 'scaffold user data')
         [IO.File]::WriteAllText((Join-Path $userDataPath 'Local State'), 'chromium profile')
         [IO.File]::WriteAllText((Join-Path $cachePath 'download.txt'), 'update')
         Copy-Item -LiteralPath (Join-Path $installPath ('Uninstall ' + $ProductName + '.exe')) -Destination $uninstaller -Force
@@ -228,6 +231,7 @@ try {
         if ([IO.File]::ReadAllText((Join-Path $externalPath 'keep.txt')) -ne 'outside data root') { throw 'Cleanup followed a junction into a project' }
         if (-not (Test-Path (Join-Path $homePath 'session.txt'))) { throw "Harness home retention failed: $mode" }
         if ((Test-Path (Join-Path $productDataPath 'state.txt')) -ne $retained) { throw "Product data retention failed: $mode" }
+        if ((Test-Path (Join-Path $scaffoldUserDataPath 'preferences.json')) -ne $retained) { throw "Scaffold user data retention failed: $mode" }
         if ((Test-Path (Join-Path $userDataPath 'Local State')) -ne $userDataRetained) { throw "Electron user data retention failed: $mode" }
         if ((Test-Path -LiteralPath $scopePath) -ne $userDataRetained) { throw "Package scope directory retention failed: $mode" }
         if ((Test-Path (Join-Path $cachePath 'download.txt')) -ne $retained) { throw "Update cache retention failed: $mode" }
@@ -367,7 +371,7 @@ try {
     }
     [Environment]::SetEnvironmentVariable('DSH_HOME', $originalHome, 'Process')
     # Only unique test identities below known application-data parents are removed.
-    foreach ($pair in @(@($productDataPath, $roaming), @($scopePath, $roaming), @($cachePath, $local))) {
+    foreach ($pair in @(@($productDataPath, $roaming), @($scaffoldUserDataPath, $roaming), @($scopePath, $roaming), @($cachePath, $local))) {
         $target = [IO.Path]::GetFullPath($pair[0])
         if ([IO.Path]::GetDirectoryName($target) -ne $pair[1] -or -not ([IO.Path]::GetFileName($target).StartsWith('Harness Installer Test ') -or [IO.Path]::GetFileName($target).StartsWith('@harness-installer-test'))) { throw 'Unexpected fixture cleanup path' }
         if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }

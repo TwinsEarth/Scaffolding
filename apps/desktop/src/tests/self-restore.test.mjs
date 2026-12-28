@@ -63,7 +63,7 @@ test('a write that throws is reported, not swallowed', async () => {
   restore.record({ key: 'priority', kind: 'priority', original: 'normal', applied: 'above-normal' })
   const result = await restore.restore({
     read: () => 'above-normal',
-    write: () => { throw new Error('access denied') },
+    write: () => { throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error('access denied') },
   })
   assert.equal(result.failed[0].reason, 'access denied')
   assert.equal(result.pending, 1)

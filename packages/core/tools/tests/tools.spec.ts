@@ -29,7 +29,7 @@ import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'blocker': { kind: 'blocker' } & ContextFormed
     'child': { kind: 'child' } & ContextFormed
@@ -68,7 +68,7 @@ const echoTool = defineTool({
 })
 
 describe('ToolRuntime', () => {
-  it.each([{ mode: 'ptc' }, { maxParallelSubCalls: 4 }])('rejects removed execution configuration %j during plugin mounting', async (config) => {
+  it.each([{ mode: 'native' }, { mode: 'ptc' }, { mode: 'both' }, { maxParallelSubCalls: 4 }])('rejects removed execution configuration %j during plugin mounting', async (config) => {
     const ctx = new Context()
     try {
       await ctx.plugin(PersistedSessionDataService)
@@ -933,6 +933,30 @@ describe('ToolRuntime', () => {
         agent, toolName: 'echo', callId: 'c1', reason: 'hook wants a human', displayReason: { en: 'Allow it?', zh: '允许吗？' },
       })
       expect(seen[0]?.signal).toBe(controller.signal)
+    })
+
+    it('forwards G2 automatic-approval countdown metadata to the approval waterfall', async () => {
+      const ctx = await approvalSetup()
+      const agent = await fakeAgent()
+      const seen: ApprovalRequest[] = []
+      ctx.on('approval/request', (req) => {
+        seen.push(req)
+        return Promise.resolve<ApprovalOutcome>('allowed-once')
+      })
+      ctx.on('tools/pre-execute', async (_exec, _next): Promise<PreToolDecision> => ({
+        kind: 'ask',
+        reason: 'hook wants a human',
+        autoApproval: { countdownMs: 3_000 },
+      }))
+
+      const controller = new AbortController()
+      const result = await executeToolFixture(ctx, {
+        callId: brandString<ToolCallId>('c-auto'), name: 'echo', arguments: { text: 'auto' }, agent, signal: controller.signal,
+      })
+
+      expect(result).toMatchObject({ isError: false, content: [{ type: 'text', text: 'auto' }] })
+      expect(seen).toHaveLength(1)
+      expect(seen[0]).toMatchObject({ toolName: 'echo', callId: 'c-auto', autoApproval: { countdownMs: 3_000 } })
     })
 
     it('denies with the user-rejection reason on rejected', async () => {

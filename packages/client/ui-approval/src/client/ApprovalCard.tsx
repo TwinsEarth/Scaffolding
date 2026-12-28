@@ -16,15 +16,26 @@ export function ApprovalCard(props: FactoryComponentPropsOf<'conversation.approv
 }
 
 function ApprovalFlow(props: FactoryComponentPropsOf<'conversation.approval.card'>) {
-  const { requestKey, title, description, subject, warning, allowLabel, canAnswer, onAllow, onReject, remember, rejectCountdown, t } = props
+  const {
+    requestKey, title, description, subject, warning, allowLabel, canAnswer, onAllow, onReject, remember,
+    rejectCountdown, autoApproval, t,
+  } = props
   const detail = props.callId === undefined ? null : props.renderSlot('conversation.approval.detail', { callId: props.callId })
   const Portal = props.useDocumentPortal()
   const [answered, setAnswered] = useState(false)
   const [remembered, setRemembered] = useState(false)
+  const autoCountdownMs = autoApproval !== undefined
+    && Number.isFinite(autoApproval.countdownMs)
+    && autoApproval.countdownMs > 0
+    ? autoApproval.countdownMs
+    : undefined
+  const [autoRemainingMs, setAutoRemainingMs] = useState(autoCountdownMs ?? 0)
   const waiting = useRef(false)
   const active = useRef(true)
   const composing = useRef(false)
   const compositionEnded = useRef(false)
+  const answerRef = useRef<(send: () => Promise<void>) => void>(() => {})
+  const autoAllowRef = useRef(onAllow)
   useEffect(() => {
     active.current = true
     return () => { active.current = false }
@@ -50,17 +61,43 @@ function ApprovalFlow(props: FactoryComponentPropsOf<'conversation.approval.card
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()
     event.stopPropagation()
+    if (autoCountdownMs !== undefined && event.key === 'Enter') return
     // oxlint-disable-next-line typescript/no-deprecated -- IME 229 covers engines without isComposing.
     if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing || event.keyCode === 229) return
     answer(event.key === 'Enter' ? currentAllow : currentReject)
   }
+  useEffect(() => {
+    if (autoCountdownMs === undefined || answered) return
+    const deadline = Date.now() + autoCountdownMs
+    setAutoRemainingMs(autoCountdownMs)
+    const interval = window.setInterval(() => {
+      setAutoRemainingMs(Math.max(0, deadline - Date.now()))
+    }, 100)
+    const timeout = window.setTimeout(() => {
+      setAutoRemainingMs(0)
+      answerRef.current(() => autoAllowRef.current())
+    }, autoCountdownMs)
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(timeout)
+    }
+  }, [autoCountdownMs, answered, requestKey])
   const answerReject = useCallback(() => { answer(currentReject) }, [answer, currentReject])
   const answerAllow = useCallback(() => { answer(currentAllow) }, [answer, currentAllow])
+  useEffect(() => {
+    answerRef.current = answer
+    autoAllowRef.current = onAllow
+  })
   const clearCountdown = answered ? undefined : rejectCountdown?.onClear
   let rejectLabel = t('reject')
   if (rejectCountdown !== undefined) {
     const seconds = Math.max(0, Math.ceil(rejectCountdown.remainingMs / 1000))
     rejectLabel = t('rejectCountdown', { seconds })
+  }
+  let allowButtonLabel = allowLabel ?? t(remember === undefined ? 'allowOnce' : 'allow')
+  if (autoCountdownMs !== undefined) {
+    const seconds = Math.max(0, Math.ceil(autoRemainingMs / 1000))
+    allowButtonLabel = t('autoAllowCountdown', { seconds })
   }
   return (
     <div className={css.root} data-approval-key={requestKey} aria-busy={answered}
@@ -107,8 +144,8 @@ function ApprovalFlow(props: FactoryComponentPropsOf<'conversation.approval.card
             <Button variant="outline" className={css.reject} disabled={answered} onClick={answerReject}>
               {rejectLabel}
             </Button>
-            <Button variant="primary" disabled={answered} onClick={answerAllow}>
-              {allowLabel ?? t(remember === undefined ? 'allowOnce' : 'allow')}
+            <Button variant="primary" disabled={answered || autoCountdownMs !== undefined} onClick={answerAllow}>
+              {allowButtonLabel}
             </Button>
           </div>
         </div>

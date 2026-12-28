@@ -17,7 +17,11 @@
  *
  * @module @deepseek-ai/dsh-comm
  */
-
+/* oxlint-disable typescript/no-explicit-any -- Cordis host hooks are untyped at this boundary. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-member-access -- Cordis hook payloads are runtime-guarded. */
+/* oxlint-disable typescript/no-unsafe-return -- Cordis hook callbacks preserve host return values. */
+/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-call -- Cordis runtime services are dynamically typed. */
+/* oxlint-disable typescript/no-base-to-string, typescript/no-unnecessary-condition -- external hook values are normalized defensively. */
 import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { AuditLog, sha256Hex, verifyAuditChain, type AuditLogEntry } from './audit.ts'
@@ -74,15 +78,15 @@ import type {
   CommPolicy,
 } from './types.ts'
 
-export * from './types.ts'
-export * from './errors.ts'
-export * from './audit.ts'
-export * from './protocol.ts'
-export * from './hub.ts'
-export * from './external.ts'
-export * from './proof-gate.ts'
-export * from './rattle.ts'
-export * from './rattle-tools.ts'
+export type * from './types.ts'
+export type * from './errors.ts'
+export type * from './audit.ts'
+export type * from './protocol.ts'
+export type * from './hub.ts'
+export type * from './external.ts'
+export type * from './proof-gate.ts'
+export type * from './rattle.ts'
+export type * from './rattle-tools.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -253,7 +257,7 @@ export class CommService extends Service {
       throw new CommError(COMM_ERROR_CODES.INVALID_CONFIG, 'comm policy must be an object')
     }
     this.audit = new AuditLog()
-    this.hub = new CommHub({ policy: policyInput as Partial<CommPolicy>, audit: this.audit })
+    this.hub = new CommHub({ policy: policyInput, audit: this.audit })
     this.external = new ExternalGateway({
       audit: this.audit,
       ...(config.externalMaxCallsPerMinute === undefined ? {} : { maxCallsPerMinute: config.externalMaxCallsPerMinute }),
@@ -279,7 +283,7 @@ export class CommService extends Service {
     ctx.effect(() => () => {
       this.bridgeDisposed = true
       for (const unsubscribe of this.peerUnsubscribers.values()) {
-        try { unsubscribe() } catch { /* hub disposal also clears handlers */ }
+        try { unsubscribe() } catch (_unsubscribeFailed) { /* hub disposal also clears handlers */ }
       }
       this.peerUnsubscribers.clear()
       this.agentPeers.clear()
@@ -335,7 +339,12 @@ export class CommService extends Service {
    * @param options - Optional response envelope identifier.
    * @returns The delivery receipt for the response.
    */
-  respond(responderPeerId: string, requestEnvelope: CommEnvelope, response: CommResponseInput, options?: { id?: string }): CommDeliveryReceipt {
+  respond(
+    responderPeerId: string,
+    requestEnvelope: CommEnvelope,
+    response: CommResponseInput,
+    options?: { id?: string },
+  ): CommDeliveryReceipt {
     return this.hub.respond(responderPeerId, requestEnvelope, response, options)
   }
 
@@ -675,7 +684,7 @@ export class CommService extends Service {
     if (typeof request.contractId !== 'string' || request.contractId.length === 0) {
       throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, 'contractId must be a non-empty string')
     }
-    const bundle = request.bundle as unknown
+    const bundle: unknown = request.bundle
     const expectedEnvironment = this.rattle.environment
     const gate = evaluateProofGate(bundle, {
       requireX86Model: this.rattle.requireX86Model,
@@ -714,8 +723,8 @@ export class CommService extends Service {
     const allowed = violations.length === 0
     let bundleHash: string | undefined
     try {
-      if (isPlainObject(bundle)) bundleHash = hashProofBundle(bundle as unknown as CommJsonValue)
-    } catch {
+      if (isPlainObject(bundle)) bundleHash = hashProofBundle(bundle)
+    } catch (_bundleHashFailed) {
       // Gate already reports malformed bundles; keep hash optional.
     }
     const finalGate: ProofGateResult = {
@@ -814,7 +823,8 @@ export class CommService extends Service {
   // ---------------------------------------------------------------------------
 
   private registerTools(scope: Context): void {
-    const tools = (scope as unknown as { tools?: { register(definition: unknown): () => void } }).tools
+    const rawScope: unknown = scope
+    const tools = (rawScope as { tools?: { register(definition: unknown): () => void } }).tools
     if (tools === undefined || typeof tools.register !== 'function') return
     const disposers: Array<() => void> = []
     for (const definition of createCommTools(this)) {
@@ -831,15 +841,16 @@ export class CommService extends Service {
     }
     const dispose = (): void => {
       for (const disposer of disposers) {
-        try { disposer() } catch { /* already disposed with scope */ }
+        try { disposer() } catch (_disposerFailed) { /* already disposed with scope */ }
       }
     }
-    ;(scope as unknown as { effect?: (callback: () => () => void, label?: string) => void })
+    ;(rawScope as { effect?: (callback: () => () => void, label?: string) => void })
       .effect?.(() => dispose, 'comm: rattle tools')
   }
 
   private installEventHooks(ctx: Context): void {
-    const bus = ctx as unknown as {
+    const rawCtx: unknown = ctx
+    const bus = rawCtx as {
       on(event: string, listener: (...args: any[]) => any): () => boolean
     }
     bus.on('tools/pre-execute', async (exec: any, next: () => Promise<any>) => {
@@ -847,9 +858,9 @@ export class CommService extends Service {
       if (typeof name !== 'string' || !(COMM_LAYER_TOOL_NAMES as readonly string[]).includes(name)) return next()
       if (name === 'rattle_compile' || name === 'antt_check' || name === 'x86_model_check' || name === 'rattle_prove') {
         const args = isPlainObject(exec?.arguments) ? exec.arguments : {}
-        const keys = name === 'antt_check' ? ['targetPath']
-          : name === 'x86_model_check' ? ['binaryPath']
-            : ['sourcePath', 'anttTargetPath', 'binaryPath']
+        let keys: string[] = ['sourcePath', 'anttTargetPath', 'binaryPath']
+        if (name === 'antt_check') keys = ['targetPath']
+        else if (name === 'x86_model_check') keys = ['binaryPath']
         for (const key of keys) {
           const value = args[key]
           if (typeof value !== 'string') continue
@@ -901,7 +912,10 @@ export class CommService extends Service {
       if (name === 'rattle_prove') {
         if (isPlainObject(value) && value.allowed === true) {
           this.clearProofFailures(agentId, contractId)
-          if (isPlainObject(value.gate)) this.lastProofGate.set(agentId, value.gate as unknown as ProofGateResult)
+          if (isPlainObject(value.gate)) {
+            const gateValue: unknown = value.gate
+            this.lastProofGate.set(agentId, gateValue as ProofGateResult)
+          }
           return decision
         }
         const codes = isPlainObject(value) && isPlainObject(value.gate) && Array.isArray(value.gate.violations)
@@ -926,10 +940,13 @@ export class CommService extends Service {
       if (isPlainObject(value) && value.ok === false) {
         const status = typeof value.status === 'string' ? value.status : 'failed'
         const summary = `${name} failed with status ${status}`
+        let failureCode = 'X86_MODEL_CHECK_FAILED'
+        if (name === 'rattle_compile') failureCode = 'RATTLE_COMPILE_FAILED'
+        else if (name === 'antt_check') failureCode = 'ANTT_CHECK_FAILED'
         this.recordFailure(agentId, {
           tool: name,
           ...(contractId === undefined ? {} : { contractId }),
-          code: name === 'rattle_compile' ? 'RATTLE_COMPILE_FAILED' : name === 'antt_check' ? 'ANTT_CHECK_FAILED' : 'X86_MODEL_CHECK_FAILED',
+          code: failureCode,
           summary,
         })
         return {
@@ -1047,7 +1064,8 @@ export class CommService extends Service {
   // ---------------------------------------------------------------------------
 
   private installRuntimeBridge(ctx: Context): void {
-    const bus = ctx as unknown as {
+    const rawCtx: unknown = ctx
+    const bus = rawCtx as {
       on(event: string, listener: (...args: any[]) => any): () => boolean
     }
     bus.on('subagent/start', (info: any) => {
@@ -1072,7 +1090,8 @@ export class CommService extends Service {
   }
 
   private runtimeServices(): { agents?: any; subagents?: any } {
-    const get = (this.ctx as unknown as { get?: (name: string) => any }).get
+    const rawCtx: unknown = this.ctx
+    const get = (rawCtx as { get?: (name: string) => any }).get
     if (typeof get !== 'function') return {}
     let agents: any
     let subagents: any
@@ -1087,12 +1106,9 @@ export class CommService extends Service {
     }
     const { agents } = this.runtimeServices()
     if (agents !== undefined && typeof agents.get === 'function') {
-      try {
-        const agent = agents.get(agentId)
-        if (agent !== undefined) return agent
-      } catch {
-        // fall through
-      }
+      let agent
+      try { agent = agents.get(agentId) } catch (_registryReadFailed) { /* runtime registry unavailable; fall through to undefined */ }
+      if (agent !== undefined) return agent
     }
     return undefined
   }
@@ -1100,12 +1116,9 @@ export class CommService extends Service {
   private resolveRootAgent(agent: unknown): unknown {
     const { subagents } = this.runtimeServices()
     if (subagents !== undefined && typeof subagents.rootOf === 'function') {
-      try {
-        const root = subagents.rootOf(agent)
-        if (root !== undefined) return root
-      } catch {
-        // Treat the agent as its own root.
-      }
+      let root
+      try { root = subagents.rootOf(agent) } catch (_rootLookupFailed) { /* Treat the agent as its own root. */ }
+      if (root !== undefined) return root
     }
     return agent
   }
@@ -1144,7 +1157,7 @@ export class CommService extends Service {
       })
       return
     }
-    const peerId = this.ensureAgentPeer(child as any, typeof parentSessionId === 'string' ? parentSessionId : undefined)
+    const peerId = this.ensureAgentPeer(child, typeof parentSessionId === 'string' ? parentSessionId : undefined)
     this.audit.append({
       type: 'comm.bridge',
       outcome: peerId === undefined ? 'skipped' : 'registered',
@@ -1247,10 +1260,10 @@ export class CommService extends Service {
     this.sessionPeers.delete(agentId)
     const unsubscribe = this.peerUnsubscribers.get(handle.peerId)
     if (unsubscribe !== undefined) {
-      try { unsubscribe() } catch { /* ignore */ }
+      try { unsubscribe() } catch (_unsubscribeFailed) { /* removing the peer below also drops its subscription */ }
       this.peerUnsubscribers.delete(handle.peerId)
     }
-    try { this.hub.unregisterPeer(handle.peerId) } catch { /* hub may be disposed */ }
+    try { this.hub.unregisterPeer(handle.peerId) } catch (_peerUnregisterFailed) { /* hub may be disposed */ }
     // Root disposal also removes child peers in its tree.
     if (handle.peerId === handle.rootAgentId || this.sessionPeers.get(handle.rootAgentId) === handle.peerId) {
       for (const child of [...this.agentPeers.values()]) {
@@ -1260,10 +1273,12 @@ export class CommService extends Service {
           this.sessionPeers.delete(child.sessionId)
           const childUnsub = this.peerUnsubscribers.get(child.peerId)
           if (childUnsub !== undefined) {
-            try { childUnsub() } catch { /* ignore */ }
+            try { childUnsub() } catch (_childUnsubscribeFailed) { /* removing the child peer below also drops its subscription */ }
             this.peerUnsubscribers.delete(child.peerId)
           }
-          try { this.hub.unregisterPeer(child.peerId) } catch { /* ignore */ }
+          try {
+            this.hub.unregisterPeer(child.peerId)
+          } catch (_childUnregisterFailed) { /* the hub may already be disposed while teardown continues */ }
         }
       }
     }
@@ -1351,15 +1366,17 @@ export class CommService extends Service {
     if (handle !== undefined) return handle.rootAgentId
     const { agents, subagents } = this.runtimeServices()
     if (agents !== undefined && typeof agents.get === 'function' && subagents !== undefined && typeof subagents.rootOf === 'function') {
+      let agent
       try {
-        const agent = agents.get(agentId)
-        if (agent !== undefined) {
-          const rootId = agentIdOf(subagents.rootOf(agent))
-          if (rootId !== undefined) return rootId
-        }
-      } catch {
-        // fall through
+        agent = agents.get(agentId)
+      } catch (_registryReadFailed) { /* runtime registry unavailable; fall through to the known agent id */ }
+      let rootId
+      if (agent !== undefined) {
+        try {
+          rootId = agentIdOf(subagents.rootOf(agent))
+        } catch (_rootLookupFailed) { /* root lookup unavailable; treat the agent as its own root */ }
       }
+      if (rootId !== undefined) return rootId
     }
     return agentId
   }

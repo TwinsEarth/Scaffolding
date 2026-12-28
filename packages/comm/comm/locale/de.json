@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Kommunikationsschicht",
+    "description": "Bietet Nachrichten zwischen Agenten, ein externes SDK-Gateway, proof-gesteuerte Promotion und Rattle-Verifikationswerkzeuge."
+  }
+}

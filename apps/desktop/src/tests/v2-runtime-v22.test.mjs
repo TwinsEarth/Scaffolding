@@ -65,7 +65,7 @@ test('createV22Runtime probes real capabilities and self CPU Set state', async (
         }
       }
       if (command === 'self-status') return { ok: true, ecoqos: { state: 'disabled', controlMask: 1, stateMask: 0 }, cpuSet: [0] }
-      throw new Error(`unexpected ${command}`)
+      throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`unexpected ${command}`)
     },
   })
   const snapshot = await runtime.probe(true)
@@ -104,7 +104,7 @@ test('real capabilities produce one real matrix cell, not eight fake passes', as
       if (command === 'self-status') {
         return { ok: true, isAdministrator: false, ecoqos: { state: 'unknown', controlMask: 0, stateMask: 0 }, cpuSet: [] }
       }
-      throw new Error(`unexpected ${command}`)
+      throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`unexpected ${command}`)
     },
   })
   await runtime.probe(true)
@@ -129,7 +129,7 @@ test('createV22Runtime applies a CPU Set, verifies readback and restores it', as
         return { ok: true, readback: ids, verified: true }
       }
       if (command === 'cpu-set-restore') return { ok: true, readback: [], verified: true }
-      throw new Error(`unexpected ${command}`)
+      throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`unexpected ${command}`)
     },
   })
   const applied = await runtime.applyCpuSet([0, 1])
@@ -151,7 +151,7 @@ test('createV22Runtime refuses to call a CPU Set write verified when readback di
     runHelper: async (command) => {
       if (command === 'inspect') return { ok: true, image: 'node.exe', startTicks: '123' }
       if (command === 'cpu-set-apply') return { ok: true, readback: [1], verified: true }
-      throw new Error(`unexpected ${command}`)
+      throw /* plain-error: plain Node test harness simulates failures by message; these tests have no typed error carrier. */ new Error(`unexpected ${command}`)
     },
   })
   const applied = await runtime.applyCpuSet([0, 1])

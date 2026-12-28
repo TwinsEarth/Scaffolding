@@ -1,0 +1,9 @@
+# AgentOS bundle patch: mounts the AgentOS host plugin on a Scaffold profile.
+# External plugins (@twinsearth/fang-dsh-plugin@3.13.5 and
+# @twinsearth/w2m-dsh-plugin@3.10.1) are pinned here and installed transactionally
+# into the Scaffold profile bundle list and package dependencies by the profile
+# installer so their own bundle patches and dependencies apply atomically.
+
+- insert:
+    - id: agentos
+      name: '@deepseek-ai/dsh-agentos'

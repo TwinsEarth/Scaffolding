@@ -1,3 +1,7 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unnecessary-boolean-literal-compare, typescript/no-unnecessary-condition -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unnecessary-type-assertion, typescript/no-unnecessary-type-conversion -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-assignment -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.9 train hub — 生产化与 LTS 收口.

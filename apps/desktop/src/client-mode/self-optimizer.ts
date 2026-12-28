@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access, typescript/no-unsafe-return -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.0.4 Phase 0 self optimizer: Turbo Lite only changes the DSH process
@@ -99,7 +102,7 @@ export function createSelfOptimizer(options = {}) {
   let original = null
   let lastApplied = null
 
-  if (typeof runHelper !== 'function') throw new Error('createSelfOptimizer requires runHelper')
+  if (typeof runHelper !== 'function') throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('createSelfOptimizer requires runHelper')
 
   async function readIdentity() {
     const inspected = await runHelper('inspect', [String(pid)])

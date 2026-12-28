@@ -2,7 +2,7 @@
 
 [English](comm.md) | 中文
 
-Scaffold 主通讯层提供树内 Agent 消息路由、带权限控制的外部 SDK 网关、共享防篡改审计链路与 Rattle 证明验证。[包 README](../../packages/comm/comm/README.zh.md) 负责配置与用法；`src/types.ts` 拥有线协议与证明值类型。
+Scaffold 主通讯层提供树内 Agent 消息路由、带权限控制的外部 SDK 网关、共享防篡改审计链路与 Rattle 证明验证。[包 README](../../packages/comm/comm/README.zh.md) 负责配置与用法；[`src/types.ts`](../../packages/comm/comm/src/types.ts) 拥有线协议与证明值类型。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 

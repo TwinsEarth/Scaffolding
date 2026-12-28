@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/no-unsafe-call -- legacy @ts-nocheck module. */
+/* oxlint-disable typescript/no-unsafe-member-access -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.4.0 in-process watchdog heartbeat. A heartbeat is only trusted when it
@@ -21,7 +24,7 @@ export function createWatchdog(options = {}) {
   const timeoutMs = Math.max(heartbeatMs, Number(options.timeoutMs ?? WATCHDOG_TIMEOUT_MS))
   const now = options.now ?? Date.now
   const secret = String(options.secret ?? '')
-  if (secret.length < 8) throw new Error('watchdog secret must be at least 8 characters')
+  if (secret.length < 8) throw /* plain-error: client-mode process control reports this string at its runtime/UI boundary; the desktop renderer does not bundle HarnessError. */ new Error('watchdog secret must be at least 8 characters')
   let lastBeatAt = null
 
   return {

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Offer named permission modes that set sandbox and approval together while each enforcement service keeps its own value. Configured presets supply future-session defaults; an explicitly loaded Auto review integration can add one current-session-only option. Clients read selectable entries from a process catalog and the current choice from the Session projection. Unmatched knob combinations appear as `custom`, which users can leave but cannot select. This package owns selection and defaults; the sandbox, approval, and Auto integration own execution.
+Offer named permission modes that set sandbox and approval together while each enforcement service keeps its own value. Configured presets supply future-session defaults; Auto review or another explicitly loaded live preset integration can add current-session-only options. Clients read selectable entries from a process catalog and the current choice from the Session projection. Unmatched knob combinations appear as `custom`, which users can leave but cannot select. This package owns selection and defaults; the sandbox, approval, and Auto integration own execution.
 
 ## Table of Contents
 
@@ -57,7 +57,7 @@ Switching to Auto first runs its synchronous admission check; every preset switc
 
 ### What users see
 
-Clients render selectable entries from the process catalog: configured presets in table order followed by Auto while its integration is live. They join that snapshot with the Session's current value; an unmatched `custom` value may label the current control but never appears as a selectable catalog row. Auto's identity and knob bundle, Full access sandbox with the `ask` approval policy, are fixed inside this service; a recorded Auto selection also matches the `never` policy that delegated children pin. The shipped client locale dictionaries own Auto's label and description, while configured presets retain Host-supplied presentation. Callers cannot publish another preset through a generic contribution API, and they can switch away from `custom` but cannot select or persist a named custom preset through this service.
+Clients render selectable entries from the process catalog: configured presets in table order, then Auto while its integration is live, then registered live presets. They join that snapshot with the Session's current value; an unmatched `custom` value may label the current control but never appears as a selectable catalog row. Auto's identity and knob bundle, Full access sandbox with the `ask` approval policy, are fixed inside this service; a recorded Auto selection also matches the `never` policy that delegated children pin. The shipped client locale dictionaries own Auto's label and description, while configured presets retain Host-supplied presentation. Host integrations publish non-configured current-session presets through `registerLivePreset(contribution)` (`LivePresetContribution` with `value`, `spec`, `admit`, and optional `onSelect`, `onLeave`, `onRestore`); registration is effect-scoped, rejects reserved `custom`/`auto`, configured-name collisions, duplicates, and invalid knobs, and emits the payload-free catalog-change notification. Live presets are never added to `catalog().defaultOptions` or the `permission` settings `defaultPreset` namespace and are never the default permission. Switching to a live preset runs `admit(session)` synchronously before appending `permission/preset` or changing any knob, and a throwing `admit` or `onRestore` aborts with zero permission writes and no downgrade; `/permission` failure text prefixes `AGENTOS_*` error codes as `[CODE] message` so clients can route guidance. Callers can switch away from `custom` but cannot select or persist a named custom preset through this service.
 
 ### Session defaults
 
@@ -88,7 +88,7 @@ The observable behavior is covered in [Use this package](#use-this-package); thi
 
 `current(session)` reads the required `permissions` projection, whose unit folds the three whole-value knob events over the composition defaults (`ctx.shell.sandboxMode` and the approval config). The host state also retains whether `session/end-seed` has occurred, so session pinning distinguishes a restored empty log from a genuinely fresh session without rescanning the log. A still-matching last selection wins shared-bundle ties, and a recorded Auto selection also matches the `never` approval policy; otherwise the first configured match wins; otherwise the derived `CUSTOM_PRESET` is returned. The service acquires its state reader during activation.
 
-`optionOf(name)` returns a configured entry, the live Auto entry, or the display-only `custom` entry. It throws only when the name matches none of those; a withdrawn Auto entry is unavailable.
+`optionOf(name)` returns a configured entry, the live Auto entry, a registered live preset entry, or the display-only `custom` entry. It throws only when the name matches none of those; a withdrawn live preset entry is unavailable.
 
 ### Session pinning and blank reuse
 
@@ -96,7 +96,7 @@ Mounting pins the Sessions of every live and future Agent: a genuinely fresh ses
 
 ### Catalog, projection, and optional command
 
-The service requires `ctx.sessionProjections` and awaits registration of `permissions`; its client view contains only `currentValue`. Its process-level `catalog()` Remote returns one complete selectable snapshot. Registering or removing Auto emits the payload-free `permission-presets/catalog-changed` notification, so clients subscribe first and then re-read the catalog without appending a Session event, publishing a Session projection frame, or changing Session sequence. The `/permission` command registers only when a `ctx.commands` registry is composed. Calls that derive the current preset or pin an initial selection use the retained projection handle.
+The service requires `ctx.sessionProjections` and awaits registration of `permissions`; its client view contains only `currentValue`. Its process-level `catalog()` Remote returns one complete selectable snapshot. Registering or removing Auto or a live preset emits the payload-free `permission-presets/catalog-changed` notification, so clients subscribe first and then re-read the catalog without appending a Session event, publishing a Session projection frame, or changing Session sequence. The `/permission` command registers only when a `ctx.commands` registry is composed. Calls that derive the current preset or pin an initial selection use the retained projection handle.
 
 </details>
 

@@ -1,3 +1,5 @@
+/* oxlint-disable typescript/ban-ts-comment -- legacy @ts-nocheck module kept for v3.2.4 gate cleanup. */
+/* oxlint-disable typescript/no-unsafe-assignment, typescript/restrict-plus-operands -- legacy @ts-nocheck module. */
 // @ts-nocheck
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // v2.7.5 before/after comparison. A percentage only appears when a baseline,
@@ -28,6 +30,9 @@ export function compareRuns(before, after, options = {}) {
   const delta = afterMedian - beforeMedian
   const ratio = beforeMedian === 0 ? null : delta / beforeMedian
   const withinNoise = ratio === null ? delta === 0 : Math.abs(ratio) <= noiseBand
+  let verdict: 'within-noise' | 'slower' | 'faster' = 'faster'
+  if (withinNoise) verdict = 'within-noise'
+  else if (delta > 0) verdict = 'slower'
   return {
     ok: true,
     beforeMedian,
@@ -35,6 +40,6 @@ export function compareRuns(before, after, options = {}) {
     delta,
     ratio,
     withinNoise,
-    verdict: withinNoise ? 'within-noise' : delta > 0 ? 'slower' : 'faster',
+    verdict,
   }
 }

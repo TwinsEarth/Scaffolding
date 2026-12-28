@@ -24,12 +24,18 @@ import type { DesktopRelease } from './release.ts'
 import { readDesktopRuntime } from './runtime-tree.ts'
 import { initProfile, readProfileManifest, writeProfileBundles, removeLinkProjections, sanitizeProfile } from '@deepseek-ai/dsh-app-boot'
 import { PROFILE_TEMPLATES, type ProfileTemplate } from '@deepseek-ai/dsh-official-bundles'
+import {
+  SCAFFOLD_DESKTOP_PROFILE_NAME,
+  SCAFFOLD_DEFAULT_PROFILE_BUNDLES,
+  withScaffoldAgentosBundle,
+  withScaffoldDefaultBundles,
+} from '@deepseek-ai/dsh-agentos-bundle'
 
 const PROJECT_NAME = '@deepseek-ai/dsh-desktop-runtime'
 const DSH_PACKAGE = '@deepseek-ai/dsh'
 const CORE_BUILD_PACKAGE = '@deepseek-ai/dsh-subprocess-local'
 const WEB_PROFILE = PROFILE_TEMPLATES.web as ProfileTemplate
-const DESKTOP_BUNDLES = [...WEB_PROFILE.bundles, DESKTOP_HOST_PACKAGE]
+const DESKTOP_BUNDLES = withScaffoldAgentosBundle([...WEB_PROFILE.bundles, DESKTOP_HOST_PACKAGE])
 const WORKSPACE_SETTINGS = 'nodeLinker: hoisted\nautoInstallPeers: false\n'
 function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, undefined, 2)}\n`, { mode: 0o600 })
@@ -45,7 +51,7 @@ function workspaceFile(overrides: Readonly<Record<string, string>> = {}): string
   const coreBuildKey = coreBuildSpec === undefined
     ? CORE_BUILD_PACKAGE
     : `${CORE_BUILD_PACKAGE}@${coreBuildSpec.replace('file:./', 'file:')}`
-  return `packages:\n  - .\n\n${overrideSection}${WORKSPACE_SETTINGS}allowBuilds:\n  node-pty: true\n  koffi: true\n  fs-ext: true\n  ${JSON.stringify(coreBuildKey)}: true\n  '@google/genai': false\n  protobufjs: false\n  node-addon-require-builtin: false\n`
+  return `packages:\n  - .\n\n${overrideSection}${WORKSPACE_SETTINGS}allowBuilds:\n  node-pty: true\n  koffi: false\n  fs-ext: true\n  ${JSON.stringify(coreBuildKey)}: true\n  '@google/genai': false\n  protobufjs: false\n  node-addon-require-builtin: false\n`
 }
 
 function migrateProfileSettings(projectDir: string): void {
@@ -170,14 +176,45 @@ export function createDevelopmentProjectMetadata(projectDir: string, release: De
   writeFileSync(join(projectDir, 'pnpm-workspace.yaml'), workspaceFile(), { mode: 0o600 })
 }
 
-/** Initialize the desktop profile and retain its private bundle in existing compositions. */
-export function createPluginProfile(projectDir: string): void {
+/**
+ * Initialize a profile for its role, applying the AgentOS default bundle only to
+ * Scaffold Desktop ('desktop') and never to upstream templates (Decision 8).
+ * Existing custom bundles are preserved and repeated calls write nothing new.
+ * @param projectDir - target profile directory.
+ * @param profileName - profile name (defaults to Scaffold 'desktop').
+ */
+export function createPluginProfile(projectDir: string, profileName: string = SCAFFOLD_DESKTOP_PROFILE_NAME): void {
+  if (profileName !== SCAFFOLD_DESKTOP_PROFILE_NAME) {
+    const template = Object.hasOwn(PROFILE_TEMPLATES, profileName)
+      ? PROFILE_TEMPLATES[profileName as keyof typeof PROFILE_TEMPLATES]
+      : WEB_PROFILE
+    initProfile(projectDir, template.bundles)
+    return
+  }
   initProfile(projectDir, DESKTOP_BUNDLES)
   const manifest = readProfileManifest('dsh', projectDir)
-  const bundles = manifest.dsh?.profile?.bundles ?? []
-  if (bundles.includes(DESKTOP_HOST_PACKAGE)) return
-  const hostIndex = bundles.findLastIndex(name => WEB_PROFILE.bundles.includes(name)) + 1
-  writeProfileBundles(projectDir, manifest, [
-    ...bundles.slice(0, hostIndex), DESKTOP_HOST_PACKAGE, ...bundles.slice(hostIndex),
-  ])
+  const current = manifest.dsh?.profile?.bundles ?? []
+  let withHost = current
+  if (!current.includes(DESKTOP_HOST_PACKAGE)) {
+    const hostIndex = current.findLastIndex(name => WEB_PROFILE.bundles.includes(name)) + 1
+    withHost = [...current.slice(0, hostIndex), DESKTOP_HOST_PACKAGE, ...current.slice(hostIndex)]
+  }
+  const next = withScaffoldAgentosBundle(withHost)
+  if (next.join('\n') !== current.join('\n')) {
+    writeProfileBundles(projectDir, manifest, next)
+  }
+}
+
+/**
+ * Initialize Scaffold's default profile ('scaffold') with base and AgentOS bundles only.
+ * @param projectDir - Scaffold default profile directory.
+ */
+export function createScaffoldDefaultProfile(projectDir: string): void {
+  initProfile(projectDir, SCAFFOLD_DEFAULT_PROFILE_BUNDLES)
+  const manifest = readProfileManifest('dsh', projectDir)
+  const current = manifest.dsh?.profile?.bundles ?? []
+  const next = withScaffoldDefaultBundles(current)
+  if (next.join('\n') !== current.join('\n')) {
+    writeProfileBundles(projectDir, manifest, next)
+  }
 }
