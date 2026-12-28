@@ -51,7 +51,7 @@ request(fromPeerId: string, targetPeerId: string, body: CommBody, options?: Comm
  * @param options - Optional response envelope identifier.
  * @returns The delivery receipt for the response.
  */
-respond(responderPeerId: string, requestEnvelope: CommEnvelope, response: CommResponseInput, options?: { id?: string }): CommDeliveryReceipt
+respond( responderPeerId: string, requestEnvelope: CommEnvelope, response: CommResponseInput, options?: { id?: string }, ): CommDeliveryReceipt
 
 /**
  * Register one external SDK method.

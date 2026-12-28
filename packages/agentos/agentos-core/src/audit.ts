@@ -1,4 +1,16 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { canonicalJson, sha256Hex, toIso } from './hash.ts'
 import { isRecord } from './hash.ts'
@@ -34,6 +46,89 @@ export interface AuditLedgerOptions {
 }
 
 const GENESIS_HASH = 'GENESIS'
+const LOCK_WAIT_TIMEOUT_MS = 15_000
+const LOCK_STALE_MS = 60_000
+const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4))
+
+/**
+ * Sleep synchronously without spinning while waiting for the audit file lock.
+ * @param ms - milliseconds to wait.
+ */
+function sleepSync(ms: number): void {
+  Atomics.wait(SLEEP_BUFFER, 0, 0, ms)
+}
+
+/**
+ * Check whether an existing lock file belongs to a dead or stale process.
+ * @param lockPath - lock file path.
+ * @returns true when the lock can be reclaimed.
+ */
+function staleLock(lockPath: string): boolean {
+  try {
+    const raw = readFileSync(lockPath, 'utf8').trim().split('\n')
+    const pid = Number.parseInt(raw[0] ?? '', 10)
+    const createdAt = Number.parseInt(raw[1] ?? '', 10)
+    const age = Date.now() - (Number.isFinite(createdAt) ? createdAt : statSync(lockPath).mtimeMs)
+    if (age > LOCK_STALE_MS) return true
+    if (!Number.isSafeInteger(pid) || pid <= 0) return false
+    try {
+      process.kill(pid, 0)
+      return false
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === 'ESRCH'
+    }
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Acquire an exclusive sibling lock around one audit file read/append.
+ * @param filePath - audit.jsonl path.
+ * @returns lock file path; caller must release it in a finally block.
+ */
+function acquireLock(filePath: string): string {
+  const lockPath = `${filePath}.lock`
+  const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS
+  for (;;) {
+    try {
+      const fd = openSync(lockPath, 'wx')
+      try {
+        writeSync(fd, `${process.pid}\n${Date.now()}\n`)
+      } finally {
+        closeSync(fd)
+      }
+      return lockPath
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'EEXIST') throw error
+      if (staleLock(lockPath)) {
+        try {
+          unlinkSync(lockPath)
+        } catch (_error) {
+          // Another process may have released the stale lock first.
+        }
+        continue
+      }
+      if (Date.now() >= deadline) {
+        throw new AgentOsError('AGENTOS_AUDIT_LOCK_TIMEOUT', `Audit file lock timed out: ${lockPath}`)
+      }
+      sleepSync(5)
+    }
+  }
+}
+
+/**
+ * Release a sibling lock file, ignoring one already removed by stale recovery.
+ * @param lockPath - lock file path.
+ */
+function releaseLock(lockPath: string): void {
+  try {
+    unlinkSync(lockPath)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+}
 
 function computeEntryHash(entry: Omit<AuditEntry, 'hash'>): string {
   return sha256Hex(canonicalJson({
@@ -72,6 +167,7 @@ export class AuditLedger {
   private readonly entries: AuditEntry[] = []
   private readonly filePath: string | undefined
   private readonly directory: string | undefined
+  private persistedStamp: string | undefined
 
   /**
    * Open (or create) a ledger, verifying any existing on-disk chain before appending.
@@ -83,17 +179,47 @@ export class AuditLedger {
     if (this.directory !== undefined) {
       mkdirSync(this.directory, { recursive: true })
       if (this.filePath !== undefined && existsSync(this.filePath)) {
-        const text = readFileSync(this.filePath, 'utf8')
-        const lines = text.split('\n').filter(line => line.trim().length > 0)
-        for (const line of lines) {
-          this.entries.push(parseStoredEntry(JSON.parse(line)))
-        }
-        const check = this.verifyChain()
-        if (!check.ok) {
-          throw new AgentOsError('AGENTOS_AUDIT_CHAIN_BROKEN', `Audit chain verification failed: ${check.error ?? 'unknown'}`, { failedSeq: check.failedSeq })
+        const lockPath = acquireLock(this.filePath)
+        try {
+          this.refreshFromDisk(true)
+        } finally {
+          releaseLock(lockPath)
         }
       }
     }
+  }
+
+  /**
+   * Reload entries when another process changed the persisted audit file, or on first open.
+   * @param force - reload even when the file stamp looks unchanged.
+   */
+  private refreshFromDisk(force = false): void {
+    if (this.filePath === undefined) return
+    let stat: ReturnType<typeof statSync> | undefined
+    try {
+      stat = statSync(this.filePath)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    const stamp = stat === undefined ? undefined : `${stat.size}:${stat.mtimeMs}`
+    if (!force && stamp === this.persistedStamp) return
+    if (stat === undefined) {
+      this.entries.splice(0)
+      this.persistedStamp = undefined
+      return
+    }
+    const text = readFileSync(this.filePath, 'utf8')
+    const lines = text.split('\n').filter(line => line.trim().length > 0)
+    const loaded: AuditEntry[] = []
+    for (const line of lines) {
+      loaded.push(parseStoredEntry(JSON.parse(line)))
+    }
+    this.entries.splice(0, this.entries.length, ...loaded)
+    const check = this.verifyChain()
+    if (!check.ok) {
+      throw new AgentOsError('AGENTOS_AUDIT_CHAIN_BROKEN', `Audit chain verification failed: ${check.error ?? 'unknown'}`, { failedSeq: check.failedSeq })
+    }
+    this.persistedStamp = stamp
   }
 
   /**
@@ -105,26 +231,38 @@ export class AuditLedger {
    * @returns the persisted immutable entry.
    */
   append(kind: string, payload: Record<string, unknown>, actor = 'system', nowMs: number = Date.now()): AuditEntry {
-    const prev = this.entries.at(-1)
-    const prevHash = prev !== undefined ? prev.hash : GENESIS_HASH
-    const seq = prev !== undefined ? prev.seq + 1 : 1
     const redacted = redactSecrets(payload)
     const redactedPayload = isRecord(redacted) ? redacted : {}
-    const base = {
-      seq,
-      time: toIso(nowMs),
-      actor,
-      kind,
-      payload: redactedPayload,
-      prevHash,
+    const writeEntry = (): AuditEntry => {
+      const prev = this.entries.at(-1)
+      const prevHash = prev !== undefined ? prev.hash : GENESIS_HASH
+      const seq = prev !== undefined ? prev.seq + 1 : 1
+      const base = {
+        seq,
+        time: toIso(nowMs),
+        actor,
+        kind,
+        payload: redactedPayload,
+        prevHash,
+      }
+      const entry: AuditEntry = { ...base, hash: computeEntryHash(base) }
+      if (this.filePath !== undefined) {
+        appendFileSync(this.filePath, `${JSON.stringify(entry)}\n`, { encoding: 'utf8' })
+        this.persistHead(entry)
+        const stat = statSync(this.filePath)
+        this.persistedStamp = `${stat.size}:${stat.mtimeMs}`
+      }
+      this.entries.push(entry)
+      return entry
     }
-    const entry: AuditEntry = { ...base, hash: computeEntryHash(base) }
-    if (this.filePath !== undefined) {
-      appendFileSync(this.filePath, `${JSON.stringify(entry)}\n`, { encoding: 'utf8' })
-      this.persistHead(entry)
+    if (this.filePath === undefined) return writeEntry()
+    const lockPath = acquireLock(this.filePath)
+    try {
+      this.refreshFromDisk()
+      return writeEntry()
+    } finally {
+      releaseLock(lockPath)
     }
-    this.entries.push(entry)
-    return entry
   }
 
   /**

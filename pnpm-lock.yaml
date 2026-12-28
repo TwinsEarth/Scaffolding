@@ -835,6 +835,9 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../packages/util/error
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../../packages/llm/llm
       electron-updater:
         specifier: ^6.8.9
         version: 6.8.9(supports-color@9.4.0)

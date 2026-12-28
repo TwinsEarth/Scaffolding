@@ -81,8 +81,9 @@ describe('@deepseek-ai/dsh-agentos-bundle scaffold profile helpers (Decision 8)'
   it('ships a valid bundle package manifest and cordis.patch.yml inserting the AgentOS host plugin', () => {
     const rootDir = fileURLToPath(new URL('..', import.meta.url))
     const manifest = JSON.parse(readFileSync(`${rootDir}/package.json`, 'utf8')) as Record<string, unknown>
+    const rootManifest = JSON.parse(readFileSync(`${rootDir}/../../../package.json`, 'utf8')) as { version: string }
     expect(manifest['name']).toBe('@deepseek-ai/dsh-agentos-bundle')
-    expect(manifest['version']).toBe('3.2.1')
+    expect(manifest['version']).toBe(rootManifest.version)
     const dsh = manifest['dsh'] as Record<string, unknown>
     expect((dsh['bundle'] as Record<string, unknown>)['patch']).toBe('./cordis.patch.yml')
     expect(manifest['dependencies']).toEqual({ '@deepseek-ai/dsh-agentos': 'workspace:*', '@deepseek-ai/dsh-agentos-core': 'workspace:*' })

@@ -128,6 +128,8 @@
 .guideContent {
   min-height: 0;
   overflow-y: auto;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
 .guideFooter {
@@ -144,7 +146,7 @@
   border: none;
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-label-on-brand, #fff);
+  color: var(--dsw-alias-label-on-color);
   font-size: 13px;
   cursor: pointer;
 }

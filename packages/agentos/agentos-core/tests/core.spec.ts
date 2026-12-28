@@ -129,6 +129,24 @@ describe('AgentOS core primitives (Decisions 1, 2, 8, 9)', () => {
     expect(isAgentOsError(catchThrown(() => new AuditLedger({ directory: dir })), 'AGENTOS_AUDIT_CHAIN_BROKEN')).toBe(true)
   })
 
+  it('serializes interleaved writes from two ledger instances into one valid hash chain', () => {
+    const dir = join(tempDir(), 'audit-concurrent')
+    const first = new AuditLedger({ directory: dir })
+    const second = new AuditLedger({ directory: dir })
+
+    expect(first.append('first.a', { sessionId: 's1' }, 'host').seq).toBe(1)
+    expect(second.append('second.a', { sessionId: 's1' }, 'host').seq).toBe(2)
+    expect(first.append('first.b', { sessionId: 's1' }, 'host').seq).toBe(3)
+
+    const reopened = new AuditLedger({ directory: dir })
+    expect(reopened.verifyChain()).toEqual({ ok: true, count: 3 })
+    expect(reopened.list().map(entry => [entry.seq, entry.kind])).toEqual([
+      [1, 'first.a'],
+      [2, 'second.a'],
+      [3, 'first.b'],
+    ])
+  })
+
   it('constructs typed AgentOsError with code and details', () => {
     const err = new AgentOsError('AGENTOS_POLICY_DENIED', 'denied', { ruleId: 'x' })
     expect(err.code).toBe('AGENTOS_POLICY_DENIED')

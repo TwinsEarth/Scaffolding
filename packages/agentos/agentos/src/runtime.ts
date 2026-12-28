@@ -722,12 +722,19 @@ export class AgentOsRuntime {
     }
     const removeLivePreset = this.ctx.permissionPresets.registerLivePreset(livePreset)
     this.disposers.push(() => {
-      void removeLivePreset().catch((error: unknown) => {
+      try {
+        void Promise.resolve(removeLivePreset()).catch((error: unknown) => {
+          let message = 'unknown error'
+          if (error instanceof Error) message = error.message
+          else if (typeof error === 'string') message = error
+          this.audit.append('host.live_preset_dispose_failed', { error: message }, 'host')
+        })
+      } catch (error: unknown) {
         let message = 'unknown error'
         if (error instanceof Error) message = error.message
         else if (typeof error === 'string') message = error
         this.audit.append('host.live_preset_dispose_failed', { error: message }, 'host')
-      })
+      }
     })
 
     this.ctx.effect(() => () => {

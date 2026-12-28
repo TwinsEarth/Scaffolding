@@ -210,7 +210,8 @@ export async function listClientUpdates(channel: ClientUpdateChannel = 'stable')
   if (failure !== undefined) {
     // The GitHub API occasionally drops TLS from mainland networks: an expired but verified list is better than an error row.
     if (cached !== undefined) return cached.value
-    throw failure
+    if (failure instanceof Error) throw failure
+    throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: release request failed')
   }
   const releases = channelReleases(parseReleases(payload, process.platform, process.arch), channel)
   const value: ClientUpdateSnapshot = {

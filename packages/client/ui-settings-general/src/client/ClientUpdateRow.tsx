@@ -88,8 +88,8 @@ export function ClientUpdateRow({ t }: PropsLocale<'settings'>): ReactNode {
     })
     // The list follows the Desktop update channel: 正式版 lists stable releases, 开发版 lists Beta releases.
     const watch = channelBridge()
-    void watch?.get().then((state) => { onChannel(state?.channel) }, () => {})
-    const unsubscribeChannel = watch?.subscribe((state) => { onChannel(state?.channel) })
+    void watch?.get().then((state) => { onChannel(state.channel) }, () => {})
+    const unsubscribeChannel = watch?.subscribe((state) => { onChannel(state.channel) })
     reload()
     return () => { live = false; unsubscribeProgress(); unsubscribeChannel?.() }
   }, [api])

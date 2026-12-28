@@ -125,6 +125,16 @@ Owns the deployment's configured permission presets, the fixed Auto integration 
 registerAuto(admit: () => void): () => Promise<void>
 
 /**
+ * Publish a non-Auto live preset (such as `agent-universe`) for the calling
+ * integration's effect lifetime. Settings defaults remain restricted to the
+ * configured table; live presets are always opt-in per session.
+ * @param contribution - live preset specification and admission hooks.
+ * @returns the async effect disposer that removes the live preset.
+ * @throws {HarnessError} when the value is reserved, collides with a configured preset, or is invalid.
+ */
+registerLivePreset(contribution: LivePresetContribution): () => Promise<void>
+
+/**
  * Resolve the preset matching the effective knob values. A still-matching
  * last selection wins shared-bundle ties, and a still-selected Auto also
  * matches the `never` approval policy; otherwise the first configured

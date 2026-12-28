@@ -808,12 +808,18 @@ function providedExternalPlugin(
 ): { plugin: TsdownPlugin; imported: ReadonlyMap<string, ReadonlySet<string>> } {
   const ids = new Set(provided?.map(module => module.id) ?? [])
   const owners = new Map<string, string>()
+  // Rolldown resolves importer paths through symlinks (e.g. macOS /var -> /private/var), while packageDir may keep
+  // the symlinked spelling. Compare canonical paths so a provider's own import stays bundled instead of externalizing
+  // to its own chunk (which would make the chunk require itself).
+  const canonicalPath = (file: string): string => {
+    try { return realpathSync(file) } catch { return resolvePath(file) }
+  }
   if (provided !== undefined) {
     // Either half of the same file provides: the source the entry names, or its `lib/types` counterpart, which the
     // artifact pass bundles and every importer sees.
     for (const { id: provide, input, file } of provided) {
-      owners.set(resolvePath(packageDir, file), provide)
-      owners.set(resolvePath(packageDir, input), provide)
+      owners.set(canonicalPath(resolvePath(packageDir, file)), provide)
+      owners.set(canonicalPath(resolvePath(packageDir, input)), provide)
     }
   }
   /** Provided ids each module imports, keyed by module id. */
@@ -828,7 +834,7 @@ function providedExternalPlugin(
         order: 'pre',
         handler(source: string, importer: string | undefined) {
           if (!ids.has(source)) return null
-          if (importer !== undefined && owners.get(resolvePath(importer)) === source) return null
+          if (importer !== undefined && owners.get(canonicalPath(importer)) === source) return null
           if (importer !== undefined) imported.set(importer, new Set(imported.get(importer)).add(source))
           return { id: source, external: true }
         },

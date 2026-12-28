@@ -743,7 +743,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'The correlated response envelope.',
       },
       {
-        signature: 'respond(responderPeerId: string, requestEnvelope: CommEnvelope, response: CommResponseInput, options?: { id?: string }): CommDeliveryReceipt',
+        signature: 'respond( responderPeerId: string, requestEnvelope: CommEnvelope, response: CommResponseInput, options?: { id?: string }, ): CommDeliveryReceipt',
         description: 'Respond to one received request envelope.',
         parameters: [{ name: 'responderPeerId', description: 'Peer identifier sending the response.' }, { name: 'requestEnvelope', description: 'Request envelope being answered.' }, { name: 'response', description: 'Response body and result metadata.' }, { name: 'options', description: 'Optional response envelope identifier.' }],
         returns: 'The delivery receipt for the response.',
@@ -3913,6 +3913,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Publish the fixed current-session Auto preset for the calling integration\'s effect lifetime.',
         parameters: [{ name: 'admit', description: 'synchronous gate run before live Auto selection or restore.' }],
         returns: 'the async effect disposer that removes Auto.',
+      },
+      {
+        signature: 'registerLivePreset(contribution: LivePresetContribution): () => Promise<void>',
+        description: 'Publish a non-Auto live preset (such as `agent-universe`) for the calling integration\'s effect lifetime. Settings defaults remain restricted to the configured table; live presets are always opt-in per session.',
+        parameters: [{ name: 'contribution', description: 'live preset specification and admission hooks.' }],
+        returns: 'the async effect disposer that removes the live preset.',
+        throws: ['{HarnessError} when the value is reserved, collides with a configured preset, or is invalid.'],
       },
       {
         signature: 'current(session: Session): string',
@@ -8235,6 +8242,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface AppCastTarget {\n    readonly sessionId: SessionId;\n    readonly windowId: string;\n    readonly documentId: string;\n}',
   },
   {
+    name: 'ApprovalAutoApproval',
+    declaration: 'export interface ApprovalAutoApproval {\n    readonly countdownMs: number;\n}',
+  },
+  {
     name: 'ApprovalOutcome',
     declaration: 'export type ApprovalOutcome = \'allowed-once\' | \'rejected\' | \'cancelled\' | \'unavailable\';',
   },
@@ -8248,7 +8259,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ApprovalRequestEvent',
-    declaration: 'export interface ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly signal?: AbortSignal;\n}',
+    declaration: 'export interface ApprovalRequestEvent {\n    readonly agent: Agent;\n    readonly toolName: string;\n    readonly callId?: ToolCallId;\n    readonly reason?: string;\n    readonly displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly autoApproval?: ApprovalAutoApproval;\n    readonly signal?: AbortSignal;\n}',
   },
   {
     name: 'ArchiveSessionOptions',
@@ -11099,6 +11110,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ListVersionsOptions {\n    readonly registry?: Registry;\n}',
   },
   {
+    name: 'LivePresetContribution',
+    declaration: 'export interface LivePresetContribution {\n    value: string;\n    spec: PresetSpec;\n    admit(session: Session): void;\n    onSelect?(session: Session): void;\n    onRestore?(session: Session): void;\n    onLeave?(session: Session): void;\n}',
+  },
+  {
     name: 'LlmAdapter',
     declaration: 'export abstract class LlmAdapter {\n    providerInfo(provider: string): LlmProviderInfo;\n    providerRetryPolicy(_provider: string): ResolvedRetryPolicy | undefined;\n    imageRequestPricing(_provider: string, _model: string): LlmImageRequestPricing | undefined;\n    imageRequestTarget(_provider: string, _model: string, image: ImageAttachmentRef): ImageRequestTarget;\n    listModels(_provider: string): Promise<readonly LlmModelInfo[]>;\n    resolveModel(provider: string, model: string, _signal?: AbortSignal): Promise<LlmResolvedModelInfo>;\n    async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall>;\n    abstract stream(options: GenerateOptions): AsyncIterable<StreamChunk>;\n}',
   },
@@ -12032,7 +12047,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'PreToolDecision',
-    declaration: 'export type PreToolDecision = {\n    kind: \'allow\';\n} | {\n    kind: \'deny\';\n    reason: string;\n    info?: ToolErrorInfo;\n} | {\n    kind: \'cancel\';\n} | {\n    kind: \'ask\';\n    reason?: string;\n    displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n};',
+    declaration: 'export type PreToolDecision = {\n    kind: \'allow\';\n} | {\n    kind: \'deny\';\n    reason: string;\n    info?: ToolErrorInfo;\n} | {\n    kind: \'cancel\';\n} | {\n    kind: \'ask\';\n    reason?: string;\n    displayReason?: {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    autoApproval?: {\n        readonly countdownMs: number;\n    };\n};',
   },
   {
     name: 'Principal',

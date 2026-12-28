@@ -204,6 +204,13 @@ describe('AgentOsRuntime host integration (Decisions 1-2, 9)', () => {
     expect(restoreTarget.snapshotEvents().some(e => e.type === 'universe/adopt')).toBe(false)
   })
 
+  it('disposes the live preset cleanly without recording host.dispose_error', async () => {
+    const { rt } = await mountStandalone()
+    expect(rt.audit.list({ kindPrefix: 'host.dispose_error' })).toHaveLength(0)
+    expect(() => { rt.dispose() }).not.toThrow()
+    expect(rt.audit.list({ kindPrefix: 'host.dispose_error' })).toHaveLength(0)
+  })
+
   it('regression v3.3.1: visible user sessions selecting/restoring 智能体宇宙 run as main instead of forwarding into a hidden main', async () => {
     const { ctx, rt, fake } = await mountStandalone()
     rt.confirmTokenPolicy()

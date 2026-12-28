@@ -2,7 +2,7 @@
  * Pins shared client-bundle preset rules: build modes, module-edge purity,
  * source-map chaining, and physical watch dependencies hidden behind virtual CSS Modules.
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -616,7 +616,7 @@ describe('client bundle purity gate', () => {
     expect(chunks.map(chunk => chunk.fileName)).toEqual(['client.js'])
     const chunk = chunks[0]!
     // No baseline package module enters the bundle: the entry is its only source module.
-    expect(chunk.moduleIds.filter(id => !id.startsWith('\0'))).toEqual([entry])
+    expect(chunk.moduleIds.filter(id => !id.startsWith('\0'))).toEqual([realpathSync(entry)])
     const registrations: DshClientModuleManifest[] = []
     const load = (manifest: DshClientModuleManifest): void => { registrations.push(manifest) }
     runInNewContext(chunk.code, { window: { __ModuleLoader__: { load } } })
