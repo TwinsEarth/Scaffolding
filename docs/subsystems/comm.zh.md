@@ -134,6 +134,15 @@ getLastProofGate(agentId: string): ProofGateResult | undefined
 clearProofFailures(agentId: string, contractId?: string): number
 
 /**
+ * Inspect Rattle toolchain readiness and the calling Agent's proof-gate state
+ * without registering contracts or running a proof. Version probes fail
+ * closed into `available: false` records instead of throwing.
+ * @param agentId - Agent identifier whose contracts and proof failures are reported.
+ * @returns Configuration summary, toolchain probes, contracts, failures, and last gate.
+ */
+async rattleStatus(agentId: string = 'unknown'): Promise<Record<string, unknown>>
+
+/**
  * Compile with the real Rattle toolchain and record failures when called directly.
  * @param request - Rattle compile request including contract and source inputs.
  * @param agentId - Agent identifier attributed with any recorded failure.

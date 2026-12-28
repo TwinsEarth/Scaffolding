@@ -136,6 +136,9 @@ describe('RattleVerifier real subprocess provider', () => {
     expect(result.bundle.x86Model).toBe('verified')
     expect(result.bundle.obligations).toEqual([{ id: 'ob-1', statement: 'ok returns normally', status: 'proved' }])
     expect(result.bundle.toolchain).toEqual({ rattle: 'rattle-fake@1', antt: 'antt-fake@1', x86Model: 'x86-fake@1' })
+    expect(result.stages?.compile.status).toBe('proved')
+    expect(result.stages?.antt?.status).toBe('proved')
+    expect(result.stages?.x86Model?.status).toBe('verified')
     expect(result.bundle.environment).toEqual({ arch: 'x86_64', abi: 'none', kernelVersion: ENV.kernelVersion, cpuFeatures: ['avx2', 'sse4_2'] })
     expect(result.outputs.compile).toContain('fake-rattle: proved')
     expect(result.outputs.antt).toContain('fake-antt: proved')
@@ -325,7 +328,7 @@ describe('CommService Rattle hooks and tools', () => {
     await plugin
     await new Promise(resolveTimer => setTimeout(resolveTimer, 0))
     expect([...tools.keys()].sort()).toEqual([
-      'antt_check', 'comm_peers', 'comm_send', 'rattle_compile', 'rattle_contract', 'rattle_prove', 'x86_model_check',
+      'antt_check', 'comm_peers', 'comm_send', 'rattle_compile', 'rattle_contract', 'rattle_prove', 'rattle_status', 'x86_model_check',
     ])
     await plugin
     const entries: typeof import('../../../core/tools/src/entries.ts') = await import('../../../core/tools/src/entries.ts')
@@ -463,6 +466,50 @@ describe('CommService Rattle hooks and tools', () => {
     )
     await loose(ctx).serial('agent/turn-stopping', { agent: rootAgent, turn: 4, signal: new AbortController().signal })
     expect(rootAgent.steer).toHaveBeenCalledTimes(2)
+    await disposePlugin(plugin)
+  })
+
+  it('exposes rattle_status without mutating proof state', async () => {
+    const dir = caseDir('tool-status')
+    const { ctx, plugin, tools } = setupPlugin(dir)
+    await plugin
+    await new Promise(resolveTimer => setTimeout(resolveTimer, 0))
+    const statusTool = tools.get('rattle_status') as {
+      execute: (args: unknown, exec: unknown) => Promise<Record<string, unknown>>
+    }
+    const status = await statusTool.execute({}, { agent: { id: 'agent-status' } })
+    expect(status.configured).toBe(true)
+    expect(status.environment).toMatchObject({ arch: 'x86_64', abi: 'none' })
+    const toolchain = status.toolchain as Array<{ kind: string; available: boolean; version?: string }>
+    expect(toolchain.map(item => item.kind)).toEqual(['rattle', 'antt', 'x86Model'])
+    expect(toolchain.every(item => item.available)).toBe(true)
+    expect(toolchain.map(item => item.version)).toEqual(['rattle-fake@1', 'antt-fake@1', 'x86-fake@1'])
+    expect(status.contracts).toEqual([])
+    expect(status.proofFailures).toEqual([])
+    expect(status.lastProofGate).toBeNull()
+    expect(ctx.comm.getProofFailures('agent-status')).toEqual([])
+    await disposePlugin(plugin)
+  })
+
+  it('reports rattle_status unavailable when the toolchain binary is missing', async () => {
+    const dir = caseDir('tool-status-missing')
+    const { plugin, tools } = setupPlugin(dir, {
+      rattle: {
+        rattle: { bin: 'definitely-missing-rattle-binary-xyz' },
+        antt: { bin: 'definitely-missing-antt-binary-xyz' },
+        x86Model: { bin: 'definitely-missing-x86-binary-xyz' },
+        environment: { ...ENV, cpuFeatures: [...ENV.cpuFeatures] },
+      },
+    })
+    await plugin
+    await new Promise(resolveTimer => setTimeout(resolveTimer, 0))
+    const statusTool = tools.get('rattle_status') as {
+      execute: (args: unknown, exec: unknown) => Promise<Record<string, unknown>>
+    }
+    const status = await statusTool.execute({}, { agent: { id: 'agent-status-missing' } })
+    const toolchain = status.toolchain as Array<{ available: boolean; error?: string }>
+    expect(toolchain.every(item => !item.available)).toBe(true)
+    expect(toolchain.every(item => typeof item.error === 'string')).toBe(true)
     await disposePlugin(plugin)
   })
 

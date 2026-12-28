@@ -147,6 +147,16 @@ export interface RattleProveRequest {
   signal?: AbortSignal
 }
 
+/** Per-stage results captured while {@link RattleVerifier.prove} runs the pipeline. */
+export interface RattleProveStages {
+  /** Real compiler result, including source hash, cache status, and obligations. */
+  compile: RattleCompileResult
+  /** AnTT result when an AnTT target path was supplied. */
+  antt?: RattleAnttResult
+  /** x86-model result when verification ran. */
+  x86Model?: RattleX86Result
+}
+
 /** Complete promotion-proof outcome with the machine-checkable gate result. */
 export interface RattleProveResult {
   allowed: boolean
@@ -157,6 +167,8 @@ export interface RattleProveResult {
     antt?: string
     x86Model?: string
   }
+  /** Raw stage results used by gate orchestration; present on prove() results. */
+  stages?: RattleProveStages
 }
 
 interface CommandOutcome {
@@ -351,6 +363,25 @@ export class RattleVerifier {
       })
     }
     return canonical
+  }
+
+  /**
+   * Return normalized command specs for readiness diagnostics without mutating
+   * the verifier's live configuration.
+   * @returns Cloned command specs for Rattle, AnTT, and the x86-model runner.
+   */
+  describeToolchain(): { rattle: RattleCommandSpec; antt: RattleCommandSpec; x86Model: RattleCommandSpec } {
+    const clone = (spec: RattleCommandSpec): RattleCommandSpec => ({
+      bin: spec.bin,
+      ...(spec.prefixArgs === undefined ? {} : { prefixArgs: [...spec.prefixArgs] }),
+      ...(spec.versionArgs === undefined ? {} : { versionArgs: [...spec.versionArgs] }),
+      ...(spec.version === undefined ? {} : { version: spec.version }),
+    })
+    return {
+      rattle: clone(this.commands.rattle),
+      antt: clone(this.commands.antt),
+      x86Model: clone(this.commands.x86Model),
+    }
   }
 
   /** Check one toolchain version, probing `--version` when not pinned in config. */
@@ -575,27 +606,29 @@ export class RattleVerifier {
     })
     let anttStatus: RattleProofBundle['antt'] = 'unproved'
     let anttOutput: string | undefined
+    let anttResult: RattleAnttResult | undefined
     if (compile.ok && request.anttTargetPath !== undefined) {
-      const antt = await this.checkAntt({
+      anttResult = await this.checkAntt({
         targetPath: request.anttTargetPath,
         contractId: request.contractId,
         ...(request.anttArgs === undefined ? {} : { args: request.anttArgs }),
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       })
-      anttStatus = antt.status
-      anttOutput = antt.output
+      anttStatus = anttResult.status
+      anttOutput = anttResult.output
     }
     let x86Status: RattleProofBundle['x86Model'] = 'skipped'
     let x86Output: string | undefined
+    let x86Result: RattleX86Result | undefined
     if (compile.ok && this.requireX86Model && request.binaryPath !== undefined) {
-      const x86 = await this.checkX86Model({
+      x86Result = await this.checkX86Model({
         binaryPath: request.binaryPath,
         ...(request.x86RunArgs === undefined ? {} : { runArgs: request.x86RunArgs }),
         ...(request.x86Args === undefined ? {} : { args: request.x86Args }),
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       })
-      x86Status = x86.status
-      x86Output = x86.output
+      x86Status = x86Result.status
+      x86Output = x86Result.output
     }
     const finalObligations: ProofObligation[] = compile.status === 'proved' && anttStatus === 'proved'
       ? compile.obligations
@@ -638,6 +671,11 @@ export class RattleVerifier {
         compile: compile.output,
         ...(anttOutput === undefined ? {} : { antt: anttOutput }),
         ...(x86Output === undefined ? {} : { x86Model: x86Output }),
+      },
+      stages: {
+        compile,
+        ...(anttResult === undefined ? {} : { antt: anttResult }),
+        ...(x86Result === undefined ? {} : { x86Model: x86Result }),
       },
     }
   }

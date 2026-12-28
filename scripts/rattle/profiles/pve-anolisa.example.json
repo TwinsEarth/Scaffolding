@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "rattle": {
+    "rattle": { "bin": "/opt/rattle-pve/bin/rattle", "version": "0.2.0+3237c1496bb7" },
+    "antt": { "bin": "/opt/rattle-pve/bin/antt", "version": "0.2.0+3237c1496bb7" },
+    "x86Model": { "bin": "/opt/rattle-pve/bin/x86-run", "version": "4.33.1", "prefixArgs": ["--threads", "8"] },
+    "environment": {
+      "arch": "x86_64",
+      "abi": "none",
+      "kernelVersion": "6.1.0-52-amd64",
+      "cpuFeatures": ["sse4_2", "avx2", "bmi2", "fma"]
+    },
+    "allowedRoots": ["/srv/scaffold-rattle/work"],
+    "cacheDir": "/srv/scaffold-rattle/cache",
+    "timeoutMs": 900000,
+    "maxOutputBytes": 4194304
+  },
+  "request": {
+    "contractId": "scaffold.rattle.gate.v1",
+    "sourcePath": "/srv/scaffold-rattle/work/hello/src/main.rt",
+    "obligations": [
+      {
+        "id": "hello-proved",
+        "statement": "rattle build (proved) accepts the upstream hello program with obligations discharged"
+      }
+    ],
+    "anttTargetPath": "/srv/scaffold-rattle/work/antt-check",
+    "binaryPath": "/srv/scaffold-rattle/work/out/main",
+    "x86RunArgs": []
+  }
+}

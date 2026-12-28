@@ -57,8 +57,8 @@ describe('the shipped dsh-doc skill', () => {
 
   it('exposes exactly the packaged skills', async (test) => {
     const ctx = await loadRoot(skills, test)
-    expect((await ctx.skills.list()).map(entry => entry.name)).toEqual(['dsh-doc', 'dsh-upgrade-plugin'])
-    for (const name of ['dsh-doc', 'dsh-upgrade-plugin']) {
+    expect((await ctx.skills.list()).map(entry => entry.name)).toEqual(['dsh-doc', 'dsh-upgrade-plugin', 'rattle'])
+    for (const name of ['dsh-doc', 'dsh-upgrade-plugin', 'rattle']) {
       const skill = await ctx.skills.get(name)
       expect(skill?.content, name).toBe(body(name).trim())
       expect(skill?.description, name).toMatch(/\S/u)
@@ -272,6 +272,23 @@ describe('the shipped dsh-doc skill', () => {
       // Desktop ships the skill directory inside app.asar, which only the Host process can open.
       expect(text, file).not.toMatch(/`(cat|cp|ls) /)
     }
+  })
+})
+
+describe('the shipped rattle skill', () => {
+  const dir = join(skills, 'rattle')
+
+  it('renders below the pruner threshold and names the fail-closed gate tools', () => {
+    const content = body('rattle')
+    const rendered = renderSkillContent({
+      name: 'rattle', provider: 'filesystem', resourceBase: { kind: 'directory', path: dir }, content,
+    })
+    expect(codePointLength(rendered)).toBeLessThan(PRUNER_THRESHOLD_CHARS)
+    expect(content).toContain('rattle_status')
+    expect(content).toContain('rattle_prove')
+    expect(content).toContain('rattle:verify')
+    expect(content).toContain('--unproved')
+    expect(content).toContain('fail')
   })
 })
 

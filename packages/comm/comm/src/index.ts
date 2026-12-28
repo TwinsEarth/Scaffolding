@@ -86,6 +86,7 @@ export type * from './hub.ts'
 export type * from './external.ts'
 export type * from './proof-gate.ts'
 export type * from './rattle.ts'
+export * from './rattle-gate.ts'
 export type * from './rattle-tools.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -535,6 +536,47 @@ export class CommService extends Service {
   // ---------------------------------------------------------------------------
   // Rattle verification service wrappers
   // ---------------------------------------------------------------------------
+
+  /**
+   * Inspect Rattle toolchain readiness and the calling Agent's proof-gate state
+   * without registering contracts or running a proof. Version probes fail
+   * closed into `available: false` records instead of throwing.
+   * @param agentId - Agent identifier whose contracts and proof failures are reported.
+   * @returns Configuration summary, toolchain probes, contracts, failures, and last gate.
+   */
+  async rattleStatus(agentId: string = 'unknown'): Promise<Record<string, unknown>> {
+    const specs = this.rattle.describeToolchain()
+    const kinds = ['rattle', 'antt', 'x86Model'] as const
+    const probeSignal = AbortSignal.timeout(5_000)
+    const probeResults = await Promise.allSettled(
+      kinds.map(kind => this.rattle.probeVersion(kind, probeSignal)),
+    )
+    const toolchain = kinds.map((kind, index) => {
+      const spec = specs[kind]
+      const outcome = probeResults[index]
+      if (outcome === undefined) {
+        return { kind, bin: spec.bin, available: false, error: `${kind} probe missing` }
+      }
+      if (outcome.status === 'fulfilled') {
+        return { kind, bin: spec.bin, available: true, version: outcome.value }
+      }
+      const error = outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
+      return { kind, bin: spec.bin, available: false, error }
+    })
+    return {
+      configured: this.rattle.environment !== undefined,
+      environment: this.rattle.environment ?? null,
+      requireX86Model: this.rattle.requireX86Model,
+      toolchain,
+      contracts: this.getContracts(agentId).map(contract => ({
+        contractId: contract.contractId,
+        statement: contract.statement,
+        obligations: contract.obligations,
+      })),
+      proofFailures: this.getProofFailures(agentId),
+      lastProofGate: this.getLastProofGate(agentId) ?? null,
+    }
+  }
 
   /**
    * Compile with the real Rattle toolchain and record failures when called directly.

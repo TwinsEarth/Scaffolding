@@ -815,6 +815,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'The number of failure records removed.',
       },
       {
+        signature: 'async rattleStatus(agentId: string = \'unknown\'): Promise<Record<string, unknown>>',
+        description: 'Inspect Rattle toolchain readiness and the calling Agent\'s proof-gate state without registering contracts or running a proof. Version probes fail closed into `available: false` records instead of throwing.',
+        parameters: [{ name: 'agentId', description: 'Agent identifier whose contracts and proof failures are reported.' }],
+        returns: 'Configuration summary, toolchain probes, contracts, failures, and last gate.',
+      },
+      {
         signature: 'async compileRattle(request: RattleCompileRequest, agentId: string = \'unknown\', recordFailure: boolean = true): Promise<RattleCompileResult>',
         description: 'Compile with the real Rattle toolchain and record failures when called directly.',
         parameters: [{ name: 'request', description: 'Rattle compile request including contract and source inputs.' }, { name: 'agentId', description: 'Agent identifier attributed with any recorded failure.' }, { name: 'recordFailure', description: 'Whether to record failures in the gate failure state.' }],
@@ -12311,11 +12317,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'RattleProveResult',
-    declaration: 'export interface RattleProveResult {\n    allowed: boolean;\n    bundle: RattleProofBundle;\n    gate: ProofGateResult;\n    outputs: {\n        compile: string;\n        antt?: string;\n        x86Model?: string;\n    };\n}',
+    declaration: 'export interface RattleProveResult {\n    allowed: boolean;\n    bundle: RattleProofBundle;\n    gate: ProofGateResult;\n    outputs: {\n        compile: string;\n        antt?: string;\n        x86Model?: string;\n    };\n    stages?: RattleProveStages;\n}',
+  },
+  {
+    name: 'RattleProveStages',
+    declaration: 'export interface RattleProveStages {\n    compile: RattleCompileResult;\n    antt?: RattleAnttResult;\n    x86Model?: RattleX86Result;\n}',
   },
   {
     name: 'RattleVerifier',
-    declaration: 'export class RattleVerifier {\n    readonly config: RattleConfig;\n    readonly environment: RattleEnvironment | undefined;\n    constructor(config: RattleConfig = {}, options: {\n        onAudit?: RattleAuditSink;\n    } = {});\n    get sharedCacheDir(): string | undefined;\n    get requireX86Model(): boolean;\n    authorizePath(input: string, label: string): string;\n    async probeVersion(kind: \'rattle\' | \'antt\' | \'x86Model\', signal?: AbortSignal): Promise<string>;\n    async compile(request: RattleCompileRequest): Promise<RattleCompileResult>;\n    async checkAntt(request: RattleAnttRequest): Promise<RattleAnttResult>;\n    async checkX86Model(request: RattleX86Request): Promise<RattleX86Result>;\n    async prove(request: RattleProveRequest): Promise<RattleProveResult>;\n    hashSourceTree(targetPath: string): string;\n}',
+    declaration: 'export class RattleVerifier {\n    readonly config: RattleConfig;\n    readonly environment: RattleEnvironment | undefined;\n    constructor(config: RattleConfig = {}, options: {\n        onAudit?: RattleAuditSink;\n    } = {});\n    get sharedCacheDir(): string | undefined;\n    get requireX86Model(): boolean;\n    authorizePath(input: string, label: string): string;\n    describeToolchain(): {\n        rattle: RattleCommandSpec;\n        antt: RattleCommandSpec;\n        x86Model: RattleCommandSpec;\n    };\n    async probeVersion(kind: \'rattle\' | \'antt\' | \'x86Model\', signal?: AbortSignal): Promise<string>;\n    async compile(request: RattleCompileRequest): Promise<RattleCompileResult>;\n    async checkAntt(request: RattleAnttRequest): Promise<RattleAnttResult>;\n    async checkX86Model(request: RattleX86Request): Promise<RattleX86Result>;\n    async prove(request: RattleProveRequest): Promise<RattleProveResult>;\n    hashSourceTree(targetPath: string): string;\n}',
   },
   {
     name: 'RattleX86Request',

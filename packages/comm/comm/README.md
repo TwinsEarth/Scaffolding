@@ -37,7 +37,8 @@ Use `@deepseek-ai/dsh-comm` to give a Scaffold composition an in-process agent c
 | `external.ts` | `ExternalGateway`: tiered/scoped/session-limited SDK methods, JSON-RPC 2.0 adapter, default bounded catalog |
 | `proof-gate.ts` | `evaluateProofGate`, `createProofRef`, `RattleProofBundle` — "proof closed before promotion" |
 | `rattle.ts` | `RattleVerifier`: real `rattle`/`antt`/`x86-run` subprocess provider, version probe, allowed roots, compile cache, timeout/abort, audit |
-| `rattle-tools.ts` | Model-facing tool definitions: `rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers` |
+| `rattle-gate.ts` | Deterministic G0–G2 gate orchestration, independent proof-gate re-evaluation, report/manifest pinning, and CLI profile validation |
+| `rattle-tools.ts` | Model-facing tool definitions: `rattle_status`, `rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers` |
 | `index.ts` | Cordis `CommService` exposing `ctx.comm`; registers tools, hooks, subagent bridge, and `promoteCandidate` promotion gate |
 
 ## Mount
@@ -66,7 +67,7 @@ Default catalog: `comm.ping` (observe), `comm.peers.list` (observe, `comm.read`)
 
 `evaluateProofGate(bundle, policy)` returns `{ allowed, violations, bundleHash? }`. Promotion is allowed only when the bundle protocol is `scaffold.proof/1`, the source hash is a SHA-256 hex digest, the toolchain is pinned, at least one proof obligation exists and all are `proved`, `antt === 'proved'`, and (unless `requireX86Model: false`) `x86Model === 'verified'`. The recorded environment must be `x86_64` with `abi: 'none'` and match `expectedEnvironment` when given. `createProofRef(bundle)` produces the compact `CommProofRef` carried on envelopes.
 
-`CommService` registers the tools through the `tools` capability seam and hooks `tools/pre-execute` (allowed-root policy), `tools/post-execute` (red-gate blocking and failure records), `agent/pre-step` (contract injection), and `agent/turn-stopping` (bounded steer on proof failure). It listens to `subagent/start`/`subagent/end`/`agent/disposed` to bridge messages between `CommHub` and the DSH runtime. `promoteCandidate(...)` re-evaluates the proof bundle, contract match, and environment configuration before promotion, and detects source-hash drift when `sourcePath` is given. Without `rattle.environment`, proving and promotion fail closed. See `docs/MCL-RATTLE.zh.md`.
+`CommService` registers the tools through the `tools` capability seam and hooks `tools/pre-execute` (allowed-root policy), `tools/post-execute` (red-gate blocking and failure records), `agent/pre-step` (contract injection), and `agent/turn-stopping` (bounded steer on proof failure). It listens to `subagent/start`/`subagent/end`/`agent/disposed` to bridge messages between `CommHub` and the DSH runtime. `promoteCandidate(...)` re-evaluates the proof bundle, contract match, and environment configuration before promotion, and detects source-hash drift when `sourcePath` is given. Without `rattle.environment`, proving and promotion fail closed. The bundled `rattle` skill guides models through `rattle_status` → contract → proved compile → AnTT/x86-model → `rattle_prove` and the `rattle:verify` gate CLI; the CLI reads a PVE/ANOLISA profile (`scripts/rattle/profiles/pve-anolisa.example.json`), evaluates G0–G2 with an independent proof-gate re-check, writes `rattle-gate-report.json` plus `rattle-gate-manifest.json` pinning the report/config bytes, and reports G3 performance evidence as `not-evaluated`. See `docs/MCL-RATTLE.zh.md`.
 
 ## Model Experience
 
@@ -74,11 +75,11 @@ Default catalog: `comm.ping` (observe), `comm.peers.list` (observe, `comm.read`)
 
 #### What the model sees
 
-The host's tool registry receives the seven tool definitions (`rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers`) when `CommService` mounts. Pre-step hooks may inject a Rattle proof contract into the prompt, while post-execute hooks block failed proofs and return bounded failure text. The host owns prompt assembly and all model calls.
+The host's tool registry receives the eight tool definitions (`rattle_status`, `rattle_contract`, `rattle_compile`, `antt_check`, `x86_model_check`, `rattle_prove`, `comm_send`, `comm_peers`) when `CommService` mounts, and the bundled `rattle` skill ships the workflow the model should follow. Pre-step hooks may inject a Rattle proof contract into the prompt, while post-execute hooks block failed proofs and return bounded failure text. The host owns prompt assembly and all model calls.
 
 #### Token effect
 
-Tool schemas and pre-step contract text consume input tokens only when the host registers them in a session. `comm_send` and `comm_peers` return bounded message and peer summaries; proof-tool failures return the short diagnostic string produced by `toolFailureText`, not raw compiler logs.
+Tool schemas and pre-step contract text consume input tokens only when the host registers them in a session. `rattle_status` returns small bounded readiness records; `comm_send` and `comm_peers` return bounded message and peer summaries; proof-tool failures return the short diagnostic string produced by `toolFailureText`, not raw compiler logs.
 
 #### KV Cache effect
 
@@ -86,7 +87,8 @@ The package adds no per-turn prompt suffix of its own. Tool schemas are placed b
 
 ## Known Limitations and Deferred Work
 
-- **External Rattle toolchain required** — real proof execution depends on host-installed `rattle`, `antt`, and `x86-run` binaries and configured allowed roots; without them proving and promotion fail closed.
+- **External Rattle toolchain required** — real proof execution depends on host-installed `rattle`, `antt`, and `x86-run` binaries and configured allowed roots; without them proving and promotion fail closed. macOS/Windows client packages do not bundle x86-64 Linux Rattle binaries; configure a PVE/ANOLISA worker profile or run `rattle:verify` on the worker.
+- **G3 performance gate is external** — the deterministic gate covers G0–G2; Rattle build-speed, incremental-latency, and O3-parity claims are reported as `not-evaluated` until separate benchmark evidence is produced.
 - **In-process hub only** — `CommHub` routes peers registered in one process; cross-process transport belongs to the host gateway.
 
 ### Dev Note

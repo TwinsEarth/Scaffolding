@@ -1,6 +1,6 @@
 # Scaffold 主通讯层（MCL）与 Rattle 信任门禁设计
 
-- 适用产品版本：TwinsEarth Harness **3.1.5**（上游基座 `dsh-v0.3.0-rc.5` / commit `42235f1263a2e7bd2e07617d27f498dcbb77a261`）
+- 适用产品版本：TwinsEarth Harness **3.4.2 Beta**（上游基座 `dsh-v0.4.0-rc.1`）
 - 新增包：`packages/comm/comm`，包名 `@deepseek-ai/dsh-comm`，Cordis 服务 `ctx.comm`
 - 上游补丁集合：保持 v3.1.1 已落地的独立共存改造（安装目录 `TwinsEarth Harness`、数据目录 `TwinsEarth Harness` / `.Scaffold`、NSIS GUID 独立）不变
 
@@ -155,7 +155,7 @@ MCL 是 Scaffolding 调度骨架（Cordis Turn 流、Capability Seam、瓮城隔
 
 `CommService` 在构造时创建 `RattleVerifier`，不改写 Cordis 或上游 Agent Loop，只通过能力缝、事件与 `subagents` 运行时桥接：
 
-1. **工具注册**：`ctx.inject(['tools'], ...)` 向 `tools` 服务注册 7 个工具：`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers`（`enableRattleTools: false` 可关闭）。
+1. **工具注册**：`ctx.inject(['tools'], ...)` 向 `tools` 服务注册 8 个工具：`rattle_status`、`rattle_contract`、`rattle_compile`、`antt_check`、`x86_model_check`、`rattle_prove`、`comm_send`、`comm_peers`（`enableRattleTools: false` 可关闭）。`rattle_status` 只读探测环境、工具链版本、契约与最后门禁状态，缺二进制时返回 `available: false` 而不抛错。
 2. **`tools/pre-execute`**：对 4 个带路径参数的 Rattle 工具（`rattle_compile`/`antt_check`/`x86_model_check`/`rattle_prove`）执行 `allowedRoots` 白名单校验；越界返回 `{ kind: 'deny', reason: 'RATTLE_PATH_DENIED: ...' }` 并写 `comm.policy.deny`。
 3. **`tools/post-execute`**：`rattle_prove` 返回 `allowed !== true` 时写 `comm.gate.failure`（`code: RATTLE_PROOF_FAILED`，携带 violation 列表）并返回 `{ kind: 'block', feedback }`；`rattle_compile`/`antt_check`/`x86_model_check` 返回 `ok: false` 时写失败并 block；`result.isError` 或下游 block 同样落 `comm.gate.failure`；`rattle_prove` 为绿灯时清除该 `contractId` 的失败并记 `lastProofGate`。
 4. **`agent/pre-step`**：调用 `next()` 后，若决策为 `enter`，扫描 root 与当前 Agent 精确作用域的未注入契约，向 `decision.messages` 追加 user 消息（`formatContractsMessage`），写 `comm.contract.inject`。主 Agent 用 `rattle_contract` 登记的契约通过 `subagents` 的树关系继承给子 Agent，且每个 Agent 只注入一次。
@@ -168,6 +168,13 @@ MCL 是 Scaffolding 调度骨架（Cordis Turn 流、Capability Seam、瓮城隔
 7. **瓮城晋升门禁**：`promoteCandidate({ contractId, bundle, sourcePath?, candidateId? })` 同步执行 `evaluateProofGate`，并强制 `rattle.environment` 已配置、`bundle.contractId === contractId`；提供 `sourcePath` 时重算 `hashSourceTree` 检测证明后源码漂移（`PROOF_SOURCE_HASH_INVALID`）；写 `comm.promotion.gate` 并返回 `{ allowed, contractId, gate, bundleHash?, auditSeq, violations }`。
 8. **真实子进程 Provider（`src/rattle.ts`）**：`RattleVerifier` 通过 `spawn(shell: false)` 调外部 CLI，默认命令为 `rattle build <source>`、`rattle build --unproved <source>`、`antt check <target>`、`x86-run <binary>`；支持 `version`/`--version` 探测（失败 `RATTLE_TOOLCHAIN_UNAVAILABLE`）、`allowedRoots` 白名单、`timeoutMs`（默认 300000）、`maxOutputBytes`、AbortSignal（`RATTLE_ABORTED` / `RATTLE_TIMEOUT`）、`cacheDir`（`rattle-compile/` 与 `antt/`，子进程 `ANTT_CACHE_DIR`）。正式证明按 `sourceHash + contractId + mode + obligations + toolVersion` 缓存并标 `cacheHit`；`--unproved` 永不缓存且 `prove` 直接以 `RATTLE_PROOF_FAILED` 拒绝。证明时任一阶段未配置/失败均如实写入 `bundle` 的 `antt: 'unproved'`、`x86Model: 'skipped'` 等状态，由 `evaluateProofGate` 拒绝，不伪造通过。
 
+### 4.4 3.4.2 Beta 产品化全面引入
+
+- **默认启用**：base bundle 的 `comm` 条目显式启用 `enableRattleTools: true`、`enableSubagentBridge: true`、`maxVerificationRetries: 3`；未配置 worker 工具链时保持 fail-closed，不伪造成功。
+- **内置 Agent Skill**：`packages/preset/agent-preset/skills/rattle/SKILL.md` 随标准预设交付，指导模型按 `rattle_status` → `rattle_contract` → `rattle_compile`（proved）→ `antt_check` / `x86_model_check` → `rattle_prove` 执行，并明确禁止用 `--unproved` 通过门禁。
+- **门禁命令行**：`pnpm run rattle:verify -- --config <profile> [--out-dir <dir>]` 读取 PVE/ANOLISA profile，执行 G0 工具链/环境探测、G1 真实 proved 构建、G2 证明门禁与独立复验，G3 性能契约标为 `not-evaluated`；写出 `rattle-gate-report.json` 与 `rattle-gate-manifest.json`（固定报告、配置与附加证据的 SHA-256 与字节数），红灯或无法运行返回非零。
+- **PVE/ANOLISA 环境模板**：`scripts/rattle/profiles/pve-anolisa.example.json` 与 `scripts/rattle/pve/rattle-pve-adapter` 固化 `/opt/rattle-pve/bin/{rattle,antt,x86-run}`、`/srv/scaffold-rattle/work`、`/srv/scaffold-rattle/cache` 与 `0.2.0+3237c1496bb7` / `4.33.1` 版本钉扎；macOS/Windows 安装包不内置 Linux 工具链，客户端通过 profile 或远端 worker 使用。
+
 配置示例：
 
 ```yaml
@@ -175,12 +182,12 @@ MCL 是 Scaffolding 调度骨架（Cordis Turn 流、Capability Seam、瓮城隔
   name: '@deepseek-ai/dsh-comm'
   config:
     rattle:
-      rattle: { bin: /opt/rattle/bin/rattle, version: '0.1.0-preview' }
-      antt: { bin: /opt/rattle/bin/antt, version: '0.1.0-preview' }
-      x86Model: { bin: /opt/rattle/bin/x86-run, version: '0.1.0-preview' }
-      environment: { arch: x86_64, abi: none, kernelVersion: '6.12.0-anolisa', cpuFeatures: [avx2, sse4_2] }
-      allowedRoots: [/workspace/fang]
-      cacheDir: /var/cache/scaffold-rattle
+      rattle: { bin: /opt/rattle-pve/bin/rattle, version: '0.2.0+3237c1496bb7' }
+      antt: { bin: /opt/rattle-pve/bin/antt, version: '0.2.0+3237c1496bb7' }
+      x86Model: { bin: /opt/rattle-pve/bin/x86-run, version: '4.33.1', prefixArgs: ['--threads', '8'] }
+      environment: { arch: x86_64, abi: none, kernelVersion: '6.1.0-52-amd64', cpuFeatures: [sse4_2, avx2, bmi2, fma] }
+      allowedRoots: [/srv/scaffold-rattle/work]
+      cacheDir: /srv/scaffold-rattle/cache
     enableRattleTools: true
     enableSubagentBridge: true
     bridgeTimeoutMs: 30000

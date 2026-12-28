@@ -15,6 +15,7 @@ import type { CommService } from './index.ts'
 
 /** Names of tools registered by the comm layer. */
 export const RATTLE_TOOL_NAMES = [
+  'rattle_status',
   'rattle_contract',
   'rattle_compile',
   'antt_check',
@@ -140,6 +141,13 @@ export function makeToolDefinition(input: {
  */
 export function createCommTools(service: CommService): Array<Record<string, unknown>> {
   const rattle = service.rattle
+  const statusTool = makeToolDefinition({
+    name: 'rattle_status',
+    description: 'Inspect Rattle readiness and the calling Agent proof-gate state without mutating anything: configured worker environment, per-tool version probe results, active mathematical contracts, unresolved proof failures, and the last gate decision. Missing or unconfigured toolchains are reported as unavailable (fail-closed).',
+    parameters: objectSchema({}, []),
+    outputSchema: outputBase,
+    execute: async (_rawArgs, exec) => await service.rattleStatus(agentIdOf(exec)),
+  })
   const contractTool = makeToolDefinition({
     name: 'rattle_contract',
     description: 'Register a Rattle mathematical contract (id, statement, proof obligations) for the calling Agent or a target subagent. Registered contracts are injected into the agent/pre-step context as immovable constraints before implementation.',
@@ -308,7 +316,7 @@ export function createCommTools(service: CommService): Array<Record<string, unkn
 
   // Keep `rattle` referenced so a future refactor cannot silently drop provider binding.
   void rattle
-  return [contractTool, compileTool, anttTool, x86Tool, proveTool, sendTool, peersTool]
+  return [statusTool, contractTool, compileTool, anttTool, x86Tool, proveTool, sendTool, peersTool]
 }
 
 function toCompileJson(result: RattleCompileResult): Record<string, unknown> {

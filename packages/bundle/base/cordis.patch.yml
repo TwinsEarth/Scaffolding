@@ -410,10 +410,16 @@
       config:
         maxTasks: 256
 
-    # Scaffold Main Communication Layer: direct agent-to-agent envelopes and
-    # the bounded external SDK gateway, mounted as ctx.comm.
+    # Scaffold Main Communication Layer: direct agent-to-agent envelopes,
+    # the bounded external SDK gateway, and Rattle proof tools/gates mounted
+    # as ctx.comm. Worker-specific rattle binaries/environment stay fail-closed
+    # until a PVE/ANOLISA profile configures comm.rattle.
     - id: comm
       name: '@deepseek-ai/dsh-comm'
+      config:
+        enableRattleTools: true
+        enableSubagentBridge: true
+        maxVerificationRetries: 3
 
     - id: tool-agent-team
       name: '@deepseek-ai/dsh-tool-agent-team'

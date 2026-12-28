@@ -1,0 +1,82 @@
+#!/bin/sh
+# PVE/Scaffold Rattle gate adapter.
+# Translates Scaffold's `rattle build [--unproved] <source>` invocation to the
+# upstream rattle-tools full image (real compiler + Bazel proved pipeline).
+set -eu
+
+IMAGE=${RATTLE_IMAGE:-ghcr.io/rattle-tools/rattle:0.2.0-full}
+HOST_WORK=${RATTLE_WORK:-/srv/scaffold-rattle/work}
+
+case "${1:-}" in
+  --version)
+    echo "rattle 0.2.0+3237c1496bb7 (rattle-tools full image; PVE gate adapter)"
+    exit 0
+    ;;
+  -h|--help)
+    cat <<'EOF'
+usage: rattle build [--unproved] SOURCE
+Scaffold PVE gate adapter: builds SOURCE inside ghcr.io/rattle-tools/rattle:0.2.0-full
+(proved by default via Bazel; --unproved skips proof checking) and writes
+$HOST_WORK/out/<crate>.
+EOF
+    exit 0
+    ;;
+esac
+
+[ "${1:-}" = "build" ] || { echo "rattle-pve: only 'build' is supported by this gate adapter" >&2; exit 2; }
+shift
+
+UNPROVED=0
+SOURCE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --unproved) UNPROVED=1; shift ;;
+    --proved|--release|-O3) shift ;;
+    --*) echo "rattle-pve: unsupported option $1" >&2; exit 2 ;;
+    *)
+      if [ -n "$SOURCE" ]; then echo "rattle-pve: unexpected argument $1" >&2; exit 2; fi
+      SOURCE=$1; shift ;;
+  esac
+done
+
+[ -n "$SOURCE" ] || { echo "rattle-pve: missing SOURCE" >&2; exit 2; }
+case "$SOURCE" in
+  "$HOST_WORK"/*) ;;
+  *) echo "rattle-pve: SOURCE must be under $HOST_WORK" >&2; exit 2 ;;
+esac
+[ -e "$SOURCE" ] || { echo "rattle-pve: SOURCE does not exist: $SOURCE" >&2; exit 2; }
+
+REL=${SOURCE#"$HOST_WORK"/}
+if [ -d "$SOURCE" ]; then
+  NAME=$(basename "$SOURCE")
+else
+  NAME=$(basename "$SOURCE")
+  NAME=${NAME%.*}
+fi
+# Keep crate names Bazel-safe, mirroring rattle-cli's safe_name().
+NAME=$(printf '%s' "$NAME" | sed 's/[^A-Za-z0-9_]/_/g')
+case "$NAME" in ''|[0-9]*) NAME=_$NAME ;; esac
+for lc in core os access heap global alloc std; do
+  [ "$NAME" = "$lc" ] && NAME=${NAME}_app
+done
+
+mkdir -p "$HOST_WORK/out"
+# The full image runs as uid/gid 1000 (ubuntu) and rattle-build only writes
+# below /work/out; the source tree stays read-only.
+chown 1000:1000 "$HOST_WORK/out"
+# rattle-build publishes the executable with mode 0555; remove a previous
+# output so the container user (uid 1000) can write the new one.
+rm -f "$HOST_WORK/out/$NAME"
+MODE_FLAG=--proved
+[ "$UNPROVED" = 0 ] || MODE_FLAG=--unproved
+
+# Bazel in the full image uses the baked disk/repository proof cache. Keep the
+# network off so a cache miss fails loudly instead of fetching from the network.
+exec docker run --rm --network none \
+  --memory="${RATTLE_CONTAINER_MEMORY:-2g}" \
+  --memory-swap="${RATTLE_CONTAINER_MEMORY_SWAP:-5g}" \
+  --cpus="${RATTLE_CONTAINER_CPUS:-3}" \
+  -v "$HOST_WORK:/work" \
+  "$IMAGE" \
+  /opt/rattle/bin/rattle-build "$MODE_FLAG" --name "$NAME" \
+  -o "/work/out/$NAME" "/work/$REL"
