@@ -1,5 +1,5 @@
 /**
- * Tool specifications exposing LayerFS 2.0 to the main Agent on macOS. Each tool maps one
+ * Tool specifications exposing LayerFS 2.0 to the main Agent on macOS and Linux. Each tool maps one
  * typed action group to `LayerFsService`; all mutations go through the CLI with caller
  * attribution so one tool call produces one attributable Commit where applicable.
  * @module @deepseek-ai/dsh-agentos/layerfs/tools
@@ -21,7 +21,7 @@ import type {
 export interface LayerFsToolSpec {
   /** Tool name from {@link import('./types.ts').LAYERFS_TOOL_NAMES}. */
   readonly name: LayerFsToolName
-  /** Model-facing description with actions, constraints, and macOS Beta scope. */
+  /** Model-facing description with actions, constraints, and macOS/Linux Beta scope. */
   readonly description: string
   /** JSON Schema for the tool arguments. */
   readonly parameters: Record<string, unknown>
@@ -144,7 +144,7 @@ function toolRecord(result: unknown): Record<string, unknown> {
 export function createLayerFsToolSpecs(service: LayerFsService): LayerFsToolSpec[] {
   const status: LayerFsToolSpec = {
     name: 'layerfs_status',
-    description: '检查 LayerFS 2.0 面向 Agent 的文件系统状态（仅 macOS Beta 可用，Windows 暂不支持）。返回内置 CLI 版本、home 是否已初始化；doctor=true 时运行环境体检（缺少 Docker 时 docker 机器会报错，但本机模式仍可用）。',
+    description: '检查 LayerFS 2.0 面向 Agent 的文件系统状态（macOS 与 Linux Beta 可用，Windows 暂不支持）。返回内置 CLI 版本、home 是否已初始化；doctor=true 时运行环境体检（缺少 Docker 时 docker 机器会报错，但本机模式仍可用）。',
     parameters: objectSchema({
       doctor: { type: 'boolean', description: '是否运行 home doctor 环境体检' },
       full: { type: 'boolean', description: '与 doctor 一起使用时运行全量逐级体检' },
@@ -161,7 +161,7 @@ export function createLayerFsToolSpecs(service: LayerFsService): LayerFsToolSpec
 
   const init: LayerFsToolSpec = {
     name: 'layerfs_init',
-    description: '初始化 LayerFS 2.0（仅 macOS Beta）：创建或确认 home，创建 Store，将本机绝对路径 folder 导入为 project 项目，并可 fork 一个 Agent 分支。已存在的 home/Store/项目/分支会自动跳过，可安全重复调用。',
+    description: '初始化 LayerFS 2.0（macOS 与 Linux Beta）：创建或确认 home，创建 Store，将本机绝对路径 folder 导入为 project 项目，并可 fork 一个 Agent 分支。已存在的 home/Store/项目/分支会自动跳过，可安全重复调用。',
     parameters: objectSchema({
       store: { type: 'string', description: 'Store 名称，如 shop' },
       project: { type: 'string', description: '项目名称（项目引用为 <store>/<project>）' },

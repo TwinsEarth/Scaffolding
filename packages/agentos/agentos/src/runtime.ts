@@ -54,6 +54,7 @@ import {
   LayerFsService,
   createLayerFsToolSpecs,
   defaultLayerFsRoot,
+  isLayerFsSupportedPlatform,
   type LayerFsRunner,
   type LayerFsToolSpec,
 } from './layerfs/index.ts'
@@ -204,7 +205,7 @@ export interface AgentOsRuntimeOptions {
   readonly memory?: Pick<AgentMemoryOptions, 'policy' | 'architecture' | 'embedder'>
   /** Optional TeamAgent overrides (ports, sandbox driver, trackers, watermarks) under `<dataDir>/teamagent/`. */
   readonly teamAgent?: Omit<TeamAgentSystemOptions, 'stateDir' | 'audit'>
-  /** Enable LayerFS 2.0 Agent tools on macOS (default true; Windows is not supported in v3.3.0 Beta). */
+  /** Enable LayerFS 2.0 Agent tools on macOS and Linux (default true; Windows is not supported in Beta). */
   readonly featureLayerFs?: boolean
   /** Platform override for LayerFS gating (defaults to `process.platform`). */
   readonly layerFsPlatform?: NodeJS.Platform
@@ -354,12 +355,12 @@ export class AgentOsRuntime {
    */
   readonly toolSpecs: AgentOsToolSpec[]
   /**
-   * LayerFS 2.0 macOS Beta tool specifications (empty on non-macOS hosts or when
+   * LayerFS 2.0 Beta tool specifications (empty on Windows or when
    * `featureLayerFs` / master flag is off).
    */
   readonly layerFsToolSpecs: LayerFsToolSpec[]
   /**
-   * LayerFS 2.0 service; calls fail closed with `LAYERFS_MACOS_ONLY` off macOS.
+   * LayerFS 2.0 service; calls fail closed with `LAYERFS_MACOS_ONLY` on Windows.
    */
   readonly layerFs: LayerFsService
 
@@ -573,7 +574,7 @@ export class AgentOsRuntime {
       ...(options.layerFsRunner === undefined ? {} : { runner: options.layerFsRunner }),
       cwd: this.cwd,
     })
-    this.layerFsToolSpecs = layerFsPlatform === 'darwin' && flags.master && layerFsFeatureEnabled
+    this.layerFsToolSpecs = isLayerFsSupportedPlatform(layerFsPlatform) && flags.master && layerFsFeatureEnabled
       ? createLayerFsToolSpecs(this.layerFs)
       : []
   }

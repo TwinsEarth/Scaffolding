@@ -1,5 +1,5 @@
 /**
- * Shared types for the macOS Beta LayerFS 2.0 integration.
+ * Shared types for the macOS/Linux Beta LayerFS 2.0 integration.
  * @module @deepseek-ai/dsh-agentos/layerfs/types
  */
 

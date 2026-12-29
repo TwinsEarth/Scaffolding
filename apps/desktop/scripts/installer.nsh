@@ -60,7 +60,13 @@ ManifestDPIAware true
   StrCpy $hasPerMachineInstallation 0
   StrCpy $hasPerUserInstallation 1
   ; Scaffold 是独立第三方客户端，必须与官方 DeepSeek Harness 并存：安装目录不复用官方目录。
-  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\TwinsEarth Harness"
+  ; 保留 /D= 与已登记的 InstallLocation；仅当两者都为空时才回退到默认目录。
+  !insertmacro GetDParameter $R0
+  ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ${If} $R0 == ""
+  ${AndIf} $0 == ""
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\TwinsEarth Harness"
+  ${EndIf}
   StrCpy $InstallerPath $INSTDIR
   StrCpy $InstallerTheme "auto"
   ${GetParameters} $0

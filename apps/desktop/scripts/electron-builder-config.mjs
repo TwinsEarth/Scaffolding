@@ -73,9 +73,9 @@ export function createElectronBuilderConfig(
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(target, env)
   const output = desktopArtifactOutput(buildPaths, { unsigned, skipNotarization })
-  // LayerFS 2.0 ships inside the macOS Beta bundle only; Windows is not supported in v3.4.2.
+  // LayerFS 2.0 ships inside the macOS and Linux Beta bundles; Windows is not supported.
   const layerFsResources = []
-  if (resolvedPlatform === 'darwin') {
+  if (resolvedPlatform === 'darwin' || resolvedPlatform === 'linux') {
     const explicitBinDir = env.SCAFFOLD_LAYERFS_BIN_DIR?.trim() ?? ''
     const layerFsBinDir = explicitBinDir !== ''
       ? resolve(explicitBinDir)
@@ -83,7 +83,7 @@ export function createElectronBuilderConfig(
     for (const name of ['layerfs', 'layerfs-daemon']) {
       const source = join(layerFsBinDir, name)
       if (!existsSync(source)) {
-        throw new Error(`desktop package: LayerFS 2.0 binary not found at ${source}; build the LayerFS v2.0.0 release binaries or set SCAFFOLD_LAYERFS_BIN_DIR`)
+        throw new Error(`desktop package: LayerFS 2.0 binary not found at ${source}; build the LayerFS v2.0.1 release binaries or set SCAFFOLD_LAYERFS_BIN_DIR`)
       }
       layerFsResources.push({ from: source, to: `layerfs/${name}` })
     }

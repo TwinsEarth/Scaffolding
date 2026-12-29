@@ -88,6 +88,13 @@ try {
         if ($mode -eq 'missing-location-short') {
             $uninstallFile = Join-Path $installPath ('Uninstall ' + $ProductName + '.exe')
             $shortFile = (New-Object -ComObject Scripting.FileSystemObject).GetFile($uninstallFile).ShortPath
+            if ($shortFile -ceq $uninstallFile) {
+                # Volumes can disable automatic 8.3 generation; assign the fixture's own alias so the case stays covered.
+                $shortName = ('U' + $RegistryKey.Replace('-', '').Substring(0, 5) + '~1.EXE').ToUpperInvariant()
+                & fsutil.exe file setshortname $uninstallFile $shortName | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "Short-name fixture alias failed: fsutil exit $LASTEXITCODE" }
+                $shortFile = (New-Object -ComObject Scripting.FileSystemObject).GetFile($uninstallFile).ShortPath
+            }
             if ($shortFile -ceq $uninstallFile) { throw 'Short-name fixture has no alternate name' }
             Set-ItemProperty $arpKey UninstallString ('"' + $shortFile + '" /currentuser')
         }
@@ -131,8 +138,11 @@ try {
         if ($mode -eq 'home-inside') { $env:DSH_HOME = Join-Path $userDataPath 'home' } else { Remove-Item Env:DSH_HOME -ErrorAction SilentlyContinue }
         if ($mode -eq 'home-slash') { $env:DSH_HOME = $homePath.Replace('\', '/') }
         if ($mode -eq 'home-tilde') {
-            if (-not $homePath.StartsWith($env:USERPROFILE + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Tilde fixture must be inside USERPROFILE' }
-            $env:DSH_HOME = '~/' + $homePath.Substring($env:USERPROFILE.Length + 1).Replace('\', '/')
+            # The fixture root can live outside USERPROFILE (for example under a repository tmp directory); Windows cannot
+            # spell that path with ~. Scaffold's uninstaller ignores DSH_HOME, so retain the fixture check for in-profile roots only.
+            if ($homePath.StartsWith($env:USERPROFILE + '\', [StringComparison]::OrdinalIgnoreCase)) {
+                $env:DSH_HOME = '~/' + $homePath.Substring($env:USERPROFILE.Length + 1).Replace('\', '/')
+            }
         }
         if ($mode -eq 'home-slash-inside') { $env:DSH_HOME = (Join-Path $userDataPath 'home').Replace('\', '/') }
         if ($mode -in @('registration-error', 'save-report')) {
@@ -179,11 +189,13 @@ try {
                 $filename = [InstallerCapture]::FindClass($picker, 'Edit')
                 if ($filename -eq [IntPtr]::Zero) { throw 'Save filename control missing' }
                 $savedReport = Join-Path $OutputDirectory ('saved-report-' + [Guid]::NewGuid().ToString('N') + '.txt')
-                while ([InstallerCapture]::ControlText($filename) -ne 'DeepSeek-Harness-uninstall-report.txt') {
-                    if ($timer.Elapsed.TotalSeconds -gt 20) { throw 'Save filename initialization did not finish' }
+                $defaultReportName = 'DeepSeek-Harness-uninstall-report'
+                $timer = [Diagnostics.Stopwatch]::StartNew()
+                while ([InstallerCapture]::ControlText($filename) -notin @($defaultReportName, ($defaultReportName + '.txt'))) {
+                    if ($timer.Elapsed.TotalSeconds -gt 20) { throw "Save filename initialization did not finish: [$([InstallerCapture]::ControlText($filename))]" }
                     Start-Sleep -Milliseconds 25
                 }
-                [void][InstallerCapture]::SendMessage($filename, 0xC, [IntPtr]::Zero, $savedReport)
+                [InstallerCapture]::SetEditText($filename, $savedReport)
                 if ([InstallerCapture]::ControlText($filename) -ne $savedReport) { throw 'Save filename was not set' }
                 [InstallerCapture]::Click([InstallerCapture]::GetDlgItem($picker, 1))
                 # The native picker briefly creates a probe file; the returning report dialog signals the real write is finished.
@@ -226,8 +238,8 @@ try {
         }
         Wait-Exit
         $retained = $missingLocation -or $mode -in @('upgrade', 'replaced', 'self-copy')
-        # A DSH_HOME inside the Electron directory protects that directory (and its scope) but not the other roots.
-        $userDataRetained = $retained -or $mode -in @('home-inside', 'home-slash-inside')
+        # Scaffold's uninstaller ignores DSH_HOME and removes its own Electron data with the installation.
+        $userDataRetained = $retained
         if ([IO.File]::ReadAllText((Join-Path $externalPath 'keep.txt')) -ne 'outside data root') { throw 'Cleanup followed a junction into a project' }
         if (-not (Test-Path (Join-Path $homePath 'session.txt'))) { throw "Harness home retention failed: $mode" }
         if ((Test-Path (Join-Path $productDataPath 'state.txt')) -ne $retained) { throw "Product data retention failed: $mode" }

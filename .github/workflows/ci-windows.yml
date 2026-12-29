@@ -387,6 +387,41 @@ jobs:
           packages/computer-use/cua-windows/tests/loader-composition.spec.ts
           packages/subprocess/subprocess-local/tests/process-exit.spec.ts
 
+  windows-installer:
+    if: *validate
+    runs-on: >-
+      ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'blacksmith' && 'blacksmith-16vcpu-windows-2025'
+          || vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted'
+          && github.event.pull_request.user.login != 'dependabot[bot]'
+          && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
+          || 'dsh-windows-2025-16core' }}
+    name: windows node 24 / installer gate
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Enable Developer Mode (symlink support)
+        shell: pwsh
+        run: >-
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
+          /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+      - name: Install (immutable)
+        shell: pwsh
+        run: pnpm install --frozen-lockfile
+      - name: Run full Windows installer test
+        shell: pwsh
+        run: pnpm --dir apps/desktop run test:installer
+      - name: Run Windows uninstaller test
+        shell: pwsh
+        run: pnpm --dir apps/desktop run test:installer -- --uninstall-only
+
   # Stable required check for the Windows lanes, with the same semantics as
   # ci.yml's "all checks passed": every blocking job in THIS workflow is
   # listed in `needs`. The bookkeeping job follows the Linux failover switch.
@@ -398,7 +433,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    needs: [windows-publisher, windows-build, windows-coverage, windows-coverage-report, windows-native-tests]
+    needs: [windows-publisher, windows-build, windows-coverage, windows-coverage-report, windows-native-tests, windows-installer]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')) }}
     steps:
       - name: Fail if any needed job did not succeed

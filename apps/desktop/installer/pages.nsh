@@ -196,8 +196,10 @@ Function InstallerFinishLeave
         ${If} ${isUpdated}
             StrCpy $0 "--updated"
         ${EndIf}
-        ClearErrors
         ${If} ${UAC_IsAdmin}
+            ; UAC::_ leaves the NSIS error flag behind; clear it after the check so a
+            ; successful launch is not mistaken for a failure.
+            ClearErrors
             ; An explicitly elevated installer must still launch through the user's shell.
             ${StdUtils.ExecShellAsUser} $1 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" "$0"
             ${If} $1 != "ok"
@@ -205,6 +207,7 @@ Function InstallerFinishLeave
                 SetErrors
             ${EndIf}
         ${Else}
+            ClearErrors
             ; Per-user installation can create the process without Explorer/shortcut dispatch.
             Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" $0'
         ${EndIf}

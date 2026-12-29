@@ -212,7 +212,7 @@ describe('LayerFS CLI helpers', () => {
 })
 
 describe('LayerFsService gates and argument validation', () => {
-  it('fails closed off macOS and when the feature flag is off without invoking the runner', async () => {
+  it('fails closed on Windows and when the feature flag is off without invoking the runner', async () => {
     const { calls, runner } = scripted(() => okResult())
     const windows = new LayerFsService({
       platform: 'win32',
@@ -227,6 +227,19 @@ describe('LayerFsService gates and argument validation', () => {
     expect(calls).toHaveLength(0)
     expect(windows.binary()).toEqual(makeFakeBinary())
 
+    const linux = new LayerFsService({
+      platform: 'linux',
+      enabled: true,
+      rootDir: '/tmp/root',
+      runner,
+      binary: makeFakeBinary(),
+    })
+    const linuxResult = await linux.status({}, 'sess-linux')
+    expect(linuxResult.ok).toBe(true)
+    expect(linuxResult.data?.platform).toBe('linux')
+    const callsAfterLinux = calls.length
+    expect(callsAfterLinux).toBeGreaterThan(0)
+
     const disabled = new LayerFsService({
       platform: 'darwin',
       enabled: false,
@@ -239,7 +252,7 @@ describe('LayerFsService gates and argument validation', () => {
     }, 'sess-mac')
     expect(disabledResult.ok).toBe(false)
     expect(disabledResult.error?.code).toBe('LAYERFS_DISABLED')
-    expect(calls).toHaveLength(0)
+    expect(calls).toHaveLength(callsAfterLinux)
   })
 
   it('validates paths, workspaces, env entries, content size and unknown actions', async () => {
@@ -542,7 +555,7 @@ describe('LayerFS tool specifications', () => {
     expect(statusResult.ok).toBe(true)
   })
 
-  it('registers LayerFS tools on macOS runtimes only and fails closed on Windows', async () => {
+  it('registers LayerFS tools on macOS and Linux runtimes and fails closed on Windows', async () => {
     const baseDir = tempDir('layerfs-runtime-')
     const ctx = new Context()
     onTestFinished(async () => {
@@ -560,6 +573,22 @@ describe('LayerFS tool specifications', () => {
     expect(mac.toolSpecs.map(spec => spec.name)).toHaveLength(27)
     expect(mac.layerFsToolSpecs.map(spec => spec.name)).toEqual([...LAYERFS_TOOL_NAMES])
     mac.dispose()
+
+    const linuxBinDir = join(baseDir, 'linux-bin')
+    writeFakeExecutable(linuxBinDir, 'layerfs')
+    const linux = new AgentOsRuntime(ctx, {
+      dataDir: join(baseDir, 'linux'),
+      flags,
+      layerFsPlatform: 'linux',
+      layerFsBinDir: linuxBinDir,
+      layerFsRunner: runner,
+      layerFsRoot: join(baseDir, 'linux-root'),
+    })
+    expect(linux.layerFsToolSpecs.map(spec => spec.name)).toEqual([...LAYERFS_TOOL_NAMES])
+    const linuxStatusTool = linux.layerFsToolSpecs.find(spec => spec.name === 'layerfs_status')!
+    const linuxStatusResult = await linuxStatusTool.execute({}, { callerSessionId: 's', invocationId: 'i', toolCallId: 'c' })
+    expect(linuxStatusResult.ok).toBe(true)
+    linux.dispose()
 
     const disabled = new AgentOsRuntime(ctx, {
       dataDir: join(baseDir, 'disabled'),
@@ -583,7 +612,7 @@ describe('LayerFS tool specifications', () => {
     const winStatus = await win.layerFs.status({}, 'sess')
     expect(winStatus.error?.code).toBe('LAYERFS_MACOS_ONLY')
     win.dispose()
-  })
+  }, 30_000)
 })
 
 describe('LayerFS 2.0 real CLI end-to-end', () => {
@@ -594,7 +623,7 @@ describe('LayerFS 2.0 real CLI end-to-end', () => {
     resolve(repoRoot, '..', '.tools', 'layerfs', 'target', 'release', 'layerfs'),
   ]
   const realBinary = candidateBinaries.find(path => path !== undefined && existsSync(path))
-  const canRun = process.platform === 'darwin' && realBinary !== undefined
+  const canRun = (process.platform === 'darwin' || process.platform === 'linux') && realBinary !== undefined
 
   it.skipIf(!canRun)('initializes a workspace and exercises file commits, history, diff and checkpoints', async () => {
     const temp = tempDir('layerfs-e2e-')

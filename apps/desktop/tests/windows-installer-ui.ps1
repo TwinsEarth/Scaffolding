@@ -66,10 +66,20 @@ public static class InstallerCapture {
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] static extern IntPtr ReadControlText(IntPtr window, uint message, IntPtr count, StringBuilder text);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] static extern IntPtr WriteControlText(IntPtr window, uint message, IntPtr wParam, string text);
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")] static extern IntPtr SendMessageParam(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     public static string ControlText(IntPtr window) {
         var text = new StringBuilder(32768);
         ReadControlText(window, 0xD, new IntPtr(text.Capacity), text);
         return text.ToString();
+    }
+    public static void SetEditText(IntPtr control, string value) {
+        // The common file dialog tracks edits through change notifications; WM_SETTEXT alone leaves its internal filename stale.
+        WriteControlText(control, 0xC, IntPtr.Zero, value);
+        int length = ControlText(control).Length;
+        SendMessageParam(control, 0xB1, new IntPtr(length), new IntPtr(length));
+        SendMessageParam(control, 0x102, new IntPtr(' '), IntPtr.Zero);
+        SendMessageParam(control, 0x102, new IntPtr('\b'), IntPtr.Zero);
     }
 
     public static IntPtr FindWindowTitle(int process, string expected) {
@@ -123,8 +133,44 @@ public static class InstallerCapture {
         throw new TimeoutException("Visible control did not appear: " + expected);
     }
 
-    public static IntPtr FindText(int process, string expected) { return FindTextCore(process, expected, false); }
-    public static IntPtr FindDialogText(int process, string expected) { return FindTextCore(process, expected, true); }
+    public static IntPtr FindText(int process, string expected) { return FindTextCore(process, expected, false, false); }
+    public static IntPtr FindTextExact(int process, string expected) { return FindTextCore(process, expected, false, true); }
+    public static IntPtr FindDialogText(int process, string expected) { return FindTextCore(process, expected, true, false); }
+    public static IntPtr FindDialogTextExact(int process, string expected) { return FindTextCore(process, expected, true, true); }
+    public static IntPtr FindEdit(int process, string expected) {
+        IntPtr result = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr window, IntPtr data) {
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner != process) return true;
+            EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) {
+                var text = new StringBuilder(1024);
+                var kind = new StringBuilder(64);
+                GetWindowText(child, text, text.Capacity);
+                GetClassName(child, kind, kind.Capacity);
+                if (IsWindowVisible(child) && kind.ToString() == "Edit" && text.ToString() == expected) result = child;
+                return result == IntPtr.Zero;
+            }, IntPtr.Zero);
+            return result == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return result;
+    }
+    public static bool HasVisibleClass(int process, string expected) {
+        bool found = false;
+        EnumWindows(delegate(IntPtr window, IntPtr data) {
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner != process) return true;
+            EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) {
+                var kind = new StringBuilder(128);
+                GetClassName(child, kind, kind.Capacity);
+                if (IsWindowVisible(child) && kind.ToString() == expected) found = true;
+                return !found;
+            }, IntPtr.Zero);
+            return !found;
+        }, IntPtr.Zero);
+        return found;
+    }
     public static IntPtr FindButton(int process, string expected) {
         IntPtr result = IntPtr.Zero;
         EnumWindows(delegate(IntPtr window, IntPtr data) {
@@ -144,7 +190,7 @@ public static class InstallerCapture {
         return result;
     }
 
-    static IntPtr FindTextCore(int process, string expected, bool dialogOnly) {
+    static IntPtr FindTextCore(int process, string expected, bool dialogOnly, bool exact) {
         IntPtr result = IntPtr.Zero;
         EnumWindows(delegate(IntPtr window, IntPtr data) {
             uint owner;
@@ -154,7 +200,7 @@ public static class InstallerCapture {
             EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) {
                 var text = new StringBuilder(512);
                 GetWindowText(child, text, text.Capacity);
-                if (IsWindowVisible(child) && text.ToString().Contains(expected)) result = child;
+                if (IsWindowVisible(child) && (exact ? text.ToString() == expected : text.ToString().Contains(expected))) result = child;
                 return result == IntPtr.Zero;
             }, IntPtr.Zero);
             return result == IntPtr.Zero;

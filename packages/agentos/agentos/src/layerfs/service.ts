@@ -1,5 +1,5 @@
 /**
- * LayerFS 2.0 service: macOS-only Beta bridge turning AgentOS tools into audited
+ * LayerFS 2.0 service: macOS/Linux Beta bridge turning AgentOS tools into audited
  * `layerfs` CLI calls. Every mutating call records the calling agent as `LAYERFS_CALLER`,
  * so file writes, workspace commits, and file-system history attribute one Commit per
  * tool call.
@@ -17,6 +17,15 @@ const DEFAULT_TIMEOUT_MS = 60_000
 
 /** Timeout for importing a folder through `project init`. */
 const INIT_TIMEOUT_MS = 30 * 60_000
+
+/**
+ * Report whether the host platform can mount LayerFS 2.0 Agent tools.
+ * @param platform - Host Node.js platform identifier.
+ * @returns true on macOS and Linux; Windows stays fail-closed.
+ */
+export function isLayerFsSupportedPlatform(platform: NodeJS.Platform): boolean {
+  return platform === 'darwin' || platform === 'linux'
+}
 
 /** Default timeout for `workspace exec` commands. */
 const WORKSPACE_EXEC_TIMEOUT_MS = 10 * 60_000
@@ -872,12 +881,12 @@ export class LayerFsService {
    * @returns an error result when unavailable, otherwise undefined.
    */
   private gate(): LayerFsResult | undefined {
-    if (this.platform !== 'darwin') {
+    if (!isLayerFsSupportedPlatform(this.platform)) {
       return {
         ok: false,
         error: {
           code: 'LAYERFS_MACOS_ONLY',
-          message: `LayerFS 2.0 目前仅支持 macOS Beta，暂不支持 ${this.platform}`,
+          message: `LayerFS 2.0 目前仅支持 macOS 与 Linux Beta，暂不支持 ${this.platform}`,
         },
       }
     }
@@ -909,7 +918,7 @@ function missingBinaryResult(): LayerFsResult {
     ok: false,
     error: {
       code: 'LAYERFS_BIN_MISSING',
-      message: '未找到 LayerFS 2.0 可执行文件 layerfs；请设置 SCAFFOLD_LAYERFS_BIN_DIR 或使用包含 layerfs 资源的 macOS 安装包',
+      message: '未找到 LayerFS 2.0 可执行文件 layerfs；请设置 SCAFFOLD_LAYERFS_BIN_DIR 或使用包含 layerfs 资源的 macOS/Linux 安装包',
     },
   }
 }

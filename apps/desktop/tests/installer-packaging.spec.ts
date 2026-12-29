@@ -19,16 +19,32 @@ vi.mock('node:fs/promises', async importOriginal => ({
   ...await importOriginal<typeof import('node:fs/promises')>(), writeFile: write,
 }))
 
+/** Run a synchronous config assertion with self-contained fake LayerFS release binaries. */
+function withLayerFsBins<T>(run: (binDir: string) => T): T {
+  const binDir = mkdtempSync(join(tmpdir(), 'dsh-layerfs-bins-'))
+  try {
+    writeFileSync(join(binDir, 'layerfs'), 'layerfs')
+    writeFileSync(join(binDir, 'layerfs-daemon'), 'layerfs-daemon')
+    return run(binDir)
+  } finally {
+    rmSync(binDir, { recursive: true, force: true })
+  }
+}
+
 describe('installer preparation preserves application dependencies', () => {
-  it('stages a local Linux AppImage with a named executable and no publish provider', async () => {
+  it('stages a local Linux AppImage with a named executable, LayerFS and no publish provider', async () => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
-    const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.deepseek.harness', DSH_DESKTOP_UNSIGNED: '1' }, 'linux', 'x64')
-    expect(config).toMatchObject({ toolsets: { appimage: '1.0.3' }, linux: { syncDesktopName: true, target: ['AppImage'], executableName: 'deepseek-harness', executableArgs: [] }, publish: null })
-    expect(config.files).toContainEqual(expect.objectContaining({ to: 'dsh' }))
-    expect(config.files).toContainEqual(expect.objectContaining({ to: 'dsh/node_modules' }))
-    expect(config.extraResources).not.toContainEqual(expect.objectContaining({ to: 'dsh' }))
-    expect(config.directories.output).toContain('linux-x64')
-    expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
+    withLayerFsBins((binDir) => {
+      const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.deepseek.harness', DSH_DESKTOP_UNSIGNED: '1', SCAFFOLD_LAYERFS_BIN_DIR: binDir }, 'linux', 'x64')
+      expect(config).toMatchObject({ toolsets: { appimage: '1.0.3' }, linux: { syncDesktopName: true, target: ['AppImage'], executableName: 'deepseek-harness', executableArgs: [] }, publish: null })
+      expect(config.files).toContainEqual(expect.objectContaining({ to: 'dsh' }))
+      expect(config.files).toContainEqual(expect.objectContaining({ to: 'dsh/node_modules' }))
+      expect(config.extraResources).not.toContainEqual(expect.objectContaining({ to: 'dsh' }))
+      expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'layerfs/layerfs', from: join(binDir, 'layerfs') }))
+      expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'layerfs/layerfs-daemon', from: join(binDir, 'layerfs-daemon') }))
+      expect(config.directories.output).toContain('linux-x64')
+      expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
+    })
   })
 
   it.skipIf(process.platform === 'win32').each([0, 1])('passes Linux sandbox fallback flags only for a failed namespace probe (%i)', async (status) => {
@@ -50,11 +66,13 @@ describe('installer preparation preserves application dependencies', () => {
 
   it.each(['stable', 'develop', 'nightly'])('embeds the production %s feed in the Linux AppImage', async (channel) => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
-    const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.deepseek.dsh',
-      DSH_DESKTOP_AUTO_UPDATE_ENV: 'production', DSH_DESKTOP_UPDATE_CHANNEL: channel,
-      DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN: 'https://policy.example.com' }, 'linux', 'x64')
-    expect(config).toMatchObject({ toolsets: { appimage: '1.0.3' }, appId: 'com.deepseek.dsh', extraMetadata: { dshDesktopUpdateChannel: channel },
-      publish: [{ provider: 'generic', url: 'https://download.deepseek.com/dsh-desk/feeds/linux-x64/', channel }] })
+    withLayerFsBins((binDir) => {
+      const config = createElectronBuilderConfig({ DSH_DESKTOP_APP_ID: 'com.deepseek.dsh', SCAFFOLD_LAYERFS_BIN_DIR: binDir,
+        DSH_DESKTOP_AUTO_UPDATE_ENV: 'production', DSH_DESKTOP_UPDATE_CHANNEL: channel,
+        DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN: 'https://policy.example.com' }, 'linux', 'x64')
+      expect(config).toMatchObject({ toolsets: { appimage: '1.0.3' }, appId: 'com.deepseek.dsh', extraMetadata: { dshDesktopUpdateChannel: channel },
+        publish: [{ provider: 'generic', url: 'https://download.deepseek.com/dsh-desk/feeds/linux-x64/', channel }] })
+    })
   })
 
   it.each(['win32', 'darwin'] as const)('rejects a missing production policy before signing on %s', async (platform) => {
@@ -67,8 +85,12 @@ describe('installer preparation preserves application dependencies', () => {
   it.each(['win32', 'darwin'] as const)('preserves installer metadata and dependency ownership on %s', async (platform) => {
     execute.mockClear()
     write.mockClear()
+    const binDir = mkdtempSync(join(tmpdir(), 'dsh-layerfs-bins-'))
+    writeFileSync(join(binDir, 'layerfs'), 'layerfs')
+    writeFileSync(join(binDir, 'layerfs-daemon'), 'layerfs-daemon')
     const env = {
       DSH_DESKTOP_APP_ID: 'com.example.installer',
+      ...(platform === 'darwin' ? { SCAFFOLD_LAYERFS_BIN_DIR: binDir } : {}),
       DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN: 'https://policy.example.com',
       DSH_DESKTOP_MANDATORY_UPDATE_CONFIG: JSON.stringify({ allowedAuthOrigins: ['https://login.example.com'] }),
       DSH_DESKTOP_TARGET_PLATFORM: platform,
@@ -127,6 +149,7 @@ describe('installer preparation preserves application dependencies', () => {
           expect.stringContaining('LangString INSTALLER_INSTALL ${LANG_JAPANESE}'), 'utf8')
       }
     } finally {
+      rmSync(binDir, { recursive: true, force: true })
       vi.unstubAllEnvs()
       vi.restoreAllMocks()
     }
@@ -155,15 +178,16 @@ describe('installer preparation preserves application dependencies', () => {
     }
     expect(referenced.size).toBeGreaterThan(0)
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
-    const config = createElectronBuilderConfig({
+    const config = withLayerFsBins(binDir => createElectronBuilderConfig({
       DSH_DESKTOP_APP_ID: 'com.example.installer',
+      SCAFFOLD_LAYERFS_BIN_DIR: binDir,
       DSH_DESKTOP_AUTO_UPDATE_ENV: 'production',
       DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN: 'https://harness-test.deepseek.com',
       DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN: 'https://policy.example.com',
       DSH_DESKTOP_MACOS_SIGNING_IDENTITY: 'Example Company (TEAMID1234)',
       DSH_DESKTOP_MACOS_TEAM_ID: 'TEAMID1234',
       APPLE_KEYCHAIN_PROFILE: 'installer-test',
-    }, 'darwin', 'arm64')
+    }, 'darwin', 'arm64'))
     const packaged = new Set(config.files.filter((entry): entry is string => typeof entry === 'string'))
     for (const name of referenced) expect(packaged.has(`lib/${name}`)).toBe(true)
   })
