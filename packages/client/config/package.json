@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-config",
   "description": "Types of browser-synced plugin configuration",
-  "version": "3.4.3",
+  "version": "3.4.5",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-llm-deepseek",
   "description": "DeepSeek Messages adapter",
-  "version": "3.4.3",
+  "version": "3.4.5",
   "publishConfig": {
     "access": "public"
   },

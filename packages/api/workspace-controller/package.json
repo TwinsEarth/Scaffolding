@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-api-workspace-controller",
   "description": "Workspace Remote commands and reconnect-safe state transport",
-  "version": "3.4.3",
+  "version": "3.4.5",
   "publishConfig": {
     "access": "public"
   },

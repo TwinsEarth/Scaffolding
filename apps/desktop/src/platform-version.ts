@@ -6,4 +6,4 @@
  * upstream runtime, not this product's release number: rebranding the Desktop
  * client to 2.x must not make every 0.2.x plugin look incompatible.
  */
-export const DSH_PLATFORM_VERSION = '0.4.0-rc.1'
+export const DSH_PLATFORM_VERSION = '0.4.0-rc.2'

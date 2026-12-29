@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-util-text-secrets",
   "description": "Recognizes credentials in text by their published formats",
-  "version": "3.4.3",
+  "version": "3.4.5",
   "publishConfig": {
     "access": "public"
   },

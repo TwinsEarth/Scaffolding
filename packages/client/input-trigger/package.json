@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-input-trigger",
   "description": "Client input trigger detection, candidate sources and per-session pick routing",
-  "version": "3.4.3",
+  "version": "3.4.5",
   "publishConfig": {
     "access": "public"
   },
