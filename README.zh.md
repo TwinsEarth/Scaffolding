@@ -1,5 +1,12 @@
 # Scaffolding — TwinsEarth HARNESS
 
+[![Release](https://img.shields.io/github/v/release/TwinsEarth/Scaffolding?include_prereleases&label=release&color=orange)](https://github.com/TwinsEarth/Scaffolding/releases)
+![Platform](https://img.shields.io/badge/platform-macOS%20arm64%20%7C%20Linux%20x64-lightgrey)
+![DSH](https://img.shields.io/badge/DSH-v0.4.0--rc.1-blue)
+![Rattle](https://img.shields.io/badge/Rattle-Rust-purple)
+![LayerFS](https://img.shields.io/badge/LayerFS-v2.0.1-teal)
+[![License](https://img.shields.io/github/license/TwinsEarth/Scaffolding?label=license&color=blue)](LICENSE)
+
 [English](README.md) | 中文
 
 Scaffolding v3.2.8 基于官方 DeepSeek Harness `dsh-v0.2.3-alpha.4` 源码加上 Scaffold V2 客户端模式补丁构建。本仓库由 TwinsEarth 独立维护，使用专用更新镜像 `https://fleet.geefish.cn/Scaffolding-relay`，不共享 Weng Relay 服务。
