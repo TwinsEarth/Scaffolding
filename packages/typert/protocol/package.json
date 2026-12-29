@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-typert-protocol",
   "description": "Compiler-independent Remote metadata and Typert provider protocols",
-  "version": "3.4.2",
+  "version": "3.4.3",
   "publishConfig": {
     "access": "public"
   },

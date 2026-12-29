@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-progress-updates",
   "description": "Prompt the agent to report progress at natural checkpoints.",
-  "version": "3.4.2",
+  "version": "3.4.3",
   "publishConfig": {
     "access": "public"
   },
