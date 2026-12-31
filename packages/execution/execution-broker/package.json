@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-execution-broker",
   "description": "Execution Broker (v3.4.8 Beta P1-4): unified environment descriptors, capability matrix, and prepare/exec/snapshot/restore/promote across local, container, and SSH backends with fail-closed policy and checkpoint hooks",
-  "version": "3.4.9",
+  "version": "3.5.0",
   "publishConfig": { "access": "public" },
   "repository": { "type": "git", "url": "git+https://github.com/deepseek-ai/deepseek-harness.git", "directory": "packages/execution/execution-broker" },
   "type": "module",

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-runtime-governor",
   "description": "Runtime budget and convergence governor (v3.4.6 Beta P0-3): per-turn/per-session limits, 70%/90% runtime-warning injection, graceful stop with persisted summary, combined-hash no-progress detection",
-  "version": "3.4.9",
+  "version": "3.5.0",
   "publishConfig": {
     "access": "public"
   },

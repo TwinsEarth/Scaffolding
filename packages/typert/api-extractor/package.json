@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-typert-api-extractor",
-  "version": "3.4.9",
+  "version": "3.5.0",
   "description": "Static source evidence for the API map",
   "publishConfig": {
     "access": "public"
