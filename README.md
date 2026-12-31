@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-Scaffolding v3.4.9 is built from the official DeepSeek Harness `dsh-v0.4.0-rc.2` source plus the Scaffold V2 client-mode patches. This repository is independently maintained by TwinsEarth and uses the dedicated `https://fleet.geefish.cn/Scaffolding-relay` update mirror; it does not share the Weng Relay service.
+Scaffolding v3.5.0 is built from the official DeepSeek Harness `dsh-v0.4.0-rc.2` source plus the Scaffold V2 client-mode patches. This repository is independently maintained by TwinsEarth and uses the dedicated `https://fleet.geefish.cn/Scaffolding-relay` update mirror; it does not share the Weng Relay service.
 
 The sections below preserve the upstream build and development documentation.
 
