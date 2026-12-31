@@ -336,7 +336,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-command-feedback` | no | Log-only session feedback: the record event, the sessionFeedback Host Remote, and the human-facing slash command |
 | `@deepseek-ai/dsh-message-feedback` | yes | Canonical Session-log ratings and notes for finalized assistant messages |
-| `@deepseek-ai/dsh-outcome-eval` | yes | Feedback and telemetry outcome dataset, golden-task evaluation, red-team replay, release gate, and optimization feedback loop (v3.4.9 Beta) |
+| `@deepseek-ai/dsh-outcome-eval` | yes | Feedback and telemetry outcome dataset, golden-task evaluation, red-team replay, release gate, and optimization feedback loop (v3.5.0 Beta) |
 
 ## fs
 

@@ -31,7 +31,7 @@ function emitBus(ctx: Context, name: string, payload: unknown): void {
   (ctx as unknown as { emit(name: string, payload: unknown): void }).emit(name, payload)
 }
 
-describe('outcome evaluation feedback loop (v3.4.9)', () => {
+describe('outcome evaluation feedback loop (v3.5.0)', () => {
   it('collects session outcomes with feedback, approvals, route and cost into a durable dataset', async () => {
     const dataDir = dir()
     const { ctx, service } = await mount(dataDir)

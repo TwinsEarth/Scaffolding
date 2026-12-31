@@ -1,5 +1,5 @@
 /**
- * Feedback/telemetry → outcome dataset → evaluation → optimization loop (v3.4.9 Beta).
+ * Feedback/telemetry → outcome dataset → evaluation → optimization loop (v3.5.0 Beta).
  *
  * Collects per-turn outcomes from session events (`turn/end`, `tool/result`,
  * feedback events, approvals) and `ctx.modelRouter` decisions/costs into one

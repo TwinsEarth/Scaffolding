@@ -178,7 +178,7 @@
         path: ':memory:'
         openAt: first-search
 
-    # Model-facing on-demand session history lookup (v3.4.9 Beta closed loop).
+    # Model-facing on-demand session history lookup (v3.5.0 Beta closed loop).
     - id: tool-session-query
       name: '@deepseek-ai/dsh-tool-session-query'
 
@@ -307,7 +307,7 @@
       config:
         policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'"
 
-    # Unified cross-channel approval hub (v3.4.9 Beta closed loop). Without a
+    # Unified cross-channel approval hub (v3.5.0 Beta closed loop). Without a
     # registered channel it transparently falls back to the legacy answerers;
     # IM/desktop/web channels that register take over the single pending record.
     - id: approval-hub
@@ -381,7 +381,7 @@
       name: '@deepseek-ai/dsh-command-feedback'
 
     # Feedback/telemetry → outcome dataset → golden evaluation → red-team replay
-    # → release gate → optimization hints (v3.4.9 Beta closed loop).
+    # → release gate → optimization hints (v3.5.0 Beta closed loop).
     - id: outcome-eval
       name: '@deepseek-ai/dsh-outcome-eval'
 

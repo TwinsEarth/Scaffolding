@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-outcome-eval",
-  "description": "Feedback and telemetry outcome dataset, golden-task evaluation, red-team replay, release gate, and optimization feedback loop (v3.4.9 Beta)",
+  "description": "Feedback and telemetry outcome dataset, golden-task evaluation, red-team replay, release gate, and optimization feedback loop (v3.5.0 Beta)",
   "version": "3.5.0",
   "publishConfig": {
     "access": "public"
