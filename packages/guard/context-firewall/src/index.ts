@@ -159,7 +159,7 @@ export function scanUntrustedContent(text: string): RiskHit[] {
 
 /** Map a message source to a trust label. */
 export function trustOfSource(source: MessageSource): ContextTrust {
-  const kind = source.kind
+  const kind: string = source.kind
   if (kind === 'user') return 'user'
   if (kind === 'system-prompt' || kind === 'runtime-warning' || kind === 'context-firewall') return 'system'
   if (kind === 'memory-runtime') return 'memory'
@@ -328,6 +328,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const trust = trustOfTool(exec.name)
     const digest = sha256Hex(canonicalJson({ name: exec.name, arguments: params }))
     const session = exec.agent?.session
+    if (!session) return downstream
     const deny = (reasons: string[]): PreToolDecision => {
       firewallDecidedCalls.add(String(exec.callId))
       appendEvent(session, 'context/firewall', {
