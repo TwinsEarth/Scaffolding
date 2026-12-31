@@ -37,6 +37,16 @@ export interface Config {
   featureG3: boolean
   /** Enable LayerFS 2.0 Agent tools on macOS (v3.3.0 Beta; Windows is not supported). */
   featureLayerFs?: boolean
+  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; default off, enabled by the AgentOS bundle). */
+  featureMemoryRuntime?: boolean
+  /** Context window used to cap recall at 5% occupancy. */
+  memoryContextWindowTokens?: number
+  /** Fixed recall token budget (further capped at 5% of the context window). */
+  memoryRecallTokenBudget?: number
+  /** Maximum recalled memory records per turn. */
+  memoryRecallTopK?: number
+  /** Periodic memory maintenance interval in milliseconds (0 disables; default 1 hour). */
+  memoryMaintenanceIntervalMs?: number
   /** Maximum number of concurrently active sandboxes. */
   maxConcurrentSandboxes: number
   /** Timeout in milliseconds for session adoption and resume confirmation. */
@@ -54,6 +64,11 @@ export const Config: z<Config> = z.object({
   featureG2: z.boolean().default(true),
   featureG3: z.boolean().default(true),
   featureLayerFs: z.boolean().default(true),
+  featureMemoryRuntime: z.boolean().default(false),
+  memoryContextWindowTokens: z.number().default(128_000),
+  memoryRecallTokenBudget: z.number().default(800),
+  memoryRecallTopK: z.number().default(12),
+  memoryMaintenanceIntervalMs: z.number().default(3_600_000),
   maxConcurrentSandboxes: z.number().default(8),
   adoptionTimeoutMs: z.number().default(15_000),
   meshAutoLeader: z.boolean().default(true),
@@ -67,6 +82,11 @@ const DEFAULT_CONFIG: Config = {
   featureG2: true,
   featureG3: true,
   featureLayerFs: true,
+  featureMemoryRuntime: false,
+  memoryContextWindowTokens: 128_000,
+  memoryRecallTokenBudget: 800,
+  memoryRecallTopK: 12,
+  memoryMaintenanceIntervalMs: 3_600_000,
   maxConcurrentSandboxes: 8,
   adoptionTimeoutMs: 15_000,
   meshAutoLeader: true,
@@ -86,6 +106,13 @@ export async function apply(ctx: Context, config: Config = DEFAULT_CONFIG): Prom
     adoptionTimeoutMs: config.adoptionTimeoutMs,
     meshAutoLeader: config.meshAutoLeader ?? true,
     featureLayerFs: config.featureLayerFs ?? true,
+    featureMemoryRuntime: config.featureMemoryRuntime ?? false,
+    memoryRuntime: {
+      contextWindowTokens: config.memoryContextWindowTokens ?? 128_000,
+      recallTokenBudget: config.memoryRecallTokenBudget ?? 800,
+      recallTopK: config.memoryRecallTopK ?? 12,
+      maintenanceIntervalMs: config.memoryMaintenanceIntervalMs ?? 3_600_000,
+    },
     flags: {
       master: config.featureMaster,
       G0: config.featureG0,

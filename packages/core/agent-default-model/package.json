@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agent-default-model",
   "description": "Default model selection shared by Agent entry points",
-  "version": "3.4.5",
+  "version": "3.4.9",
   "publishConfig": {
     "access": "public"
   },

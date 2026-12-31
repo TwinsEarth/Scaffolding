@@ -144,7 +144,7 @@ function toolRecord(result: unknown): Record<string, unknown> {
 export function createLayerFsToolSpecs(service: LayerFsService): LayerFsToolSpec[] {
   const status: LayerFsToolSpec = {
     name: 'layerfs_status',
-    description: '检查 LayerFS 2.0 面向 Agent 的文件系统状态（macOS 与 Linux Beta 可用，Windows 暂不支持）。返回内置 CLI 版本、home 是否已初始化；doctor=true 时运行环境体检（缺少 Docker 时 docker 机器会报错，但本机模式仍可用）。',
+    description: '检查 LayerFS 2.0 面向 Agent 的文件系统状态（macOS 与 Linux Beta 可用，Windows 暂不支持）。返回内置 CLI 版本、home 是否已初始化；doctor=true 时运行环境体检并分离核心 home/health 与可选 provider 可用性（缺少 Docker 时仅标记 warning/degraded，界面提示「host 模式可用，容器/瓮城不可用」，本机模式仍可用）。',
     parameters: objectSchema({
       doctor: { type: 'boolean', description: '是否运行 home doctor 环境体检' },
       full: { type: 'boolean', description: '与 doctor 一起使用时运行全量逐级体检' },

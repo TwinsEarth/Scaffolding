@@ -6,4 +6,5 @@
 export * from './types.ts'
 export * from './cli.ts'
 export * from './service.ts'
+export * from './doctor.ts'
 export * from './tools.ts'

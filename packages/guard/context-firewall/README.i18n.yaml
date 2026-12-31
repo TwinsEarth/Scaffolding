@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/guard/context-firewall/README.md
+/:
+  en: 053f50a8dbb4f3f3
+  zh: 3684ec66ce5be244
+/deepseek-ai-dsh-context-firewall:
+  en: cdffe4a687f27d59
+  zh: f96b739f7e350746
+/deepseek-ai-dsh-context-firewall/summary:
+  en: ab5adfaa23ae59e3
+  zh: d3252d4ec3156b9b
+/deepseek-ai-dsh-context-firewall/table-of-contents:
+  en: fe5a3ffdb057a718
+  zh: 46c198030b7dbf02
+/deepseek-ai-dsh-context-firewall/use-this-package:
+  en: c2aea43526b73ed8
+  zh: 452e86f94afcf747
+/deepseek-ai-dsh-context-firewall/understand-the-implementation:
+  en: 1e5030bd450dcb4c
+  zh: 9fd6305bea796285
+/deepseek-ai-dsh-context-firewall/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

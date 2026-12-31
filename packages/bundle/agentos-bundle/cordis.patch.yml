@@ -1,4 +1,6 @@
-# AgentOS bundle patch: mounts the AgentOS host plugin on a Scaffold profile.
+# AgentOS bundle patch: mounts the AgentOS host plugin and the v3.4.6 Beta P0
+# closed-loop plugins on a Scaffold profile. Session history tools and the
+# session-query index now ship in the base bundle for every profile.
 # External plugins (@twinsearth/fang-dsh-plugin@3.13.5 and
 # @twinsearth/w2m-dsh-plugin@3.10.1) are pinned here and installed transactionally
 # into the Scaffold profile bundle list and package dependencies by the profile
@@ -7,3 +9,9 @@
 - insert:
     - id: agentos
       name: '@deepseek-ai/dsh-agentos'
+      config:
+        featureMemoryRuntime: true
+    - id: context-firewall
+      name: '@deepseek-ai/dsh-context-firewall'
+    - id: runtime-governor
+      name: '@deepseek-ai/dsh-runtime-governor'

@@ -167,14 +167,20 @@
     - id: attachment-local
       name: '@deepseek-ai/dsh-attachment-local'
 
-    # ctx.sessionQuery serves exact reads, titles, and lineage traces (session
-    # export, subagent-fork Workspace inheritance). No shipped consumer uses its
-    # own full-text index, so `openAt: never` keeps its SQLite handle closed.
+    # ctx.sessionQuery serves exact reads, titles, lineage traces (session
+    # export, subagent-fork Workspace inheritance), and the default model-facing
+    # `session_query` / `session_read` history tools. Open the ephemeral index on
+    # first search so historical sessions are recallable on demand without
+    # paying startup cost.
     - id: session-query-sqlite
       name: '@deepseek-ai/dsh-session-query-sqlite'
       config:
         path: ':memory:'
-        openAt: never
+        openAt: first-search
+
+    # Model-facing on-demand session history lookup (v3.4.9 Beta closed loop).
+    - id: tool-session-query
+      name: '@deepseek-ai/dsh-tool-session-query'
 
     # ctx.sessionSearch: substring search over titles, user prompts, assistant
     # responses, thinking, and tool calls of Sessions read through
@@ -301,6 +307,14 @@
       config:
         policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'"
 
+    # Unified cross-channel approval hub (v3.4.9 Beta closed loop). Without a
+    # registered channel it transparently falls back to the legacy answerers;
+    # IM/desktop/web channels that register take over the single pending record.
+    - id: approval-hub
+      name: '@deepseek-ai/dsh-approval-hub'
+      config:
+        allowLegacyFallback: true
+
     - id: permission
       name: '@deepseek-ai/dsh-permission-presets'
       config:
@@ -365,6 +379,11 @@
 
     - id: command-feedback
       name: '@deepseek-ai/dsh-command-feedback'
+
+    # Feedback/telemetry → outcome dataset → golden evaluation → red-team replay
+    # → release gate → optimization hints (v3.4.9 Beta closed loop).
+    - id: outcome-eval
+      name: '@deepseek-ai/dsh-outcome-eval'
 
     - id: goal
       name: '@deepseek-ai/dsh-goal'

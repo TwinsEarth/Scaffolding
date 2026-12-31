@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-app-cast",
   "description": "Agent application casting through Desktop shared textures",
-  "version": "3.4.5",
+  "version": "3.4.9",
   "publishConfig": {
     "access": "public"
   },

@@ -20,6 +20,7 @@ import { ScheduleRuntime, type ScheduleRuntimeLimits } from './runtime.ts'
 import { destinationOf, publicTarget, scheduleDomain, scheduleTaskSchema } from './storage.ts'
 import type { ScheduleDestination, ScheduleStoredCreate, ScheduleStoredTarget, ScheduleTask } from './storage.ts'
 import { deliveryHistoryPage } from './delivery-history.ts'
+import { ScheduleRunCenter, type ScheduleRunRecord, type DeliverySink, type ScheduleTaskSpec, type MissedRunPolicy } from './delivery-center.ts'
 import { createScheduleRecord, updateScheduleRecord } from './update.ts'
 import { adoptWorkspaceTargets, workspaceOfStoredDirectory } from './workspace-targets.ts'
 import {
@@ -37,6 +38,7 @@ export type * from './source-types.ts'
 export { scheduleDomain } from './storage.ts'
 export type { ScheduleTask } from './storage.ts'
 export type { RecurringOccurrence } from './domain.ts'
+export * from './delivery-center.ts'
 export { formatScheduleLocalTime } from './domain.ts'
 export {
   MIN_EVERY_INTERVAL_SECONDS,
@@ -102,6 +104,22 @@ export interface Config {
    * creates a Session at every delivery; omission defaults to 60. Timed and manual deliveries both wait for it.
    */
   newSessionIntervalSeconds?: number
+  /** Directory for the delivery run center (run records, retries, dead letters); defaults under `.scaffold/schedule-run-center`. */
+  runCenterDir?: string
+  /** Maximum handler/delivery attempts per occurrence before dead-lettering; defaults to 3. */
+  runMaxAttempts?: number
+  /** Base exponential backoff in milliseconds for failed runs; defaults to 1000. */
+  runBaseBackoffMs?: number
+  /** Maximum exponential backoff in milliseconds for failed runs; defaults to 60000. */
+  runMaxBackoffMs?: number
+  /** Maximum in-flight runs per task under allow/queue concurrency; defaults to 4. */
+  runMaxConcurrentPerTask?: number
+  /** Grace period in milliseconds before an occurrence counts as missed; defaults to 300000. */
+  runMissedGraceMs?: number
+  /** Missed-occurrence compensation policy; defaults to run-once. */
+  runMissedRunPolicy?: MissedRunPolicy
+  /** Automatic run-center tick interval in milliseconds (0 disables; default 1000). */
+  runTickIntervalMs?: number
 }
 
 /** Retained delivery-history window applied when the deployment states none. */
@@ -242,8 +260,19 @@ export class ScheduleService extends TypertRemoteService {
     deliveryHistoryRecords: z.number().step(1).min(1).max(10_000).default(DEFAULT_DELIVERY_HISTORY_RECORDS),
     newSessionIntervalSeconds: z.number().step(1).min(MIN_EVERY_INTERVAL_SECONDS).max(604_800)
       .default(DEFAULT_NEW_SESSION_INTERVAL_SECONDS),
+    runCenterDir: z.string().default(''),
+    runMaxAttempts: z.number().step(1).min(1).max(100).default(3),
+    runBaseBackoffMs: z.number().min(1).max(3_600_000).default(1_000),
+    runMaxBackoffMs: z.number().min(1).max(86_400_000).default(60_000),
+    runMaxConcurrentPerTask: z.number().step(1).min(1).max(64).default(4),
+    runMissedGraceMs: z.number().min(0).max(86_400_000).default(300_000),
+    runMissedRunPolicy: z.union([z.const('run-once'), z.const('run-all'), z.const('skip')]).default('run-once'),
+    runTickIntervalMs: z.number().min(0).max(3_600_000).default(1000),
   })
 
+  /** Delivery run center with durable run records, retries, dead letters, and delivery sinks. */
+  readonly runCenter: ScheduleRunCenter
+  private runCenterTimer: ReturnType<typeof setInterval> | undefined
   /** Resolved retention and admission limits shared with the runtime that appends acknowledgments. */
   private readonly limits: ScheduleRuntimeLimits
   private readonly ready: Promise<Domain<typeof scheduleDomain>>
@@ -267,6 +296,32 @@ export class ScheduleService extends TypertRemoteService {
    */
   constructor(ctx: Context, config: Config) {
     super(ctx, 'schedule')
+    this.runCenter = new ScheduleRunCenter({
+      dataDir: (config.runCenterDir ?? '').trim() !== ''
+        ? config.runCenterDir ?? ''
+        : `${process.cwd()}/.scaffold/schedule-run-center`,
+      ...(config.runMaxAttempts === undefined ? {} : { maxAttempts: config.runMaxAttempts }),
+      ...(config.runBaseBackoffMs === undefined ? {} : { baseBackoffMs: config.runBaseBackoffMs }),
+      ...(config.runMaxBackoffMs === undefined ? {} : { maxBackoffMs: config.runMaxBackoffMs }),
+      ...(config.runMaxConcurrentPerTask === undefined ? {} : { maxConcurrentPerTask: config.runMaxConcurrentPerTask }),
+      ...(config.runMissedGraceMs === undefined ? {} : { missedGraceMs: config.runMissedGraceMs }),
+      ...(config.runMissedRunPolicy === undefined ? {} : { missedRunPolicy: config.runMissedRunPolicy }),
+    })
+    const tickInterval = config.runTickIntervalMs ?? 1000
+    if (tickInterval > 0) {
+      this.runCenterTimer = setInterval(() => {
+        void this.runCenter.tick().then(() => undefined, (error: unknown) => {
+          ctx.logger.warn('schedule: run-center tick failed: %s', error instanceof Error ? error.message : String(error))
+        })
+      }, tickInterval)
+      this.runCenterTimer.unref()
+      ctx.effect(() => () => {
+        if (this.runCenterTimer !== undefined) {
+          clearInterval(this.runCenterTimer)
+          this.runCenterTimer = undefined
+        }
+      })
+    }
     const controllerChild = this.controllerChild = ctx.inject(['sessionController'], (webCtx) => {
       webCtx.effect(() => {
         const controller = webCtx.sessionController
@@ -414,6 +469,28 @@ export class ScheduleService extends TypertRemoteService {
     } catch (error: unknown) {
       this.ctx.logger.warn(`schedule: stored creation targets keep their directories until the next delivery pass: ${String(error)}`)
     }
+  }
+
+  /**
+   * Register a task with the delivery run center (retry, backoff, dead-letter, concurrency, snapshots, sinks).
+   * @param spec - task handler and policy.
+   */
+  registerDeliveryTask(spec: ScheduleTaskSpec): void { this.runCenter.registerTask(spec) }
+
+  /**
+   * Register a pluggable delivery sink.
+   * @param sink - sink parameter.
+   * @returns The method result.
+   */
+  registerDeliverySink(sink: DeliverySink): () => void { return this.runCenter.registerSink(sink) }
+
+  /**
+   * List delivery run records visible to UI/API callers.
+   * @param filter - filter parameter.
+   * @returns The method result.
+   */
+  listDeliveryRuns(filter: { readonly taskId?: string; readonly status?: import('./delivery-center.ts').RunStatus } = {}): readonly ScheduleRunRecord[] {
+    return this.runCenter.listRuns(filter)
   }
 
   /**

@@ -1828,6 +1828,9 @@ importers:
       '@deepseek-ai/dsh-comm':
         specifier: workspace:*
         version: link:../../comm/comm
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../../llm/llm
       '@deepseek-ai/dsh-session':
         specifier: workspace:*
         version: link:../../core/session
@@ -1850,9 +1853,6 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
-      '@deepseek-ai/dsh-llm':
-        specifier: workspace:*
-        version: link:../../llm/llm
       '@deepseek-ai/dsh-permission-presets':
         specifier: workspace:*
         version: link:../../interaction/permission-presets
@@ -3236,6 +3236,12 @@ importers:
       '@deepseek-ai/dsh-agentos-core':
         specifier: workspace:*
         version: link:../../agentos/agentos-core
+      '@deepseek-ai/dsh-context-firewall':
+        specifier: workspace:*
+        version: link:../../guard/context-firewall
+      '@deepseek-ai/dsh-runtime-governor':
+        specifier: workspace:*
+        version: link:../../guard/runtime-governor
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -3270,6 +3276,9 @@ importers:
       '@deepseek-ai/dsh-api-remote-access':
         specifier: workspace:*
         version: link:../../api/remote-access
+      '@deepseek-ai/dsh-approval-hub':
+        specifier: workspace:*
+        version: link:../../interaction/approval-hub
       '@deepseek-ai/dsh-attachment-local':
         specifier: workspace:*
         version: link:../../attachment/attachment-local
@@ -3366,6 +3375,9 @@ importers:
       '@deepseek-ai/dsh-otel':
         specifier: workspace:*
         version: link:../../telemetry/otel
+      '@deepseek-ai/dsh-outcome-eval':
+        specifier: workspace:*
+        version: link:../../feedback/outcome-eval
       '@deepseek-ai/dsh-permission-presets':
         specifier: workspace:*
         version: link:../../interaction/permission-presets
@@ -3510,6 +3522,9 @@ importers:
       '@deepseek-ai/dsh-tool-registry-ptc':
         specifier: workspace:*
         version: link:../../core/tool-registry-ptc
+      '@deepseek-ai/dsh-tool-session-query':
+        specifier: workspace:*
+        version: link:../../experimental/tool-session-query
       '@deepseek-ai/dsh-tool-skill':
         specifier: workspace:*
         version: link:../../skill/tool-skill
@@ -11994,6 +12009,16 @@ importers:
         specifier: workspace:*
         version: link:../../session/working-directory
 
+  packages/execution/execution-broker:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+
   packages/experimental/api-speech-to-text:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -17389,6 +17414,22 @@ importers:
         specifier: workspace:*
         version: link:../../typert/protocol
 
+  packages/feedback/outcome-eval:
+    dependencies:
+      '@deepseek-ai/dsh-context-firewall':
+        specifier: workspace:*
+        version: link:../../guard/context-firewall
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:*
+        version: link:../../core/session
+
   packages/fs/fs:
     dependencies:
       '@deepseek-ai/dsh-fs-patch':
@@ -17983,6 +18024,52 @@ importers:
         specifier: workspace:*
         version: link:../../core/tools
 
+  packages/guard/context-firewall:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:*
+        version: link:../../core/agent
+      '@deepseek-ai/dsh-agentos-core':
+        specifier: workspace:*
+        version: link:../../agentos/agentos-core
+      '@deepseek-ai/dsh-agentos-policy':
+        specifier: workspace:*
+        version: link:../../agentos/agentos-policy
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../../llm/llm
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:*
+        version: link:../../core/session
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/dsh-agent-loop':
+        specifier: workspace:*
+        version: link:../../core/agent-loop
+      '@deepseek-ai/dsh-agent-loop-testkit':
+        specifier: workspace:*
+        version: link:../../test-support/agent-loop-testkit
+      '@deepseek-ai/dsh-brand':
+        specifier: workspace:*
+        version: link:../../util/brand
+      '@deepseek-ai/dsh-permission-presets':
+        specifier: workspace:*
+        version: link:../../interaction/permission-presets
+      '@deepseek-ai/dsh-tool-testkit':
+        specifier: workspace:*
+        version: link:../../test-support/tool-testkit
+      '@deepseek-ai/dsh-user-approval':
+        specifier: workspace:*
+        version: link:../../interaction/user-approval
+
   packages/guard/repeat-tool-reminder:
     dependencies:
       '@deepseek-ai/schemastery':
@@ -18019,6 +18106,52 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
+
+  packages/guard/runtime-governor:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:*
+        version: link:../../core/agent
+      '@deepseek-ai/dsh-agentos-core':
+        specifier: workspace:*
+        version: link:../../agentos/agentos-core
+      '@deepseek-ai/dsh-agentos-token':
+        specifier: workspace:*
+        version: link:../../agentos/agentos-token
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../../llm/llm
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:*
+        version: link:../../core/session
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/dsh-agent-loop':
+        specifier: workspace:*
+        version: link:../../core/agent-loop
+      '@deepseek-ai/dsh-agent-loop-testkit':
+        specifier: workspace:*
+        version: link:../../test-support/agent-loop-testkit
+      '@deepseek-ai/dsh-brand':
+        specifier: workspace:*
+        version: link:../../util/brand
+      '@deepseek-ai/dsh-permission-presets':
+        specifier: workspace:*
+        version: link:../../interaction/permission-presets
+      '@deepseek-ai/dsh-tool-testkit':
+        specifier: workspace:*
+        version: link:../../test-support/tool-testkit
+      '@deepseek-ai/dsh-user-approval':
+        specifier: workspace:*
+        version: link:../../interaction/user-approval
 
   packages/guard/timeout-policy:
     devDependencies:
@@ -18435,6 +18568,64 @@ importers:
         specifier: workspace:*
         version: link:../../util/home-paths
 
+  packages/im/im-bundle:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/cordis-plugin-http':
+        specifier: workspace:~
+        version: link:../../../vendor/http
+      '@deepseek-ai/cordis-plugin-im-core':
+        specifier: workspace:~
+        version: link:../../../vendor/im/core
+      '@deepseek-ai/cordis-plugin-im-markdown':
+        specifier: workspace:*
+        version: link:../../../vendor/im/markdown
+      '@deepseek-ai/dsh-client-ui-im-connector':
+        specifier: workspace:*
+        version: link:../../experimental/client-ui-im-connector
+      '@deepseek-ai/dsh-im':
+        specifier: workspace:*
+        version: link:../../experimental/im
+      '@deepseek-ai/dsh-im-connector':
+        specifier: workspace:*
+        version: link:../../experimental/im-connector
+      '@deepseek-ai/dsh-im-connector-lark':
+        specifier: workspace:*
+        version: link:../../experimental/im-connector-lark
+      '@deepseek-ai/dsh-im-connector-qq':
+        specifier: workspace:*
+        version: link:../../experimental/im-connector-qq
+      '@deepseek-ai/dsh-im-gateway':
+        specifier: workspace:*
+        version: link:../im-gateway
+      '@deepseek-ai/dsh-im-session-commands':
+        specifier: workspace:*
+        version: link:../../experimental/im-session-commands
+
+  packages/im/im-gateway:
+    dependencies:
+      '@deepseek-ai/cordis-plugin-im-core':
+        specifier: workspace:~
+        version: link:../../../vendor/im/core
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-approval-hub':
+        specifier: workspace:*
+        version: link:../../interaction/approval-hub
+      '@deepseek-ai/dsh-im':
+        specifier: workspace:*
+        version: link:../../experimental/im
+      '@deepseek-ai/dsh-user-approval':
+        specifier: workspace:*
+        version: link:../../interaction/user-approval
+
   packages/interaction/action-cards:
     dependencies:
       '@deepseek-ai/dsh-brand':
@@ -18492,6 +18683,19 @@ importers:
       '@deepseek-ai/dsh-util-values':
         specifier: workspace:*
         version: link:../../util/values
+
+  packages/interaction/approval-hub:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-user-approval':
+        specifier: workspace:*
+        version: link:../user-approval
 
   packages/interaction/commands:
     dependencies:
@@ -19262,6 +19466,19 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
+
+  packages/llm/model-router:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../llm
 
   packages/llm/plugin-package-inventory-deepseek:
     dependencies:
@@ -22516,6 +22733,16 @@ importers:
       '@deepseek-ai/dsh-skill':
         specifier: workspace:*
         version: link:../skill
+
+  packages/skill/skill-learning:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
 
   packages/skill/skill-office:
     dependencies:

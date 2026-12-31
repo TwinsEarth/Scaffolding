@@ -398,6 +398,20 @@ flowchart LR
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
   pkg_experimental_liveshare["experimental-liveshare"]
   svc_liveshareShares["ctx.liveshareShares<br/>Owner share management Remote"]
+  pkg_approval_hub["approval-hub"]
+  svc_approvalHub["ctx.approvalHub<br/>Unified approval hub"]
+  pkg_im_gateway["im-gateway"]
+  pkg_model_router["model-router"]
+  svc_modelRouter["ctx.modelRouter<br/>Model router and cost ledger"]
+  pkg_execution_broker["execution-broker"]
+  svc_executionBroker["ctx.executionBroker<br/>Execution environment broker"]
+  pkg_skill_learning["skill-learning"]
+  svc_skillLearning["ctx.skillLearning<br/>Skill distillation and lifecycle"]
+  pkg_outcome_eval["outcome-eval"]
+  svc_outcomeEval["ctx.outcomeEval<br/>Feedback outcome evaluation loop"]
+  svc_imGateway["ctx.imGateway<br/>Formal IM gateway"]
+  pkg_comm["comm"]
+  svc_comm["ctx.comm<br/>Communication service"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -419,6 +433,7 @@ flowchart LR
   pkg_api_workspace_files --> svc_workspaceFiles
   pkg_app_boot --> svc_profileContext
   pkg_app_cast --> svc_appCastOverlays
+  pkg_approval_hub --> svc_approvalHub
   pkg_attachment --> svc_attachments
   pkg_attachment_local --> svc_attachments
   pkg_authorization --> svc_authorization
@@ -441,6 +456,7 @@ flowchart LR
   pkg_client_ui_session_status --> svc_sessionStatus
   pkg_client_ui_sidechat --> svc_sidechat
   pkg_client_ui_worktree --> svc_worktreeUi
+  pkg_comm --> svc_comm
   pkg_command_feedback --> svc_sessionFeedback
   pkg_commands --> svc_commands
   pkg_compaction --> svc_compaction
@@ -467,6 +483,7 @@ flowchart LR
   pkg_exec_host_policy --> svc_execHostPolicy
   pkg_exec_host_ssh --> svc_execHosts
   pkg_exec_host_ssh_config --> svc_execHosts
+  pkg_execution_broker --> svc_executionBroker
   pkg_experimental_api_speech_to_text --> svc_speechController
   pkg_experimental_browser_use_chrome_devtools_mcp --> svc_browserUse
   pkg_experimental_browser_use_playwright_mcp --> svc_browserUse
@@ -509,6 +526,7 @@ flowchart LR
   pkg_host_webserver --> svc_webServer
   pkg_im --> svc_im
   pkg_im_connector --> svc_imConnector
+  pkg_im_gateway --> svc_imGateway
   pkg_inspector --> svc_inspector
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
@@ -525,8 +543,10 @@ flowchart LR
   pkg_mcp_manager --> svc_mcpManager
   pkg_mcp_resources --> svc_mcpResources
   pkg_message_feedback --> svc_messageFeedback
+  pkg_model_router --> svc_modelRouter
   pkg_office_kit --> svc_officeKit
   pkg_otel --> svc_otel
+  pkg_outcome_eval --> svc_outcomeEval
   pkg_permission_presets --> svc_permissionPresets
   pkg_plan_mode --> svc_planMode
   pkg_plugin_manager --> svc_pluginManager
@@ -571,6 +591,7 @@ flowchart LR
   pkg_skill --> svc_skills
   pkg_skill_badge --> svc_skills
   pkg_skill_filesystem --> svc_skills
+  pkg_skill_learning --> svc_skillLearning
   pkg_skill_office --> svc_skills
   pkg_spill --> svc_spillStore
   pkg_spill_local --> svc_spillStore
@@ -625,6 +646,7 @@ flowchart LR
   svc_approval --> pkg_acp
   svc_approval --> pkg_tool_bash
   svc_approval --> pkg_tools
+  svc_approvalHub --> pkg_im_gateway
   svc_attachments --> pkg_api_session_controller
   svc_attachments --> pkg_llm_deepseek
   svc_attachments --> pkg_llm_pi_ai
@@ -984,5 +1006,12 @@ flowchart LR
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Owns the in-memory definition registry, the vm sandbox for host halves, and the request-run round trip; browser pages reach the same service over the wire through its remote namespace. |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Registers host inspect providers, mirrors the client provider manifest, and routes client queries through the dynamic Cordis transport. |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used. |
+| `ctx.approvalHub` | `core` | [`approval-hub`](../packages/interaction/approval-hub) | - | [`im-gateway`](../packages/im/im-gateway) | - | Single pending record across desktop, Web, IM, and ACP channels with one-shot grants, expiry, restart rejection, and replayable audit. |
+| `ctx.modelRouter` | `core` | [`model-router`](../packages/llm/model-router) | - | - | - | Explicit-selection-first routing with fallback, circuit breaking, explainable decisions, and a durable all-session cost ledger. |
+| `ctx.executionBroker` | `core` | [`execution-broker`](../packages/execution/execution-broker) | - | - | - | Unified capability matrix and prepare/exec/snapshot/restore/promote lifecycle across local, SSH, and sandbox backends with fail-closed untrusted policy. |
+| `ctx.skillLearning` | `core` | [`skill-learning`](../packages/skill/skill-learning) | - | - | - | Quarantined candidate extraction from successful sessions, static and sandbox evaluation, human-approved publishing, rollout, usage, merge, deprecation, and rollback. |
+| `ctx.outcomeEval` | `core` | [`outcome-eval`](../packages/feedback/outcome-eval) | - | - | - | Durable session outcome dataset, golden-task evaluation, red-team replay, fail-closed release gate, and optimization hints for routing, memory, and skill distillation. |
+| `ctx.imGateway` | `core` | [`im-gateway`](../packages/im/im-gateway) | - | - | - | Final-reply delivery, durable outbox recovery, signed deduplicated webhooks, process writer locks, and IM approval cards over existing IM hosts and connectors. |
+| `ctx.comm` | `core` | [`comm`](../packages/comm/comm) | - | - | - | Shared communication service discovered from the comm package; consumers mount its transports and connectors. |
 
 Maintenance mode: hybrid: services are discovered from Cordis declarations; interface/implementation/consumer roles are classified in `scripts/gen-doc-graphs.ts` with a completeness guard.

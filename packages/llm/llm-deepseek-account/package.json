@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-llm-deepseek-account",
   "description": "DeepSeek account provider authentication and discovery",
-  "version": "3.4.5",
+  "version": "3.4.9",
   "publishConfig": {
     "access": "public"
   },

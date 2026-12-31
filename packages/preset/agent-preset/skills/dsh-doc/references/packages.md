@@ -18,6 +18,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-acp` | yes | Automation-only Agent Client Protocol server for driving DeepSeek Harness agents over JSON-RPC stdio |
 
+## agentos
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-agentos` | yes | Scaffold AgentOS host plugin: main-agent governance, Token intelligence, Universe policy gate, sandbox sinks, TaskMesh, AgentNet, Personal Agent Mesh control plane and the Agent Universe permission preset |
+
 ## api
 
 | Package | Config | Description |
@@ -150,6 +156,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-user-questions` | no | Web ask_user_question composer takeover and plan-review presentation UI |
 | `@deepseek-ai/dsh-client-ui-workspace` | no | Workspace picker plugin: one WorkspacePicker registered into the sidebar and empty-state workspace slots |
 
+## comm
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-comm` | yes | Scaffold Main Communication Layer: agent-to-agent protocol, external SDK gateway and proof gate |
+
 ## compaction
 
 | Package | Config | Description |
@@ -233,6 +245,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-office-kit` | yes | Shared Office rendering, conversion, and recalculation with bounded queues and caching |
 | `@deepseek-ai/dsh-tool-document` | yes | Model-facing Office tools for rendering, converting, and recalculating documents |
+
+## execution
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-execution-broker` | yes | Execution Broker (v3.4.8 Beta P1-4): unified environment descriptors, capability matrix, and prepare/exec/snapshot/restore/promote across local, container, and SSH backends with fail-closed policy and checkpoint hooks |
 
 ## experimental
 
@@ -318,6 +336,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-command-feedback` | no | Log-only session feedback: the record event, the sessionFeedback Host Remote, and the human-facing slash command |
 | `@deepseek-ai/dsh-message-feedback` | yes | Canonical Session-log ratings and notes for finalized assistant messages |
+| `@deepseek-ai/dsh-outcome-eval` | yes | Feedback and telemetry outcome dataset, golden-task evaluation, red-team replay, release gate, and optimization feedback loop (v3.4.9 Beta) |
 
 ## fs
 
@@ -343,7 +362,9 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
+| `@deepseek-ai/dsh-context-firewall` | yes | Context trust firewall (v3.4.6 Beta P0-2): trust labels, prompt-injection scanning, untrusted privilege-escalation denial and hash-chained interception audit |
 | `@deepseek-ai/dsh-repeat-tool-reminder` | yes | Repeat-tool-call guard plugin: advisory reminders when an agent loops on identical tool calls |
+| `@deepseek-ai/dsh-runtime-governor` | yes | Runtime budget and convergence governor (v3.4.6 Beta P0-3): per-turn/per-session limits, 70%/90% runtime-warning injection, graceful stop with persisted summary, combined-hash no-progress detection |
 | `@deepseek-ai/dsh-tool-call-timeout-policy` | no | Tool-call timeout policy: a tools/execute wrapper that arms a per-tool deadline on exec.signal and returns TOOL_TIMEOUT when it wins |
 
 ## host
@@ -362,11 +383,18 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-host-product-telemetry-otel` | yes | Explicit product usage events exported through OpenTelemetry HTTP logs |
 | `@deepseek-ai/dsh-host-webserver` | yes | Web route-registration plugin: HTTP and upgrade routes, per-Peer index transform taps, and static dist fallback |
 
+## im
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-im-gateway` | yes | Formal IM Gateway (v3.4.8 Beta P1-1): automatic final-reply streaming/delivery policy, durable outbox, webhook idempotency, single-writer locks, multi-process coordination, IM approval cards, and channel priority for Feishu/Lark/QQ and others |
+
 ## interaction
 
 | Package | Config | Description |
 |---|---|---|
 | `@deepseek-ai/dsh-action-cards` | yes | Optional action cards below answers: card state, user actions and status notices |
+| `@deepseek-ai/dsh-approval-hub` | yes | Unified approval hub (v3.4.8 Beta P1-6): one durable pending record, cross-channel decisions, one-time scoped grants, expiry, and audit replay |
 | `@deepseek-ai/dsh-commands` | no | Plugin-owned human command registry for DeepSeek Harness UIs |
 | `@deepseek-ai/dsh-permission-presets` | yes | User-facing permission presets (ctx.permissionPresets) for the DeepSeek Harness: one product-level Permissions select bundling the sandbox-mode and approval-policy knobs, written through to their own session events |
 | `@deepseek-ai/dsh-tool-ask-user` | yes | Model-facing ask_user_question tool over the ctx.userQuestions seam |
@@ -391,6 +419,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-llm-deepseek-api-key` | yes | DeepSeek api-key provider authentication and discovery |
 | `@deepseek-ai/dsh-llm-pi-ai` | yes | pi-ai-backed DeepSeek adapter for the DeepSeek Harness LLM seam (design-verification twin of dsh-llm-deepseek) |
 | `@deepseek-ai/dsh-llm-retry` | yes | Provider-routed LLM request retry policy for the DeepSeek Harness |
+| `@deepseek-ai/dsh-model-router` | yes | Model router 2.0 (v3.4.8 Beta P1-3): explicit-route priority, capability/cost/latency routing, failure fallback and circuit breaker, decision events, and all-session cost ledger |
 | `@deepseek-ai/dsh-plugin-package-inventory-deepseek` | yes | Active Loader-backed plugin package inventory for official DeepSeek LLM API requests |
 | `@deepseek-ai/dsh-token-meter` | yes | Replay-aware token measurement service (ctx.tokenMeter) for the DeepSeek Harness |
 
@@ -519,6 +548,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-skill` | yes | Agent skill provider registry for the DeepSeek Harness |
 | `@deepseek-ai/dsh-skill-filesystem` | yes | Local filesystem skill provider for the DeepSeek Harness |
+| `@deepseek-ai/dsh-skill-learning` | yes | Skill distillation and lifecycle (v3.4.8 Beta P1-5): extract SKILL.md candidates from successful sessions, static checks and sandbox evaluation, human-approved publish, versioning, gray rollout, usage stats, duplicate merging, deprecation, and rollback |
 | `@deepseek-ai/dsh-skill-office` | yes | Bundled Word, PowerPoint, and Excel workflows and Office operation guidance |
 | `@deepseek-ai/dsh-tool-skill` | yes | Model-facing skill loading tool for the DeepSeek Harness |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | yes | The load_workspace_dependencies tool: absolute paths into a bundled Python, Node.js, and pnpm payload |

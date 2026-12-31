@@ -1266,6 +1266,56 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'service',
     note: 'Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used.',
   },
+  {
+    key: 'approvalHub',
+    pkg: 'approval-hub',
+    title: 'Unified approval hub',
+    mode: 'core',
+    consumers: ['im-gateway'],
+    note: 'Single pending record across desktop, Web, IM, and ACP channels with one-shot grants, expiry, restart rejection, and replayable audit.',
+  },
+  {
+    key: 'modelRouter',
+    pkg: 'model-router',
+    title: 'Model router and cost ledger',
+    mode: 'core',
+    note: 'Explicit-selection-first routing with fallback, circuit breaking, explainable decisions, and a durable all-session cost ledger.',
+  },
+  {
+    key: 'executionBroker',
+    pkg: 'execution-broker',
+    title: 'Execution environment broker',
+    mode: 'core',
+    note: 'Unified capability matrix and prepare/exec/snapshot/restore/promote lifecycle across local, SSH, and sandbox backends with fail-closed untrusted policy.',
+  },
+  {
+    key: 'skillLearning',
+    pkg: 'skill-learning',
+    title: 'Skill distillation and lifecycle',
+    mode: 'core',
+    note: 'Quarantined candidate extraction from successful sessions, static and sandbox evaluation, human-approved publishing, rollout, usage, merge, deprecation, and rollback.',
+  },
+  {
+    key: 'outcomeEval',
+    pkg: 'outcome-eval',
+    title: 'Feedback outcome evaluation loop',
+    mode: 'core',
+    note: 'Durable session outcome dataset, golden-task evaluation, red-team replay, fail-closed release gate, and optimization hints for routing, memory, and skill distillation.',
+  },
+  {
+    key: 'imGateway',
+    pkg: 'im-gateway',
+    title: 'Formal IM gateway',
+    mode: 'core',
+    note: 'Final-reply delivery, durable outbox recovery, signed deduplicated webhooks, process writer locks, and IM approval cards over existing IM hosts and connectors.',
+  },
+  {
+    key: 'comm',
+    pkg: 'comm',
+    title: 'Communication service',
+    mode: 'core',
+    note: 'Shared communication service discovered from the comm package; consumers mount its transports and connectors.',
+  },
 ]
 
 function generatedHeader(title: string, command = 'pnpm run gen-doc-graphs'): string[] {

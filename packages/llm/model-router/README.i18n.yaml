@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/model-router/README.md
+/:
+  en: 3ddd0d0b3a58ff6d
+  zh: a19a671bb2349f28
+/deepseek-ai-dsh-model-router:
+  en: c189bdec570cc0e6
+  zh: 7731c94827138624
+/deepseek-ai-dsh-model-router/summary:
+  en: fc9931e946366221
+  zh: 0b6545244c4f0882
+/deepseek-ai-dsh-model-router/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-model-router/use-this-package:
+  en: 274ed28c2ec2fbdf
+  zh: 48cbc9958bb38a39
+/deepseek-ai-dsh-model-router/understand-the-implementation:
+  en: 5c70fdb214929173
+  zh: 4429e363c658c123
+/deepseek-ai-dsh-model-router/known-limitations-and-deferred-work:
+  en: bc87ae5f206d17df
+  zh: d57a2ade0afd1fb8
+/deepseek-ai-dsh-model-router/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

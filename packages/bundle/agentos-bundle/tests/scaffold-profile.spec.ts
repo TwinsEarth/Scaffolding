@@ -86,7 +86,12 @@ describe('@deepseek-ai/dsh-agentos-bundle scaffold profile helpers (Decision 8)'
     expect(manifest['version']).toBe(rootManifest.version)
     const dsh = manifest['dsh'] as Record<string, unknown>
     expect((dsh['bundle'] as Record<string, unknown>)['patch']).toBe('./cordis.patch.yml')
-    expect(manifest['dependencies']).toEqual({ '@deepseek-ai/dsh-agentos': 'workspace:*', '@deepseek-ai/dsh-agentos-core': 'workspace:*' })
+    expect(manifest['dependencies']).toEqual({
+      '@deepseek-ai/dsh-agentos': 'workspace:*',
+      '@deepseek-ai/dsh-agentos-core': 'workspace:*',
+      '@deepseek-ai/dsh-context-firewall': 'workspace:*',
+      '@deepseek-ai/dsh-runtime-governor': 'workspace:*',
+    })
     const depsText = JSON.stringify(manifest)
     for (const forbidden of FORBIDDEN_SCAFFOLD_DEFAULT_BUNDLES) {
       expect(depsText).not.toContain(forbidden)
@@ -94,5 +99,8 @@ describe('@deepseek-ai/dsh-agentos-bundle scaffold profile helpers (Decision 8)'
     const patch = readFileSync(`${rootDir}/cordis.patch.yml`, 'utf8')
     expect(patch).toContain('agentos')
     expect(patch).toContain(AGENTOS_HOST_PLUGIN_PACKAGE_NAME)
+    expect(patch).toContain('@deepseek-ai/dsh-context-firewall')
+    expect(patch).toContain('@deepseek-ai/dsh-runtime-governor')
+    expect(patch).toContain('featureMemoryRuntime: true')
   })
 })

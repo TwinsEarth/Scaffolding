@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-worktree",
   "description": "New Session option that starts a Session in a Git worktree, with its creation card and the worktree row settings",
-  "version": "3.4.5",
+  "version": "3.4.9",
   "publishConfig": {
     "access": "public"
   },

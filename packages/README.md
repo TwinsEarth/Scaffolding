@@ -79,6 +79,8 @@ Every package lives in exactly one group; new packages join existing groups, and
 | [`workspace/`](workspace/README.md) | Workspace entity |
 | [`sdk/`](sdk/README.md) | Out-of-process SDK: JSON-RPC protocol and TypeScript client/server |
 | [`acp/`](acp/README.md) | Automation-only Agent Client Protocol server |
+| [`execution/`](execution/README.md) | Execution broker |
+| [`im/`](im/README.md) | IM gateway |
 | [`interaction/`](interaction/README.md) | Human-collaboration plane: approval/interaction seams, permission preset, commands, ask-user tool |
 | [`boot/`](boot/README.md) | Shared app-bin boot glue |
 | [`shared-texture/`](shared-texture/README.md) | Shared GPU textures and native frame forwarding to Desktop |

@@ -10,6 +10,7 @@ import { statSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { AgentOsError, isRecord } from '@deepseek-ai/dsh-agentos-core'
 import { buildLayerFsEnvironment, normalizeLayerFsCaller, resolveLayerFsBinary, runLayerFsCommand } from './cli.ts'
+import { normalizeLayerFsDoctor } from './doctor.ts'
 import type { LayerFsBinary, LayerFsResult, LayerFsRunner, LayerFsRunnerInput } from './types.ts'
 
 /** Default timeout for one LayerFS CLI call. */
@@ -311,9 +312,14 @@ export class LayerFsService {
         sessionId,
         timeoutMs: 120_000,
       })
-      doctor = doctorResult.ok
-        ? (doctorResult.data ?? {})
-        : { ok: false, ...(doctorResult.error === undefined ? {} : { error: doctorResult.error }) }
+      const rawDoctor = doctorResult.data ?? {}
+      // A missing optional provider (for example Docker) can make `home doctor`
+      // exit non-zero while it still emits structured diagnostics. Preserve and
+      // normalize them instead of collapsing the whole doctor into an error.
+      doctor = normalizeLayerFsDoctor(rawDoctor, {
+        homeReady: homeData.state === 'ready',
+        ...(doctorResult.ok || doctorResult.error === undefined ? {} : { commandError: { message: doctorResult.error.message } }),
+      })
     }
     const versionText = typeof version.data?.version === 'string'
       ? `layerfs ${version.data.version}`

@@ -58,6 +58,7 @@ import {
   type LayerFsRunner,
   type LayerFsToolSpec,
 } from './layerfs/index.ts'
+import { MemoryRuntimeBridge, type MemoryRuntimeBridgeOptions } from './memory-runtime.ts'
 import { MeshMothership } from './mesh-mothership.ts'
 import { MeshSessionBridge } from './mesh-session-bridge.ts'
 import { MeshFleetSync } from './mesh-fleet-sync.ts'
@@ -207,6 +208,10 @@ export interface AgentOsRuntimeOptions {
   readonly teamAgent?: Omit<TeamAgentSystemOptions, 'stateDir' | 'audit'>
   /** Enable LayerFS 2.0 Agent tools on macOS and Linux (default true; Windows is not supported in Beta). */
   readonly featureLayerFs?: boolean
+  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; independent feature flag, default false). */
+  readonly featureMemoryRuntime?: boolean
+  /** Optional Memory Runtime overrides (user/project namespace identity, recall budget, topK). */
+  readonly memoryRuntime?: MemoryRuntimeBridgeOptions
   /** Platform override for LayerFS gating (defaults to `process.platform`). */
   readonly layerFsPlatform?: NodeJS.Platform
   /** Explicit LayerFS root passed as `LAYERFS_ROOT` (defaults to env or `<dataDir>/layerfs`). */
@@ -335,6 +340,11 @@ export class AgentOsRuntime {
    * assembly and evolution under `<dataDir>/agent-memory/`.
    */
   readonly memory: AgentMemorySystem
+  /**
+   * Memory Runtime bridge (v3.4.6 Beta P0-1): turn recall injection, async
+   * extraction/evolution and memory_* tools when `featureMemoryRuntime` is on.
+   */
+  readonly memoryRuntime: MemoryRuntimeBridge | undefined
   /**
    * TeamAgent system (v3.2.3): team-level AI coding-agent fleet control plane
    * with executors, roles, visual SOPs, sandboxes, human gates, shared chat,
@@ -557,6 +567,14 @@ export class AgentOsRuntime {
       ...(options.memory?.architecture !== undefined ? { architecture: options.memory.architecture } : {}),
       ...(options.memory?.embedder !== undefined ? { embedder: options.memory.embedder } : {}),
     })
+    this.memoryRuntime = flags.master && options.featureMemoryRuntime === true
+      ? new MemoryRuntimeBridge({
+        memory: this.memory,
+        ctx: this.ctx,
+        audit: this.audit,
+        ...(options.memoryRuntime ?? {}),
+      })
+      : undefined
     this.teamAgent = new TeamAgentSystem({
       stateDir: join(dataDir, 'teamagent'),
       audit: this.audit,
@@ -613,6 +631,13 @@ export class AgentOsRuntime {
     this.disposers.push(() => {
       for (const disposeTool of toolDisposers) disposeTool()
     })
+
+    if (this.memoryRuntime !== undefined) {
+      this.memoryRuntime.mount()
+      this.disposers.push(() => {
+        this.memoryRuntime?.dispose()
+      })
+    }
 
     // oxlint-disable-next-line typescript/no-this-alias -- async generator stream hook requires function* and cannot capture this lexically
     const runtime = this

@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/guard/runtime-governor/README.md
+/:
+  en: 392ace3e41bd626d
+  zh: 400e11c4b1402620
+/deepseek-ai-dsh-runtime-governor:
+  en: c673575e679b1ece
+  zh: 490285df473916ea
+/deepseek-ai-dsh-runtime-governor/summary:
+  en: 364473af387402d3
+  zh: 8126274335e64f76
+/deepseek-ai-dsh-runtime-governor/table-of-contents:
+  en: fe5a3ffdb057a718
+  zh: 46c198030b7dbf02
+/deepseek-ai-dsh-runtime-governor/use-this-package:
+  en: 03d6597e1f1ab354
+  zh: 077f4381fe86ed93
+/deepseek-ai-dsh-runtime-governor/understand-the-implementation:
+  en: 3208705863d947cb
+  zh: fa56064cb4302f02
+/deepseek-ai-dsh-runtime-governor/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

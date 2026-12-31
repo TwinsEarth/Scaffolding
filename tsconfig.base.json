@@ -676,6 +676,8 @@
       "@deepseek-ai/dsh-mcp-manager": ["./packages/mcp/mcp-manager/src"],
       "@deepseek-ai/dsh-mcp-resources": ["./packages/mcp/mcp-resources/src"],
       "@deepseek-ai/dsh-message-feedback": ["./packages/feedback/message-feedback/src"],
+      "@deepseek-ai/dsh-outcome-eval": ["./packages/feedback/outcome-eval/src"],
+      "@deepseek-ai/dsh-outcome-eval/src/*": ["./packages/feedback/outcome-eval/src/*"],
       "@deepseek-ai/dsh-message-quotes": ["./packages/session/message-quotes/src"],
       "@deepseek-ai/dsh-native-command": ["./packages/util/native-command/src"],
       "@deepseek-ai/dsh-notion": ["./packages/connector/notion/src"],
@@ -699,6 +701,8 @@
       "@deepseek-ai/dsh-remote-config": ["./packages/boot/remote-config/src"],
       "@deepseek-ai/dsh-remote-mock": ["./packages/test-support/remote-mock/src"],
       "@deepseek-ai/dsh-repeat-tool-reminder": ["./packages/guard/repeat-tool-reminder/src"],
+      "@deepseek-ai/dsh-context-firewall": ["./packages/guard/context-firewall/src"],
+      "@deepseek-ai/dsh-runtime-governor": ["./packages/guard/runtime-governor/src"],
       "@deepseek-ai/dsh-sandbox": ["./packages/sandbox/sandbox/src"],
       "@deepseek-ai/dsh-sandbox-local": ["./packages/sandbox/sandbox-local/src"],
       "@deepseek-ai/dsh-sandbox-policy": ["./packages/sandbox/sandbox-policy/src"],
@@ -823,8 +827,20 @@
       "@deepseek-ai/dsh-working-directory": ["./packages/session/working-directory/src"],
       "@deepseek-ai/dsh-working-directory-context": ["./packages/context/working-directory-context/src"],
       "@deepseek-ai/dsh-workspace": ["./packages/workspace/workspace/src"],
-      "@deepseek-ai/dsh-workspace-changes": ["./packages/deliverables/workspace-changes/src"]
-      // END generated package aliases
+      "@deepseek-ai/dsh-workspace-changes": ["./packages/deliverables/workspace-changes/src"],
+      "@deepseek-ai/dsh-approval-hub": ["./packages/interaction/approval-hub/src"],
+      "@deepseek-ai/dsh-approval-hub/src/*": ["./packages/interaction/approval-hub/src/*"],
+      "@deepseek-ai/dsh-model-router": ["./packages/llm/model-router/src"],
+      "@deepseek-ai/dsh-model-router/src/*": ["./packages/llm/model-router/src/*"],
+      "@deepseek-ai/dsh-execution-broker": ["./packages/execution/execution-broker/src"],
+      "@deepseek-ai/dsh-execution-broker/src/*": ["./packages/execution/execution-broker/src/*"],
+      "@deepseek-ai/dsh-skill-learning": ["./packages/skill/skill-learning/src"],
+      "@deepseek-ai/dsh-skill-learning/src/*": ["./packages/skill/skill-learning/src/*"],
+      "@deepseek-ai/dsh-im-gateway": ["./packages/im/im-gateway/src"],
+      "@deepseek-ai/dsh-im-gateway/src/*": ["./packages/im/im-gateway/src/*"],
+      "@deepseek-ai/dsh-im-gateway-bundle": ["./packages/im/im-bundle/src"],
+      "@deepseek-ai/dsh-im-gateway-bundle/src/*": ["./packages/im/im-bundle/src/*"],
+            // END generated package aliases
     }
   }
 }

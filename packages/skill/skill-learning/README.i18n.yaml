@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/skill/skill-learning/README.md
+/:
+  en: 76d85fb66397b6d3
+  zh: fe207608e1825f3d
+/deepseek-ai-dsh-skill-learning:
+  en: 177191427a4a28a0
+  zh: a4e04014b4f7b796
+/deepseek-ai-dsh-skill-learning/summary:
+  en: 39c96140f8acdc63
+  zh: 86a73bc4e4243678
+/deepseek-ai-dsh-skill-learning/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-skill-learning/use-this-package:
+  en: 118a49cc55460736
+  zh: 24aa1fd2b343de84
+/deepseek-ai-dsh-skill-learning/understand-the-implementation:
+  en: 6f2eae0a550aba86
+  zh: aa6de20c3d563337
+/deepseek-ai-dsh-skill-learning/known-limitations-and-deferred-work:
+  en: c91e797ece63f724
+  zh: c26b611b5a4cb204
+/deepseek-ai-dsh-skill-learning/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

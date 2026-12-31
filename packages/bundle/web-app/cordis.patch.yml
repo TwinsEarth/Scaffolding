@@ -19,12 +19,12 @@
     personaPrefix: >-
       You are a coding agent powered by the {{model}} model.
 
-# The session-query index stays closed (the base row's `openAt: never`); this
-# restatement keeps the Web values on one ephemeral in-memory index.
+# Keep Web on one ephemeral in-memory session-query index, opened lazily on the
+# first history tool search (the base row's default).
 - id: session-query-sqlite
   config:
     path: ':memory:'
-    openAt: never
+    openAt: first-search
 
 # The sidebar searches through ctx.sessionSearch; the Web Host brings its
 # index up to date in the background at startup.

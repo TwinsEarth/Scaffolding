@@ -24,6 +24,7 @@ The feedback group collects human opinions about the harness's work: users can s
 |---|---|
 | [`command-feedback`](command-feedback/README.md) | Session-level feedback: the `/feedback` command, the `sessionFeedback` Remote behind the Web dialog, and the fixed category taxonomy, all without a model turn |
 | [`message-feedback`](message-feedback/README.md) | Per-message ratings, categories, and notes, served to product surfaces through the `messageFeedback` service |
+| [`outcome-eval`](outcome-eval/README.md) | Outcome dataset, golden-task evaluation, red-team replay, release gate, and optimization hints |
 
 Session remarks are a one-way signal: recording one is safe at any point in a conversation and never changes what the model sees. With a feedback-gated sharing policy, recording a session remark is what releases the session for sharing.
 

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-agentos-bundle",
   "description": "Scaffold AgentOS profile bundle: mounts the AgentOS host plugin and pins Scaffold default profile and external plugin versions without changing upstream PROFILE_TEMPLATES",
-  "version": "3.4.5",
+  "version": "3.4.9",
   "publishConfig": {
     "access": "public"
   },
@@ -38,7 +38,9 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-agentos": "workspace:*",
-    "@deepseek-ai/dsh-agentos-core": "workspace:*"
+    "@deepseek-ai/dsh-agentos-core": "workspace:*",
+    "@deepseek-ai/dsh-context-firewall": "workspace:*",
+    "@deepseek-ai/dsh-runtime-governor": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~"

@@ -194,6 +194,53 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-team -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-agentos -->
+<a id="deepseek-aidsh-agentos"></a>
+
+## `@deepseek-ai/dsh-agentos`
+
+- `inject`: `agents` · `sessions` · `tools` · `permissionPresets` · `sessionProjections`
+- `source`: [`packages/agentos/agentos/src/index.ts`](../packages/agentos/agentos/src/index.ts)
+
+```ts config-catalog
+/**
+ * Configuration schema for the AgentOS host plugin.
+ */
+export interface Config {
+  /** Data directory for audit, Token policy, sandboxes, TaskMesh and network state; defaults under `.scaffold/agentos`. */
+  dataDir: string
+  /** Master feature flag for all AgentOS capabilities (Decision 9). */
+  featureMaster: boolean
+  /** Stage G0 flag: red lines, audit ledger and transactional profile foundation. */
+  featureG0: boolean
+  /** Stage G1 flag: fifth permission preset `agent-universe` and Token intelligence hooks. */
+  featureG1: boolean
+  /** Stage G2 flag: session adoption, main Agent runtime and sandbox sinks. */
+  featureG2: boolean
+  /** Stage G3 flag: TaskMesh external rewards and AgentNet cross-user network. */
+  featureG3: boolean
+  /** Enable LayerFS 2.0 Agent tools on macOS (v3.3.0 Beta; Windows is not supported). */
+  featureLayerFs?: boolean
+  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; default off, enabled by the AgentOS bundle). */
+  featureMemoryRuntime?: boolean
+  /** Context window used to cap recall at 5% occupancy. */
+  memoryContextWindowTokens?: number
+  /** Fixed recall token budget (further capped at 5% of the context window). */
+  memoryRecallTokenBudget?: number
+  /** Maximum recalled memory records per turn. */
+  memoryRecallTopK?: number
+  /** Periodic memory maintenance interval in milliseconds (0 disables; default 1 hour). */
+  memoryMaintenanceIntervalMs?: number
+  /** Maximum number of concurrently active sandboxes. */
+  maxConcurrentSandboxes: number
+  /** Timeout in milliseconds for session adoption and resume confirmation. */
+  adoptionTimeoutMs: number
+  /** Whether the mounted runtime bootstraps the local mothership node and leader lease (default true). */
+  meshAutoLeader?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-agentos -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-api-gateway -->
 <a id="deepseek-aidsh-api-gateway"></a>
 
@@ -435,6 +482,27 @@ export interface AppCastClientConfig {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-app-cast -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-approval-hub -->
+<a id="deepseek-aidsh-approval-hub"></a>
+
+## `@deepseek-ai/dsh-approval-hub`
+
+- `source`: [`packages/interaction/approval-hub/src/index.ts`](../packages/interaction/approval-hub/src/index.ts)
+
+```ts config-catalog
+export interface ApprovalHubConfig {
+  /** Directory for durable approval records and audit log; defaults under `.scaffold/approval-hub`. */
+  dataDir?: string
+  /** Default lifetime of one pending request in milliseconds (default 120000). */
+  ttlMs?: number
+  /** Lifetime of a one-shot grant in milliseconds (default 60000). */
+  grantTtlMs?: number
+  /** Whether an unhooked request may fall back to legacy approval answerers when no channel is registered. */
+  allowLegacyFallback?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-approval-hub -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-attachment-local -->
 <a id="deepseek-aidsh-attachment-local"></a>
@@ -1023,6 +1091,104 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-client-ui-trajectory -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-comm -->
+<a id="deepseek-aidsh-comm"></a>
+
+## `@deepseek-ai/dsh-comm`
+
+- `source`: [`packages/comm/comm/src/index.ts`](../packages/comm/comm/src/index.ts)
+
+```ts config-catalog
+/** Configuration for the comm plugin. */
+export interface CommConfig {
+  /** Overrides merged over {@link DEFAULT_COMM_POLICY}. */
+  policy?: Partial<CommPolicy>
+  /** Per-principal external calls allowed per minute (default 120). */
+  externalMaxCallsPerMinute?: number
+  /** Set to false to skip the default bounded catalog and register your own. */
+  enableDefaultExternalCatalog?: boolean
+  /** Rattle / AnTT / x86-model provider configuration. Missing binaries fail closed. */
+  rattle?: RattleConfig
+  /** Set to false to skip `ctx.tools` registration of Rattle/comm tools (default true). */
+  enableRattleTools?: boolean
+  /** Set to false to skip subagent/agent runtime bridge installation (default true). */
+  enableSubagentBridge?: boolean
+  /** Timeout for `subagents.sendMessage` calls made by the bridge (default 30000). */
+  bridgeTimeoutMs?: number
+  /** Maximum turn-stopping steer reminders per agent and contract (default 3). */
+  maxVerificationRetries?: number
+}
+
+/** Deployment limits for the communication hub. */
+export interface CommPolicy {
+  /** Maximum UTF-8 byte size accepted for one message payload. */
+  maxPayloadBytes: number
+  /** Maximum forwarding hops an envelope may traverse. */
+  maxHops: number
+  /** Maximum peers allowed under one peer tree. */
+  maxPeersPerTree: number
+  /** Maximum number of requests awaiting a response at once. */
+  maxPendingRequests: number
+  /** Milliseconds before a pending request expires. */
+  requestTimeoutMs: number
+  /** Per-sender message rate limit within a rolling minute. */
+  maxMessagesPerMinute: number
+  /** Whether peers may message each other directly without a lead. */
+  allowPeerMessaging: boolean
+  /** Maximum recipients allowed in one broadcast message. */
+  maxBroadcastRecipients: number
+}
+
+/** Configuration for {@link RattleVerifier}. */
+export interface RattleConfig {
+  /** Command override for the Rattle compiler/prover executable. */
+  rattle?: RattleCommandSpec
+  /** Command override for the AnTT obligation checker executable. */
+  antt?: RattleCommandSpec
+  /** Command override for the x86-model analyzer executable. */
+  x86Model?: RattleCommandSpec
+  /** Explicit x86-64 Linux worker assumptions; required for proof bundles. */
+  environment?: RattleEnvironment
+  /** Per-command timeout in ms; default 300000. */
+  timeoutMs?: number
+  /** Upper bound for captured combined output in characters; default 65536. */
+  maxOutputBytes?: number
+  /** Shared proof-cache directory; exported to AnTT via `ANTT_CACHE_DIR`. */
+  cacheDir?: string
+  /** When set, every referenced source/target/binary path must resolve under one root. */
+  allowedRoots?: string[]
+  /** Whether promotion requires x86-model verification; default true. */
+  requireX86Model?: boolean
+  /** Extra environment variables for toolchain processes. */
+  env?: Record<string, string>
+}
+
+/** One executable command used by the Rattle toolchain. */
+export interface RattleCommandSpec {
+  /** Executable name or absolute path. Missing executables fail closed. */
+  bin: string
+  /** Fixed arguments inserted before per-call arguments (for wrappers/scripts). */
+  prefixArgs?: string[]
+  /** Arguments used to probe the toolchain version; default `['--version']`. */
+  versionArgs?: string[]
+  /** Explicit pinned version; when set, no `--version` probe runs. */
+  version?: string
+}
+
+/** Environment assumptions the proof was produced against. */
+export interface RattleEnvironment {
+  /** Target CPU architecture; proof bundles only cover x86-64. */
+  arch: 'x86_64'
+  /** Target ABI; `none` denotes a freestanding binary without a C runtime. */
+  abi: 'none' | 'glibc'
+  /** Reported target kernel version string. */
+  kernelVersion: string
+  /** CPU feature names assumed by the proof. */
+  cpuFeatures: string[]
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-comm -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-compaction-basic -->
 <a id="deepseek-aidsh-compaction-basic"></a>
 
@@ -1144,6 +1310,22 @@ export interface ToolResultPruneConfig {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-compaction-tool-result-pruner -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-context-firewall -->
+<a id="deepseek-aidsh-context-firewall"></a>
+
+## `@deepseek-ai/dsh-context-firewall`
+
+- `source`: [`packages/guard/context-firewall/src/index.ts`](../packages/guard/context-firewall/src/index.ts)
+
+```ts config-catalog
+/** Plugin configuration schema. */
+export interface Config {
+  /** Directory for the context-firewall audit hash chain; defaults under `.scaffold/agentos/context-firewall`. */
+  dataDir?: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-context-firewall -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-cordis-host-runner -->
 <a id="deepseek-aidsh-cordis-host-runner"></a>
@@ -1661,6 +1843,27 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-exec-host-ssh-config -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-execution-broker -->
+<a id="deepseek-aidsh-execution-broker"></a>
+
+## `@deepseek-ai/dsh-execution-broker`
+
+- `source`: [`packages/execution/execution-broker/src/index.ts`](../packages/execution/execution-broker/src/index.ts)
+
+```ts config-catalog
+export interface ExecutionBrokerConfig {
+  /** Directory for local snapshots and broker audit logs; defaults under `.scaffold/execution-broker`. */
+  dataDir?: string
+  /** Default command timeout in milliseconds (default 30000). */
+  defaultTimeoutMs?: number
+  /** Require LayerFS checkpointing for risk tasks (default true; missing bridge fails closed). */
+  requireCheckpointForRisk?: boolean
+  /** Require a Rattle proof gate for promoted code-generation tasks when configured (default true). */
+  requireRattleGateForCode?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-execution-broker -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-experimental-api-speech-to-text -->
 <a id="deepseek-aidsh-experimental-api-speech-to-text"></a>
@@ -2897,6 +3100,33 @@ export interface ImConfig {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-im -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-im-gateway -->
+<a id="deepseek-aidsh-im-gateway"></a>
+
+## `@deepseek-ai/dsh-im-gateway`
+
+- `source`: [`packages/im/im-gateway/src/index.ts`](../packages/im/im-gateway/src/index.ts)
+
+```ts config-catalog
+export interface ImGatewayConfig {
+  /** Master switch; when false no renderer/policy/outbox flushing is active (default true). */
+  enabled?: boolean
+  /** Directory for durable outbox, webhook dedupe state, and locks; defaults under `.scaffold/im-gateway`. */
+  dataDir?: string
+  /** Identity of this gateway process for single-writer lock ownership (defaults to random per process). */
+  ownerId?: string
+  /** Lease duration for single-writer locks in milliseconds (default 30000). */
+  lockTtlMs?: number
+  /** Optional webhook signing secrets per channel; key is channel id, value is HMAC-SHA256 secret. */
+  webhookSecrets?: Record<string, string>
+  /** Enabled channel ids; defaults to the full priority list. */
+  enabledChannels?: string[]
+  /** Whether sessions with no output renderer get the default automatic final-reply policy (default true). */
+  defaultFinalReply?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-im-gateway -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-im-session-commands -->
 <a id="deepseek-aidsh-im-session-commands"></a>
 
@@ -3773,6 +4003,54 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-model-router -->
+<a id="deepseek-aidsh-model-router"></a>
+
+## `@deepseek-ai/dsh-model-router`
+
+- `inject`: `llm`
+- `source`: [`packages/llm/model-router/src/index.ts`](../packages/llm/model-router/src/index.ts)
+
+```ts config-catalog
+export interface ModelRouterConfig {
+  /** Directory for decision and cost ledger JSONL files; defaults under `.scaffold/model-router`. */
+  dataDir?: string
+  /** Candidate routes used when no user-explicit route is supplied. */
+  routes?: ModelCandidate[]
+  /** Ordered fallback routes used after a retryable provider failure. */
+  fallbacks?: RouteRef[]
+  /** Consecutive retryable failures that open a route circuit (default 3). */
+  failureThreshold?: number
+  /** Milliseconds an open circuit rejects a route before allowing recovery (default 60000). */
+  cooldownMs?: number
+  /** Fallback failure codes in addition to the built-in rate-limit/quota/5xx set. */
+  fallbackCodes?: string[]
+}
+
+export interface ModelCandidate extends RouteRef {
+  /** Advertised capabilities, e.g. `vision`, `tools`, `reasoning`, `long-context`. */
+  capabilities: string[]
+  /** Model context window in tokens. */
+  contextWindow: number
+  /** Input price in USD per million tokens. */
+  inputUsdPerMillion: number
+  /** Output price in USD per million tokens. */
+  outputUsdPerMillion: number
+  /** Expected latency in milliseconds. */
+  latencyMs: number
+  /** Optional tags such as `cheap`, `auxiliary`, `safe`. */
+  tags?: readonly string[]
+}
+
+export interface RouteRef {
+  /** Provider adapter identifier, e.g. `deepseek`. */
+  readonly provider: string
+  /** Provider-specific model identifier. */
+  readonly model: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-model-router -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-notion -->
 <a id="deepseek-aidsh-notion"></a>
 
@@ -3892,6 +4170,29 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-otel -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-outcome-eval -->
+<a id="deepseek-aidsh-outcome-eval"></a>
+
+## `@deepseek-ai/dsh-outcome-eval`
+
+- `source`: [`packages/feedback/outcome-eval/src/index.ts`](../packages/feedback/outcome-eval/src/index.ts)
+
+```ts config-catalog
+export interface OutcomeEvalConfig {
+  /** Directory for the durable outcome dataset and evaluation state; defaults under `.scaffold/outcome-eval`. */
+  dataDir?: string
+  /** Minimum golden-task pass rate required by the release gate (default 0.85). */
+  goldenPassThreshold?: number
+  /** Minimum red-team replay pass rate required by the release gate (default 0.9). */
+  redTeamPassThreshold?: number
+  /** Maximum number of outcome records retained (default 5000). */
+  maxOutcomes?: number
+  /** Automatically extract a candidate SKILL.md when a successful session also has positive feedback (default true). */
+  autoDistillSkills?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-outcome-eval -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-permission-presets -->
 <a id="deepseek-aidsh-permission-presets"></a>
@@ -4295,6 +4596,56 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-repeat-tool-reminder -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-runtime-governor -->
+<a id="deepseek-aidsh-runtime-governor"></a>
+
+## `@deepseek-ai/dsh-runtime-governor`
+
+- `source`: [`packages/guard/runtime-governor/src/index.ts`](../packages/guard/runtime-governor/src/index.ts)
+
+```ts config-catalog
+/** Flattened runtime governor configuration. */
+export interface Config {
+  /** Maximum model steps per turn (default 40). */
+  maxStepsPerTurn?: number
+  /** Maximum model steps per session (default 400). */
+  maxStepsPerSession?: number
+  /** Maximum wall-clock milliseconds per turn (default 15 minutes). */
+  maxWallClockMsPerTurn?: number
+  /** Maximum wall-clock milliseconds per session (default 4 hours). */
+  maxWallClockMsPerSession?: number
+  /** Maximum tokens per turn (default 200000). */
+  maxTokensPerTurn?: number
+  /** Maximum tokens per session (default 2000000). */
+  maxTokensPerSession?: number
+  /** Maximum estimated USD cost per turn (default 5). */
+  maxCostUsdPerTurn?: number
+  /** Maximum estimated USD cost per session (default 50). */
+  maxCostUsdPerSession?: number
+  /** Maximum tool calls per turn (default 50). */
+  maxToolCallsPerTurn?: number
+  /** Maximum tool calls per session (default 500). */
+  maxToolCallsPerSession?: number
+  /** Maximum consecutive failed tool calls before stopping (default 5). */
+  maxConsecutiveFailures?: number
+  /** Identical combined tool/result/goal/todo state repeats tolerated (default 3). */
+  noProgressThreshold?: number
+  /** Fractions of any budget that emit a runtime-warning (default [0.7, 0.9]). */
+  warnThresholds?: number[]
+  /** Estimated USD price per million input tokens (default 0.27). */
+  inputUsdPerMillionTokens?: number
+  /** Estimated USD price per million output tokens (default 1.10). */
+  outputUsdPerMillionTokens?: number
+  /** Optional: also enforce the AgentOS Token ordinary-session task/day budget (default false). */
+  agentosTokenBudget?: boolean
+  /** AgentOS Token per-task token limit when `agentosTokenBudget` is enabled (default 1000000). */
+  agentosTokenTaskLimit?: number
+  /** AgentOS Token per-day token limit when `agentosTokenBudget` is enabled (default 10000000). */
+  agentosTokenDailyLimit?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-runtime-governor -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-sandbox-local -->
 <a id="deepseek-aidsh-sandbox-local"></a>
 
@@ -4394,7 +4745,25 @@ export interface Config {
    * creates a Session at every delivery; omission defaults to 60. Timed and manual deliveries both wait for it.
    */
   newSessionIntervalSeconds?: number
+  /** Directory for the delivery run center (run records, retries, dead letters); defaults under `.scaffold/schedule-run-center`. */
+  runCenterDir?: string
+  /** Maximum handler/delivery attempts per occurrence before dead-lettering; defaults to 3. */
+  runMaxAttempts?: number
+  /** Base exponential backoff in milliseconds for failed runs; defaults to 1000. */
+  runBaseBackoffMs?: number
+  /** Maximum exponential backoff in milliseconds for failed runs; defaults to 60000. */
+  runMaxBackoffMs?: number
+  /** Maximum in-flight runs per task under allow/queue concurrency; defaults to 4. */
+  runMaxConcurrentPerTask?: number
+  /** Grace period in milliseconds before an occurrence counts as missed; defaults to 300000. */
+  runMissedGraceMs?: number
+  /** Missed-occurrence compensation policy; defaults to run-once. */
+  runMissedRunPolicy?: MissedRunPolicy
+  /** Automatic run-center tick interval in milliseconds (0 disables; default 1000). */
+  runTickIntervalMs?: number
 }
+
+export type MissedRunPolicy = 'run-once' | 'run-all' | 'skip'
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-schedule -->
 
@@ -4977,6 +5346,29 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-filesystem -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-learning -->
+<a id="deepseek-aidsh-skill-learning"></a>
+
+## `@deepseek-ai/dsh-skill-learning`
+
+- `source`: [`packages/skill/skill-learning/src/index.ts`](../packages/skill/skill-learning/src/index.ts)
+
+```ts config-catalog
+export interface SkillLearningConfig {
+  /** State and candidate storage; defaults under `.scaffold/skill-learning`. */
+  dataDir?: string
+  /** Project skill root where approved candidates may publish. */
+  projectSkillRoot?: string
+  /** User skill root where approved candidates may publish. */
+  userSkillRoot?: string
+  /** Optional command run inside a sandbox directory to evaluate a candidate skill; exit 0 passes. */
+  evaluationCommand?: string
+  /** Duplicate similarity threshold in [0, 1] (default 0.72). */
+  duplicateThreshold?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-skill-learning -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-skill-office -->
 <a id="deepseek-aidsh-skill-office"></a>
@@ -6966,6 +7358,17 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `package` | `inject` | `source` |
 | --- | --- | --- |
 | `@deepseek-ai/dsh-agent-loop-testkit` | — | [`packages/test-support/agent-loop-testkit/src/index.ts`](../packages/test-support/agent-loop-testkit/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-bundle` | — | [`packages/bundle/agentos-bundle/src/index.ts`](../packages/bundle/agentos-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-core` | — | [`packages/agentos/agentos-core/src/index.ts`](../packages/agentos/agentos-core/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-memory` | — | [`packages/agentos/agentos-memory/src/index.ts`](../packages/agentos/agentos-memory/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-mesh` | — | [`packages/agentos/agentos-mesh/src/index.ts`](../packages/agentos/agentos-mesh/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-network` | — | [`packages/agentos/agentos-network/src/index.ts`](../packages/agentos/agentos-network/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-policy` | — | [`packages/agentos/agentos-policy/src/index.ts`](../packages/agentos/agentos-policy/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-sandbox` | — | [`packages/agentos/agentos-sandbox/src/index.ts`](../packages/agentos/agentos-sandbox/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-task-mesh` | — | [`packages/agentos/agentos-task-mesh/src/index.ts`](../packages/agentos/agentos-task-mesh/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-teamagent` | — | [`packages/agentos/agentos-teamagent/src/index.ts`](../packages/agentos/agentos-teamagent/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-token` | — | [`packages/agentos/agentos-token/src/index.ts`](../packages/agentos/agentos-token/src/index.ts) |
+| `@deepseek-ai/dsh-agentos-universe` | — | [`packages/agentos/agentos-universe/src/index.ts`](../packages/agentos/agentos-universe/src/index.ts) |
 | `@deepseek-ai/dsh-anonymous-user-id` | — | [`packages/identity/anonymous-user-id/src/index.ts`](../packages/identity/anonymous-user-id/src/index.ts) |
 | `@deepseek-ai/dsh-app-boot` | — | [`packages/boot/app-boot/src/index.ts`](../packages/boot/app-boot/src/index.ts) |
 | `@deepseek-ai/dsh-atomic-write` | — | [`packages/util/atomic-write/src/index.ts`](../packages/util/atomic-write/src/index.ts) |
@@ -6999,6 +7402,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@deepseek-ai/dsh-host-environment` | — | [`packages/telemetry/host-environment/src/index.ts`](../packages/telemetry/host-environment/src/index.ts) |
 | `@deepseek-ai/dsh-http-proxy` | — | [`packages/util/http-proxy/src/index.ts`](../packages/util/http-proxy/src/index.ts) |
 | `@deepseek-ai/dsh-im-bundle` | — | [`packages/experimental/im-bundle/src/index.ts`](../packages/experimental/im-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-im-gateway-bundle` | — | [`packages/im/im-bundle/src/index.ts`](../packages/im/im-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-launch-environment` | — | [`packages/util/launch-environment/src/index.ts`](../packages/util/launch-environment/src/index.ts) |
 | `@deepseek-ai/dsh-lazy-require` | — | [`packages/util/lazy-require/src/index.ts`](../packages/util/lazy-require/src/index.ts) |
 | `@deepseek-ai/dsh-llm-deepseek` | — | [`packages/llm/llm-deepseek/src/index.ts`](../packages/llm/llm-deepseek/src/index.ts) |
