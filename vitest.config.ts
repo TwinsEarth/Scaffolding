@@ -294,7 +294,7 @@ export default defineConfig({
     ...localWorkerBudget,
     ...mergesReports ? {} : ciResultsReporters(resultsScope),
     setupFiles: [
-      './scripts/test-proxy-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
+      './scripts/test-proxy-environment.ts', './scripts/test-staged-mount-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
     ],
     // .tsx: client component specs (jsdom via per-file @vitest-environment pragma).
     include: testIncludes,
@@ -314,7 +314,7 @@ export default defineConfig({
           pool: 'forks',
           ...laneTestBudget,
           setupFiles: [
-            './scripts/test-proxy-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
+            './scripts/test-proxy-environment.ts', './scripts/test-staged-mount-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
           ],
           include: testIncludes,
           exclude: [
@@ -334,7 +334,7 @@ export default defineConfig({
           pool: 'forks',
           ...laneTestBudget,
           setupFiles: [
-            './scripts/test-proxy-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
+            './scripts/test-proxy-environment.ts', './scripts/test-staged-mount-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
           ],
           include: processBoundTests,
           exclude: [

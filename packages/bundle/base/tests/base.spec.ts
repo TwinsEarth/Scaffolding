@@ -37,6 +37,15 @@ describe('dsh-base bundle', () => {
     expect(rows.find(row => row.id === 'session-query-sqlite')?.config).toEqual({ path: ':memory:', openAt: 'first-search' })
     expect(rows.find(row => row.id === 'tool-session-query')?.name).toBe('@deepseek-ai/dsh-tool-session-query')
     expect(rows.find(row => row.id === 'approval-hub')?.name).toBe('@deepseek-ai/dsh-approval-hub')
+    expect(rows.find(row => row.id === 'model-router')).toMatchObject({
+      name: '@deepseek-ai/dsh-model-router', config: { dataDir: { __jsExpr: "dshHomePath('model-router')" } },
+    })
+    expect(rows.find(row => row.id === 'skill-learning')).toMatchObject({
+      name: '@deepseek-ai/dsh-skill-learning', config: { dataDir: { __jsExpr: "dshHomePath('skill-learning')" } },
+    })
+    expect(rows.find(row => row.id === 'execution-broker')).toMatchObject({
+      name: '@deepseek-ai/dsh-execution-broker', config: { dataDir: { __jsExpr: "dshHomePath('execution-broker')" } },
+    })
     expect(rows.find(row => row.id === 'outcome-eval')?.name).toBe('@deepseek-ai/dsh-outcome-eval')
     expect(rows.find(row => row.id === 'session-telemetry-otel')?.disabled).toBeUndefined()
     expect(rows.find(row => row.id === 'session-telemetry-otel')?.config?.['mode']).toBe('FEEDBACK_ONLY')

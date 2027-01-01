@@ -36,6 +36,22 @@
 
     - id: deepseek-llm-api-extensions
       name: '@deepseek-ai/dsh-deepseek-llm-api-extensions'
+    # Default-bundled capability modules (modelRouter / skillLearning /
+    # executionBroker) and memoryRuntime (AgentOS host plugin with
+    # featureMemoryRuntime: true in agentos-bundle). They belong to the
+    # auxiliary staged-mount tier (100s) by default in app-boot.
+    - id: model-router
+      name: '@deepseek-ai/dsh-model-router'
+      config:
+        dataDir: !!js dshHomePath('model-router')
+    - id: skill-learning
+      name: '@deepseek-ai/dsh-skill-learning'
+      config:
+        dataDir: !!js dshHomePath('skill-learning')
+    - id: execution-broker
+      name: '@deepseek-ai/dsh-execution-broker'
+      config:
+        dataDir: !!js dshHomePath('execution-broker')
 
     - id: session
       name: '@deepseek-ai/dsh-session-store'

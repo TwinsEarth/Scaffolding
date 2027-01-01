@@ -29,6 +29,7 @@ import {
   type ProfileContext,
   type Profile,
   type RuntimeResolution,
+  type StagedMountOptions,
 } from '@deepseek-ai/dsh-app-boot'
 import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
@@ -258,6 +259,8 @@ export interface RunProfileOptions {
   args: readonly string[]
   /** Application-owned package runtime, scoped to plugin package operations. */
   packageManager?: ProfileContext['packageManager']
+  /** Staged plugin mounting options; defaults to staged 5-tier mounting unless `DSH_STAGED_MOUNT=0`. */
+  stagedMount?: StagedMountOptions | boolean | undefined
 }
 
 /**
@@ -350,7 +353,7 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
         exit: code => void shutdown.shutdown(code),
         ready: appReady.service,
       })
-    })
+    }, undefined, options.stagedMount)
     app.current = ctx
     if (!signalShutdown.signal.aborted
       && ctx.fiber.state === FiberState.ACTIVE

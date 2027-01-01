@@ -221,7 +221,7 @@ export interface Config {
   featureG3: boolean
   /** Enable LayerFS 2.0 Agent tools on macOS (v3.3.0 Beta; Windows is not supported). */
   featureLayerFs?: boolean
-  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; default off, enabled by the AgentOS bundle). */
+  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; default on in the AgentOS runtime). */
   featureMemoryRuntime?: boolean
   /** Context window used to cap recall at 5% occupancy. */
   memoryContextWindowTokens?: number

@@ -37,7 +37,7 @@ export interface Config {
   featureG3: boolean
   /** Enable LayerFS 2.0 Agent tools on macOS (v3.3.0 Beta; Windows is not supported). */
   featureLayerFs?: boolean
-  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; default off, enabled by the AgentOS bundle). */
+  /** Enable Memory Runtime bridge (v3.4.6 Beta P0-1; default on in the AgentOS runtime). */
   featureMemoryRuntime?: boolean
   /** Context window used to cap recall at 5% occupancy. */
   memoryContextWindowTokens?: number
@@ -64,7 +64,7 @@ export const Config: z<Config> = z.object({
   featureG2: z.boolean().default(true),
   featureG3: z.boolean().default(true),
   featureLayerFs: z.boolean().default(true),
-  featureMemoryRuntime: z.boolean().default(false),
+  featureMemoryRuntime: z.boolean().default(true),
   memoryContextWindowTokens: z.number().default(128_000),
   memoryRecallTokenBudget: z.number().default(800),
   memoryRecallTopK: z.number().default(12),
@@ -82,7 +82,7 @@ const DEFAULT_CONFIG: Config = {
   featureG2: true,
   featureG3: true,
   featureLayerFs: true,
-  featureMemoryRuntime: false,
+  featureMemoryRuntime: true,
   memoryContextWindowTokens: 128_000,
   memoryRecallTokenBudget: 800,
   memoryRecallTopK: 12,
@@ -106,7 +106,7 @@ export async function apply(ctx: Context, config: Config = DEFAULT_CONFIG): Prom
     adoptionTimeoutMs: config.adoptionTimeoutMs,
     meshAutoLeader: config.meshAutoLeader ?? true,
     featureLayerFs: config.featureLayerFs ?? true,
-    featureMemoryRuntime: config.featureMemoryRuntime ?? false,
+    featureMemoryRuntime: config.featureMemoryRuntime ?? true,
     memoryRuntime: {
       contextWindowTokens: config.memoryContextWindowTokens ?? 128_000,
       recallTokenBudget: config.memoryRecallTokenBudget ?? 800,

@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     ...ciResultsReporters('expected'),
     execArgv: vitestExecArgv,
-    setupFiles: ['./scripts/test-proxy-environment.ts'],
+    setupFiles: ['./scripts/test-proxy-environment.ts', './scripts/test-staged-mount-environment.ts'],
     include: [
       'apps/cli/tests/**/*.expected.e2e.ts',
       'packages/*/*/tests/**/*.expected.e2e.ts',

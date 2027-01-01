@@ -6,7 +6,7 @@
  * @module @deepseek-ai/dsh-app-boot
  */
 
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { inspect, parseEnv } from 'node:util'
 import { captureStartupComposition, type StartupCompositionDiagnostic } from './startup-diagnostics.ts'
@@ -35,6 +35,19 @@ export { readPluginMeta, resolvePluginResource } from './package-meta.ts'
 export { generateConfigSchema, type ConfigSchemaDump, type NativeConfigSchema } from './config-schema/index.ts'
 export { createConfigProjector, LOADER_EXPRESSION_SCHEMA, type ConfigProjection } from './config-schema/projector.ts'
 export { isNativeConfigSchema } from './config-schema/native.ts'
+export {
+  classifyStagedMountTier, createStagedMountPlan, DEFAULT_AUXILIARY_ENTRY_IDS, DEFAULT_AUXILIARY_PACKAGE_NAMES,
+  DEFAULT_MAIN_ENTRY_IDS, DEFAULT_STAGED_MOUNT_DELAYS, getStagedPluginMount, resolveStagedMountOptions,
+  STAGED_EXPERIMENTAL_PACKAGE_NAMES,
+} from './staged-mount.ts'
+export type {
+  ResolvedStagedMountOptions, StagedMountDelays, StagedMountOptions, StagedMountPlan, StagedMountStatus, StagedMountTier,
+  StagedPluginMount,
+} from './staged-mount.ts'
+import {
+  applyStagedGatesToRecomposition, prepareStagedMount, registerStagedMountStarter, resolveStagedMountOptions, startStagedPluginMount,
+  type StagedMountOptions,
+} from './staged-mount.ts'
 
 export {
   readProfilePlugins, reconcileProfilePlugins, writeProfileBundles,
@@ -400,7 +413,17 @@ async function recompose(
     }
     // The recomposition judges the rows the launch judged, resolved from the file this Include read.
     const parentURL = new URL('.', new URL(includeConfig.path, entry.parent.tree.ctx.baseUrl)).href
-    const prepared = prepareProfilePatches(ctx, patches, parentURL, binName)
+    const rawPrepared = prepareProfilePatches(ctx, patches, parentURL, binName)
+    // Keep still-pending staged tiers gated across the reload and record the new
+    // base patches so later tier releases do not overwrite external edits.
+    let fileRows: Parameters<typeof applyEntryPatches>[0] = []
+    try {
+      const parsed = parseEntryYaml(readFileSync(fileURLToPath(new URL(includeConfig.path, entry.parent.tree.ctx.baseUrl)), 'utf8'))
+      if (Array.isArray(parsed)) fileRows = parsed as Parameters<typeof applyEntryPatches>[0]
+    } catch {
+      // Staged gates only target row ids, which still match without file rows.
+    }
+    const prepared = applyStagedGatesToRecomposition(ctx, fileRows, rawPrepared)
     applying = true
     const retried = [...new Set([...running, ...withResolution ? [...ctx.loader.entries()].filter(importFailed) : []])]
     // Group.update replaces its data array and attempts every row it still lists, including failed imports.
@@ -755,6 +778,7 @@ function groupedDump(
  * @param bareModuleBaseUrl - optional installed-host base for bare package
  * names; relative names continue to resolve beside the configuration file.
  * @param binName - diagnostic prefix for a profile plugin denied by compatibility policy; defaults to `dsh`.
+ * @param stagedMount - staged 5-tier plugin mounting options; omit for immediate full-tree mounting.
  * @returns the created root Include entry, or `undefined` when a surface
  * disposed the whole tree (taking the Loader service with it) while the
  * entry creation was in flight.
@@ -765,6 +789,7 @@ export async function mountRootInclude(
   patches: readonly PatchOptions[] = [],
   bareModuleBaseUrl?: string,
   binName = 'dsh',
+  stagedMount?: StagedMountOptions | boolean,
 ): Promise<Entry | undefined> {
   ctx.loader.builtins.include = bareModuleBaseUrl === undefined
     ? Include
@@ -791,9 +816,19 @@ export async function mountRootInclude(
   // The launcher's own copy is prepared here: compatibility decisions must be made before the root
   // Include imports anything, and they change no profile patch layer, manifest, or bundle list.
   const prepared = prepareProfilePatches(ctx, [...patches], pathToFileURL(dirname(absoluteConfigPath)).href + '/', binName)
+  const stagedEnabled = stagedMount === true || typeof stagedMount === 'object'
+  let stagedPlan: ReturnType<typeof prepareStagedMount> | undefined
+  let includePatches: PatchOptions[] | undefined = prepared.length > 0 ? prepared : undefined
+  if (stagedEnabled) {
+    const stagedOptions = resolveStagedMountOptions(typeof stagedMount === 'object' ? stagedMount : {})
+    const parsed = parseEntryYaml(readFileSync(absoluteConfigPath, 'utf8'))
+    const fileRows = Array.isArray(parsed) ? (parsed as Parameters<typeof applyEntryPatches>[0]) : []
+    stagedPlan = prepareStagedMount(ctx, fileRows, prepared, stagedOptions)
+    includePatches = stagedPlan.initialPatches
+  }
   const includeConfig: Include.Config = {
     path: pathToFileURL(absoluteConfigPath).href,
-    ...prepared.length > 0 ? { patches: prepared } : {},
+    ...includePatches !== undefined ? { patches: includePatches } : {},
   }
   const rootInclude: EntryOptions = {
     id: 'include',
@@ -805,6 +840,10 @@ export async function mountRootInclude(
   if (loader === undefined) return undefined
   const entry = loader.resolve(includeId)
   bootstrapIncludes.set(ctx, entry)
+  if (stagedPlan !== undefined) {
+    const binding = stagedPlan.bind(entry)
+    registerStagedMountStarter(ctx, binding)
+  }
   return entry
 }
 
@@ -1345,6 +1384,8 @@ export async function auditStartupEntries(
  * @param bareModuleBaseUrl - optional installed-host base for bare package
  * names; use it when the host, rather than the configuration project, owns the
  * complete plugin set.
+ * @param stagedMount - staged 5-tier plugin mounting options (`stagedMount: false` mounts all rows
+ * immediately; default is staged unless `DSH_STAGED_MOUNT=0`).
  * @returns the root context after the initial startup audit, or as soon as a
  * surface disposed the tree while startup was still in flight.
  * @throws {@link StartupError} for an inactive required entry, including all inactive plugins in its message;
@@ -1359,7 +1400,14 @@ export async function boot(
   patches?: PatchOptions[],
   prepare?: (ctx: Context) => Promise<void> | void,
   bareModuleBaseUrl?: string,
+  stagedMount?: StagedMountOptions | boolean,
 ): Promise<Context> {
+  // Staged mounting is the default boot policy: main plugins mount immediately (0s),
+  // built-in 5s, experimental 15s, third-party 30s, auxiliary modules & plugins 100s.
+  // `DSH_STAGED_MOUNT=0` (or `'false'`) opts out for diagnostics and legacy tests.
+  const envStaged = process.env['DSH_STAGED_MOUNT']
+  let effectiveStaged: StagedMountOptions | boolean = stagedMount ?? true
+  if (stagedMount === undefined && (envStaged === '0' || envStaged === 'false')) effectiveStaged = false
   const ctx = new Context()
   const startupLogs: StartupLogRecord[] = []
   // The collector must outlive root disposal to retain asynchronous cleanup errors.
@@ -1381,7 +1429,7 @@ export async function boot(
     await ctx.plugin(Loader)
     await prepare?.(ctx)
     stage = 'plugin tree failed to load'
-    await mountRootInclude(ctx, absoluteConfigPath, patches, bareModuleBaseUrl, binName)
+    await mountRootInclude(ctx, absoluteConfigPath, patches, bareModuleBaseUrl, binName, effectiveStaged)
     // A surface can finish and dispose the whole tree while startup is still
     // in flight, before the last entry settles. The Loader service goes with
     // it, and the activation audit describes a live tree — reading `ctx.loader`
@@ -1390,6 +1438,7 @@ export async function boot(
     await ctx.get('loader')?.await()
     if (ctx.get('loader') === undefined) return ctx
     await auditStartupEntries(ctx, binName)
+    startStagedPluginMount(ctx)
     return ctx
   } catch (cause) {
     if (cause instanceof StartupError) {

@@ -55,7 +55,7 @@ export default defineConfig({
   test: {
     ...ciResultsReporters('snapshot'),
     execArgv: vitestExecArgv,
-    setupFiles: ['./scripts/test-proxy-environment.ts'],
+    setupFiles: ['./scripts/test-proxy-environment.ts', './scripts/test-staged-mount-environment.ts'],
     include: [
       'scripts/session-snapshot-corpus.corpus.ts',
       // The assembled Web snapshot executes generated client bundles; source
