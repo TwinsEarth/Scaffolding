@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-integration-seams",
   "description": "External component integration seams (P2-3): network seam for W2M and IM2A with fail-closed target allowlists, execution seam for LayerFS workspaces on ExecutionBroker, and verification seam for Rattle promotion proof gates",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "publishConfig": {
     "access": "public"
   },

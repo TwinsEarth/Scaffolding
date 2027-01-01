@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-extension-trust",
   "description": "Extension trust and compatibility governance (P2-2): unified capability manifest, ed25519 signatures and allowlists, upstream DSH rc contract tests, canary rollout and one-click rollback",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "publishConfig": {
     "access": "public"
   },

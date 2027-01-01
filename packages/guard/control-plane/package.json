@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-control-plane",
   "description": "Control plane convergence and unified trace (P2-3): single authoritative owner per schedule/approval/sandbox/memory domain, delegation-chain and runtime audit, 7-domain trace with W3C context and secret redaction",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "publishConfig": {
     "access": "public"
   },

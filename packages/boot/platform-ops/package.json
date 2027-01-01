@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-platform-ops",
   "description": "Platform operations (P2-4): macOS and Linux release preflight and update channel policy (no Windows Beta), codesign/notarization and AppImage integrity verification, crash and performance observability budgets, and auditable release automation",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "publishConfig": {
     "access": "public"
   },

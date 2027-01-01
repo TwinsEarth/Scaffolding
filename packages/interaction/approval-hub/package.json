@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-approval-hub",
   "description": "Unified approval hub (v3.4.8 Beta P1-6): one durable pending record, cross-channel decisions, one-time scoped grants, expiry, and audit replay",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "publishConfig": { "access": "public" },
   "repository": { "type": "git", "url": "git+https://github.com/deepseek-ai/deepseek-harness.git", "directory": "packages/interaction/approval-hub" },
   "type": "module",

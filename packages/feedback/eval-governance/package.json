@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-eval-governance",
   "description": "Evaluation governance and feedback-to-gate closure (P2-3): feedback labels strictly isolated from model input, golden task suite, red-team replay, release gates and outcome-eval integration",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "publishConfig": {
     "access": "public"
   },
