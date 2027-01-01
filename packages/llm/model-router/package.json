@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-model-router",
   "description": "Model router 2.0 (v3.4.8 Beta P1-3): explicit-route priority, capability/cost/latency routing, failure fallback and circuit breaker, decision events, and all-session cost ledger",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "publishConfig": { "access": "public" },
   "repository": { "type": "git", "url": "git+https://github.com/deepseek-ai/deepseek-harness.git", "directory": "packages/llm/model-router" },
   "type": "module",

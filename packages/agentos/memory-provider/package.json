@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-memory-provider",
   "description": "External memory provider federation (P2-1): MemoryProvider seam (recall/remember/forget/explain), built-in AgentOS memory provider, MCP and native Mem0/RetainDB/Supermemory adapters, tenant isolation, residency, retention and conflict resolution",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-skill-learning",
   "description": "Skill distillation and lifecycle (v3.4.8 Beta P1-5): extract SKILL.md candidates from successful sessions, static checks and sandbox evaluation, human-approved publish, versioning, gray rollout, usage stats, duplicate merging, deprecation, and rollback",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "publishConfig": { "access": "public" },
   "repository": { "type": "git", "url": "git+https://github.com/deepseek-ai/deepseek-harness.git", "directory": "packages/skill/skill-learning" },
   "type": "module",
