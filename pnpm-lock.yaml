@@ -17447,6 +17447,9 @@ importers:
       '@deepseek-ai/dsh-context-firewall':
         specifier: workspace:*
         version: link:../../guard/context-firewall
+      '@deepseek-ai/dsh-model-router':
+        specifier: workspace:*
+        version: link:../../llm/model-router
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery

@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { detectPrivilegeEscalation, scanUntrustedContent } from '@deepseek-ai/dsh-context-firewall'
+import type {} from '@deepseek-ai/dsh-model-router'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 
 /**

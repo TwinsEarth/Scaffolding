@@ -7,6 +7,7 @@
     { "path": "../../../vendor/cordis" },
     { "path": "../../../vendor/schemastery" },
     { "path": "../../core/session" },
-    { "path": "../../guard/context-firewall" }
+    { "path": "../../guard/context-firewall" },
+    { "path": "../../llm/model-router" }
   ]
 }
