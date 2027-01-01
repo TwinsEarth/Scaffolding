@@ -25,6 +25,8 @@ function withLayerFsBins<T>(run: (binDir: string) => T): T {
   try {
     writeFileSync(join(binDir, 'layerfs'), 'layerfs')
     writeFileSync(join(binDir, 'layerfs-daemon'), 'layerfs-daemon')
+    writeFileSync(join(binDir, 'layerfs-sandbox-helper'), 'layerfs-sandbox-helper')
+    writeFileSync(join(binDir, 'sandbox-image.tar'), 'sandbox-image.tar')
     return run(binDir)
   } finally {
     rmSync(binDir, { recursive: true, force: true })
@@ -42,9 +44,44 @@ describe('installer preparation preserves application dependencies', () => {
       expect(config.extraResources).not.toContainEqual(expect.objectContaining({ to: 'dsh' }))
       expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'layerfs/layerfs', from: join(binDir, 'layerfs') }))
       expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'layerfs/layerfs-daemon', from: join(binDir, 'layerfs-daemon') }))
+      for (const name of ['layerfs', 'layerfs-daemon', 'layerfs-sandbox-helper', 'sandbox-image.tar']) {
+        expect(config.extraResources).toContainEqual(expect.objectContaining({ to: `bundle/linux-x86_64/${name}` }))
+      }
+      expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'bundle/linux-x86_64/layerfs-sandbox-helper', from: join(binDir, 'layerfs-sandbox-helper') }))
       expect(config.directories.output).toContain('linux-x64')
       expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
     })
+  })
+
+  it('honors SCAFFOLD_LAYERFS_BUNDLE_DIR for Linux sandbox sidecars and fails closed when sidecars are missing', async () => {
+    const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+    const { mkdtempSync: mkd, writeFileSync: wf, rmSync: rm } = await import('node:fs')
+    const bundleDir = mkd(join(tmpdir(), 'dsh-layerfs-bundle-'))
+    try {
+      wf(join(bundleDir, 'layerfs-sandbox-helper'), 'helper')
+      wf(join(bundleDir, 'sandbox-image.tar'), 'image')
+      withLayerFsBins((binDir) => {
+        const config = createElectronBuilderConfig({
+          DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
+          DSH_DESKTOP_UNSIGNED: '1',
+          SCAFFOLD_LAYERFS_BIN_DIR: binDir,
+          SCAFFOLD_LAYERFS_BUNDLE_DIR: bundleDir,
+        }, 'linux', 'x64')
+        expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'bundle/linux-x86_64/layerfs', from: join(binDir, 'layerfs') }))
+        expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'bundle/linux-x86_64/layerfs-sandbox-helper', from: join(bundleDir, 'layerfs-sandbox-helper') }))
+        expect(config.extraResources).toContainEqual(expect.objectContaining({ to: 'bundle/linux-x86_64/sandbox-image.tar', from: join(bundleDir, 'sandbox-image.tar') }))
+
+        rm(join(bundleDir, 'sandbox-image.tar'))
+        expect(() => createElectronBuilderConfig({
+          DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
+          DSH_DESKTOP_UNSIGNED: '1',
+          SCAFFOLD_LAYERFS_BIN_DIR: binDir,
+          SCAFFOLD_LAYERFS_BUNDLE_DIR: bundleDir,
+        }, 'linux', 'x64')).toThrow(/sandbox-image\.tar/u)
+      })
+    } finally {
+      rm(bundleDir, { recursive: true, force: true })
+    }
   })
 
   it.skipIf(process.platform === 'win32').each([0, 1])('passes Linux sandbox fallback flags only for a failed namespace probe (%i)', async (status) => {

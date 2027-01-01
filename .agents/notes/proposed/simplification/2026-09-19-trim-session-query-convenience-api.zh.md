@@ -6,7 +6,7 @@ Status: proposed
 
 ## 问题
 
-[会话 Markdown 导出器](../../../../packages/session-query/session-log-export/src/index.ts)需要 `readSession` 及其 `SessionLogSnapshot` 结果。[`SessionQueryEngine`](../../../../packages/session-query/session-query/src/index.ts) 还有三个方法尚未找到独立的第一方调用方。`readTitle` 委托给 `readTitleSnapshot`，[查询工具](../../../../packages/experimental/tool-session-query/src/workspace-access.ts)使用复数形式的 `readTitleSnapshots`，而 `listEvents` 没有已知的产品调用方。生成的发现条目向插件公开方法，但不会执行这些方法。
+[会话 Markdown 导出器](../../../../packages/session-query/session-log-export/src/index.ts)需要 `readSession` 及其 `SessionLogSnapshot` 结果。[`SessionQueryEngine`](../../../../packages/session-query/session-query/src/index.ts) 还有三个方法尚未找到独立的第一方调用方。`readTitle` 委托给 `readTitleSnapshot`，[查询工具](../../../../packages/session-query/tool-session-query/src/workspace-access.ts)使用复数形式的 `readTitleSnapshots`，而 `listEvents` 没有已知的产品调用方。生成的发现条目向插件公开方法，但不会执行这些方法。
 
 维护这些公开入口需要单独的包装函数、数据副本和测试。已安装的插件仍可能使用它们。
 

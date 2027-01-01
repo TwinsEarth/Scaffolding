@@ -155,6 +155,18 @@ describe('LayerFS CLI helpers', () => {
       LAYERFS_ROOT: '/tmp/root',
       LAYERFS_CALLER: 'agent:s1',
     })
+    expect(buildLayerFsEnvironment({
+      PATH: '/usr/bin',
+      LAYERFS_SANDBOX: 'namespaces',
+      LAYERFS_SANDBOX_HELPER: '/opt/layerfs/layerfs-sandbox-helper',
+      LAYERFS_ROOT: '/tmp/ignored',
+    }, { rootDir: '/tmp/root', caller: 'agent:s2' })).toEqual({
+      PATH: '/usr/bin',
+      LAYERFS_SANDBOX: 'namespaces',
+      LAYERFS_SANDBOX_HELPER: '/opt/layerfs/layerfs-sandbox-helper',
+      LAYERFS_ROOT: '/tmp/root',
+      LAYERFS_CALLER: 'agent:s2',
+    })
   })
 
   it('runs a real executable through runLayerFsCommand with stdin, JSON parsing and failure classification', async () => {

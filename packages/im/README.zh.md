@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## 概述
 
-`im/` 组包含产品化的正式 IM 层。`im-gateway` 在现有 IM 宿主与连接器之上增加最终回复渲染、持久投递、Webhook、单写者锁与审批卡片；`im-bundle` 将这些能力组合为可选产品组合包。
+`im/` 组包含产品化的正式 IM 层。`im-gateway` 在现有 IM 宿主与连接器之上增加最终回复渲染、持久投递、Webhook、单写者锁与审批卡片；`im-bundle` 将这些能力组合为可选产品组合包。宿主与连接器契约见 [IM 子系统](../../docs/subsystems/im.zh.md)。
 
 ## 目录
 

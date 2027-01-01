@@ -1279,6 +1279,66 @@ Types: [FileAttachmentRef](attachment.md) · [ImageAttachmentRef](attachment.md)
 
 Source: [`packages/llm/llm/src/index.ts`](../../packages/llm/llm/src/index.ts)
 
+<a id="ctxmodelrouter--modelrouterservice"></a>
+
+### `ctx.modelRouter` — `ModelRouterService`
+
+ModelRouterService service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * Mark or clear an external health check for one route.
+ * @param route - route parameter.
+ * @param healthy - healthy parameter.
+ */
+setRouteHealth(route: RouteRef, healthy: boolean): void
+
+/**
+ * Whether a route may be called now (not explicitly unhealthy, circuit closed or cooled down).
+ * @param route - route parameter.
+ * @returns The method result.
+ */
+isHealthy(route: RouteRef): boolean
+
+/**
+ * Choose a route. An explicit provider/model always wins; otherwise candidates are filtered by
+ * capability/context/cost/latency constraints, and auxiliary tasks prefer the cheapest route.
+ * @param request - explicit route, constraints, and optional primary fallback route.
+ * @returns the selected route and its explainable decision.
+ */
+resolveRoute(request: { readonly provider?: string readonly model?: string readonly primary?: RouteRef readonly constraints?: RouteConstraints readonly purpose?: string readonly sessionId?: string readonly auxiliary?: boolean }): { readonly route: RouteRef; readonly decision: RouteDecision }
+
+/**
+ * Select the cheapest eligible route for auxiliary work (compaction, titles, memory extraction).
+ * @param purpose - purpose parameter.
+ * @param primary - primary parameter.
+ * @param constraints - constraints parameter.
+ * @returns The method result.
+ */
+selectAuxiliary(purpose: string, primary?: RouteRef, constraints: RouteConstraints = {}): RouteRef
+
+/**
+ * Every recorded route decision, oldest first.
+ * @returns The method result.
+ */
+decisions(): readonly RouteDecision[]
+
+/**
+ * Cost ledger entries, optionally filtered by session.
+ * @param sessionId - sessionId parameter.
+ * @returns The method result.
+ */
+ledger(sessionId?: string): readonly CostLedgerEntry[]
+
+/**
+ * Aggregate cost/tokens across all sessions.
+ * @returns The method result.
+ */
+costSummary(): { calls: number; sessions: number; costUsd: number; inputTokens: number; outputTokens: number }
+```
+
+Source: [`packages/llm/model-router/src/index.ts`](../../packages/llm/model-router/src/index.ts)
+
 <a id="ctxpiaiproviders--piaiproviders"></a>
 
 ### `ctx.piAiProviders` — `PiAiProviders`
@@ -1412,4 +1472,38 @@ Prepare headers for one pi-ai inference call, excluding model discovery. Listene
 ```
 
 Source: [`packages/llm/llm-pi-ai/src/index.ts`](../../packages/llm/llm-pi-ai/src/index.ts)
+
+<a id="model-router-events"></a>
+
+### `model-router/*` events
+
+<a id="model-routercost--emit"></a>
+
+#### `model-router/cost` — emit
+
+Emitted after every model call's usage is priced; covers every session. @mode emit
+
+```ts cordis-catalog
+/** Emitted after every model call's usage is priced; covers every session. @mode emit
+ * @param entry - The priced cost ledger entry.
+ */
+'model-router/cost'(entry: CostLedgerEntry): void
+```
+
+Source: [`packages/llm/model-router/src/index.ts`](../../packages/llm/model-router/src/index.ts)
+
+<a id="model-routerdecision--emit"></a>
+
+#### `model-router/decision` — emit
+
+Emitted for every route selection, fallback, or circuit-open decision. @mode emit
+
+```ts cordis-catalog
+/** Emitted for every route selection, fallback, or circuit-open decision. @mode emit
+ * @param decision - The recorded routing decision.
+ */
+'model-router/decision'(decision: RouteDecision): void
+```
+
+Source: [`packages/llm/model-router/src/index.ts`](../../packages/llm/model-router/src/index.ts)
 <!-- END GENERATED cordis-surface -->

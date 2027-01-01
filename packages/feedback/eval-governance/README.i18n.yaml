@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/feedback/eval-governance/README.md
+/:
+  en: 76b7e259a7219170
+  zh: b3d04021654510ab
+/deepseek-ai-dsh-eval-governance:
+  en: 1a439b022aeea2c3
+  zh: c691657bf0a9fb38
+/deepseek-ai-dsh-eval-governance/summary:
+  en: 5ff00f237c1fb20b
+  zh: f3ac4f7edf91b1fd
+/deepseek-ai-dsh-eval-governance/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-eval-governance/use-this-package:
+  en: fbb9df816d3b236e
+  zh: 3c2a1a9d87ab5996
+/deepseek-ai-dsh-eval-governance/feedback-isolation-contract:
+  en: 0c222648bb48b791
+  zh: e1be30c37122d476
+/deepseek-ai-dsh-eval-governance/evaluation-suites-and-release-gate:
+  en: a6808edd570b470d
+  zh: 8050cb0222b45b78
+/deepseek-ai-dsh-eval-governance/understand-the-implementation:
+  en: 6ddd94eb64d6d390
+  zh: fd5d5ecfdd3b318a
+/deepseek-ai-dsh-eval-governance/known-limitations-and-deferred-work:
+  en: 6e574d8e69881cb0
+  zh: 1e10a1b77620eb48
+/deepseek-ai-dsh-eval-governance/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

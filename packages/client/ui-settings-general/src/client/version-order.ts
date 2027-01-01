@@ -9,7 +9,11 @@ export interface VersionParts {
 
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u
 
-/** Parse `X.Y.Z` and prerelease tags such as `X.Y.Z-beta`. */
+/**
+ * Parse `X.Y.Z` and prerelease tags such as `X.Y.Z-beta`.
+ * @param version - Version to compare.
+ * @returns The result, or undefined when none applies.
+ */
 export function versionParts(version: string): VersionParts | undefined {
   const match = VERSION.exec(version.trim())
   if (match === null) return undefined
@@ -23,7 +27,12 @@ export function versionParts(version: string): VersionParts | undefined {
   }
 }
 
-/** @returns Positive when `left` is newer than `right`, zero when equal, negative when older. */
+/**
+ * Compare version strings.
+ * @returns Positive when `left` is newer than `right`, zero when equal, negative when older.
+ * @param left - Left-hand operand.
+ * @param right - Right-hand operand.
+ */
 export function compareVersionStrings(left: string, right: string): number {
   const a = versionParts(left)
   const b = versionParts(right)
@@ -47,7 +56,12 @@ export function compareVersionStrings(left: string, right: string): number {
   return a.prerelease.length - b.prerelease.length
 }
 
-/** Whether two versions share the same `major.minor.patch` release line (3.3.3 and 3.3.3-beta). */
+/**
+ * Whether two versions share the same `major.minor.patch` release line (3.3.3 and 3.3.3-beta).
+ * @param left - Left-hand operand.
+ * @param right - Right-hand operand.
+ * @returns True when the condition holds.
+ */
 export function sameReleaseLine(left: string, right: string): boolean {
   const a = versionParts(left)
   const b = versionParts(right)

@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/guard/control-plane/README.md
+/:
+  en: 609540e31f11afbe
+  zh: 92579f10069dfffa
+/deepseek-ai-dsh-control-plane:
+  en: 3754118cd92ed14d
+  zh: 13cfc0aad41c8ba4
+/deepseek-ai-dsh-control-plane/summary:
+  en: 2731289361979f0c
+  zh: 8131b117965eee92
+/deepseek-ai-dsh-control-plane/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-control-plane/use-this-package:
+  en: 1b368d34eb1792d7
+  zh: 29679bdc12e97e38
+/deepseek-ai-dsh-control-plane/ownership-invariants:
+  en: bb288ce4d6f3fbdd
+  zh: 47d49b40956cb5c5
+/deepseek-ai-dsh-control-plane/trace-specification-and-redaction:
+  en: 70819cd806d88ac3
+  zh: ff318963ff70b0bf
+/deepseek-ai-dsh-control-plane/understand-the-implementation:
+  en: bd36e03e244dc4c7
+  zh: 74a4edfee79472d2
+/deepseek-ai-dsh-control-plane/known-limitations-and-deferred-work:
+  en: 71b0030cc56ff696
+  zh: 314f3390ec7022b7
+/deepseek-ai-dsh-control-plane/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

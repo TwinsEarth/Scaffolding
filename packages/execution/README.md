@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The `execution/` group contains the execution environment abstraction. `execution-broker` describes backend capabilities and provides a single prepare/exec/snapshot/restore/promote lifecycle over local processes, SSH, and AgentOS sandboxes, including checkpoint and promotion gates.
+The `execution/` group contains the execution environment abstraction. `execution-broker` describes backend capabilities and provides a single prepare/exec/snapshot/restore/promote lifecycle over local processes, SSH, and AgentOS sandboxes, including checkpoint and promotion gates. See the [sandbox subsystem](../../docs/subsystems/sandbox.md) and [exec-host subsystem](../../docs/subsystems/exec-host.md) for the underlying confinement and host contracts.
 
 ## Table of Contents
 

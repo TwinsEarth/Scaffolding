@@ -177,6 +177,68 @@ type DomainChanged = DomainChangedPut | DomainChangedDeleted
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxmemoryfederation--memoryfederationservice"></a>
+
+### `ctx.memoryFederation` — `MemoryFederationService`
+
+Memory federation service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * Register one provider behind the MemoryProvider seam.
+ * @param provider - provider implementation with a unique descriptor id.
+ * @returns A disposer that removes this registration.
+ */
+register(provider: MemoryProvider): () => void
+
+/**
+ * Remove one provider registration by id.
+ * @param id - provider id.
+ * @returns True when a provider was removed.
+ */
+unregister(id: string): boolean
+
+/**
+ * Describe every registered provider in registration order.
+ * @returns Provider descriptors.
+ */
+providers(): MemoryProviderDescriptor[]
+
+/**
+ * Federated recall: query every eligible provider, drop expired or over-age items,
+ * deduplicate identical content, resolve fact-key conflicts and merge sources.
+ * @param request - tenant-scoped recall request.
+ * @returns Federated items with conflicts and skip diagnostics.
+ */
+async recall(request: MemoryFederationRecallRequest): Promise<MemoryFederationRecallResult>
+
+/**
+ * Federated remember: route the write to the requested or default provider after
+ * capability and residency checks.
+ * @param request - tenant-scoped remember request.
+ * @returns Write decision reported by the target provider.
+ */
+async remember(request: MemoryFederationRememberRequest): Promise<MemoryFederationRememberResult>
+
+/**
+ * Federated forget: ask one named provider or every eligible provider to forget
+ * explicit ids (or ids resolved from a query by each provider).
+ * @param request - tenant-scoped forget request.
+ * @returns Forgotten ids per provider and skip diagnostics.
+ */
+async forget(request: MemoryFederationForgetRequest): Promise<MemoryFederationForgetResult>
+
+/**
+ * Explain one memory by id through the federation registry, respecting
+ * tenant, residency and visibility policy.
+ * @param request - tenant-scoped explain request.
+ * @returns Explanation with provider residency, retention and provenance.
+ */
+async explain(request: MemoryFederationExplainRequest): Promise<MemoryFederationExplanation>
+```
+
+Source: [`packages/agentos/memory-provider/src/federation.ts`](../../packages/agentos/memory-provider/src/federation.ts)
+
 <a id="ctxstorage--storage"></a>
 
 ### `ctx.storage` — `Storage`

@@ -77,13 +77,34 @@ it('splits releases by update channel: 正式版 lists stable, 开发版 lists B
   expect(channelReleases(all, 'nightly').map(item => item.version)).toEqual(['3.3.3-beta', '3.3.2-beta', '3.2.7', '3.2.5'])
 })
 
+function namedAsset(version: string, name: string) {
+  return {
+    name,
+    size: 123,
+    digest: `sha256:${'a'.repeat(64)}`,
+    browser_download_url: `https://github.com/TwinsEarth/Scaffolding/releases/download/v${version}/${name}`,
+  }
+}
+
+function hostAsset(version: string, beta = false) {
+  if (process.platform === 'linux') return namedAsset(version, `TwinsEarth-Harness-${version}-linux-x86_64.AppImage`)
+  if (process.platform === 'win32') return namedAsset(version, `TwinsEarth-Harness-${version}-win-x64-unsigned.exe`)
+  return macAsset(version, beta ? 'beta-macOS-arm64' : 'mac-arm64')
+}
+
+const hostFeed = [
+  release('v3.2.5', [hostAsset('3.2.5')]),
+  release('v3.2.7', [hostAsset('3.2.7')]),
+  release('v3.3.2-beta', [hostAsset('3.3.2', true)], { prerelease: true }),
+  release('v3.3.3-beta', [hostAsset('3.3.3', true)], { prerelease: true }),
+]
+
 it('returns channel-scoped snapshots with the selected channel recorded', async () => {
-  electronMock.net.fetch.mockResolvedValue(response(feed))
+  electronMock.net.fetch.mockResolvedValue(response(hostFeed))
   const { listClientUpdates } = await loadModule()
   const develop = await listClientUpdates('develop')
   expect(develop.channel).toBe('develop')
-  expect(develop.latest?.version).toBe('3.3.3-beta')
-  expect(develop.releases.map(item => item.version)).toEqual(['3.3.3-beta', '3.3.2-beta'])
+  expect(develop.releases.map(item => item.version)).toEqual(process.platform === 'win32' ? [] : ['3.3.3-beta', '3.3.2-beta'])
   const stable = await listClientUpdates('stable')
   expect(stable.channel).toBe('stable')
   expect(stable.latest?.version).toBe('3.2.7')
@@ -93,7 +114,7 @@ it('returns channel-scoped snapshots with the selected channel recorded', async 
 it('retries transient GitHub API failures before reporting an error', async () => {
   vi.useFakeTimers()
   const failing = vi.fn().mockRejectedValue(new Error('TLS reset'))
-  electronMock.net.fetch.mockImplementationOnce(failing).mockImplementationOnce(failing).mockResolvedValueOnce(response(feed))
+  electronMock.net.fetch.mockImplementationOnce(failing).mockImplementationOnce(failing).mockResolvedValueOnce(response(hostFeed))
   const { listClientUpdates } = await loadModule()
   const pending = listClientUpdates('stable')
   await vi.advanceTimersByTimeAsync(2_000)
@@ -104,7 +125,7 @@ it('retries transient GitHub API failures before reporting an error', async () =
 
 it('falls back to the last cached list when GitHub stays unreachable', async () => {
   vi.useFakeTimers()
-  electronMock.net.fetch.mockResolvedValueOnce(response(feed))
+  electronMock.net.fetch.mockResolvedValueOnce(response(hostFeed))
   const { listClientUpdates } = await loadModule()
   const first = await listClientUpdates('stable')
   await vi.advanceTimersByTimeAsync(6 * 60 * 1000)
@@ -117,10 +138,48 @@ it('falls back to the last cached list when GitHub stays unreachable', async () 
 })
 
 it('rejects a Beta download request on the 正式版 channel and keeps Beta downloads on 开发版', async () => {
-  electronMock.net.fetch.mockResolvedValue(response(feed))
+  electronMock.net.fetch.mockResolvedValue(response(hostFeed))
   const { downloadClientUpdate, listClientUpdates } = await loadModule()
   await expect(downloadClientUpdate('3.3.3-beta', () => {}, 'stable')).rejects.toThrow(/no longer listed|prerelease/u)
   const develop = await listClientUpdates('develop')
-  expect(develop.releases.some(item => item.version === '3.3.3-beta')).toBe(true)
-  expect(develop.releases.some(item => item.prerelease)).toBe(true)
+  if (process.platform === 'win32') {
+    expect(develop.releases.some(item => item.prerelease)).toBe(false)
+  } else {
+    expect(develop.releases.some(item => item.version === '3.3.3-beta')).toBe(true)
+    expect(develop.releases.some(item => item.prerelease)).toBe(true)
+  }
+})
+
+it('selects Linux AppImage and signed or unsigned macOS DMG assets and maps Linux platform key', async () => {
+  const { parseReleases, resolveUpdatePlatformKey } = await loadModule()
+  const assets = [
+    namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-linux-x86_64-unsigned.AppImage'),
+    namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-linux-x86_64.AppImage'),
+    namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-macOS-arm64.dmg'),
+    namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-mac-arm64.dmg'),
+    namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-mac-arm64-unsigned.dmg'),
+  ]
+  const linux = parseReleases([release('v3.5.0', assets)], 'linux', 'x64')
+  expect(linux[0]?.asset.name).toBe('TwinsEarth-Harness-3.5.0-linux-x86_64-unsigned.AppImage')
+  expect(parseReleases([release('v3.5.0', [namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-linux-x86_64.AppImage')])], 'linux', 'x64'))
+    .toHaveLength(1)
+  expect(parseReleases([release('v3.5.0', [namedAsset('3.5.0', 'TwinsEarth-Harness-3.5.0-linux-x86_64.AppImage')])], 'linux', 'arm64')).toHaveLength(0)
+  const mac = parseReleases([release('v3.5.0', assets)], 'darwin', 'arm64')
+  expect(mac[0]?.asset.name).toMatch(/\.dmg$/u)
+  expect(resolveUpdatePlatformKey('linux', 'x64')).toBe('linux-x64')
+  expect(resolveUpdatePlatformKey('darwin', 'arm64')).toBe('mac-arm64')
+  expect(() => resolveUpdatePlatformKey('linux', 'arm64')).toThrow(/unsupported platform/u)
+})
+
+it('never exposes Windows Beta prereleases in any Windows update channel while keeping Windows stable', async () => {
+  const { channelReleases, parseReleases } = await loadModule()
+  const winFeed = [
+    release('v3.2.7', [namedAsset('3.2.7', 'TwinsEarth-Harness-3.2.7-win-x64-unsigned.exe')]),
+    release('v3.5.0-beta', [namedAsset('3.5.0-beta', 'TwinsEarth-Harness-3.5.0-beta-win-x64-unsigned.exe')], { prerelease: true }),
+  ]
+  const parsed = parseReleases(winFeed, 'win32', 'x64')
+  expect(parsed.map(item => item.version)).toEqual(['3.2.7'])
+  for (const channel of ['stable', 'develop', 'nightly'] as const) {
+    expect(channelReleases(parsed, channel).every(item => !item.prerelease)).toBe(true)
+  }
 })

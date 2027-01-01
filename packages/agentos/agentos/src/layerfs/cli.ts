@@ -12,7 +12,7 @@ import { isRecord } from '@deepseek-ai/dsh-agentos-core'
 import type { LayerFsBinary, LayerFsResult, LayerFsRunner, LayerFsRunnerInput } from './types.ts'
 
 /** Environment variables forwarded to the LayerFS child process (everything else is dropped). */
-const FORWARDED_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL'] as const
+const FORWARDED_ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'LAYERFS_SANDBOX', 'LAYERFS_SANDBOX_HELPER'] as const
 
 /** Relative path of the development binary inside a Scaffold checkout's sibling `.tools` directory. */
 const DEV_BINARY_SEGMENTS = ['.tools', 'layerfs', 'target', 'release', 'layerfs'] as const

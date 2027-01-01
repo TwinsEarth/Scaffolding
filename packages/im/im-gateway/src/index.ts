@@ -12,6 +12,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { mkdirSync, openSync, closeSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { h } from '@deepseek-ai/cordis-plugin-im-core'
@@ -22,12 +23,21 @@ import type {
 } from '@deepseek-ai/dsh-im'
 import type { ApprovalHubRecord } from '@deepseek-ai/dsh-approval-hub'
 
+/**
+ * Renderer id of the default final-reply delivery renderer.
+ */
 export const FINAL_REPLY_RENDERER_ID = 'final-reply'
 
 /** Recommended channel rollout order. Feishu/Lark/QQ first; remaining channels follow. */
 export const CHANNEL_PRIORITY = ['feishu', 'lark', 'qq', 'wecom', 'dingtalk', 'slack', 'discord', 'email'] as const
+/**
+ * Supported IM channel families, in rollout order.
+ */
 export type ImGatewayChannel = (typeof CHANNEL_PRIORITY)[number]
 
+/**
+ * Configuration for the IM gateway service.
+ */
 export interface ImGatewayConfig {
   /** Master switch; when false no renderer/policy/outbox flushing is active (default true). */
   enabled?: boolean
@@ -45,6 +55,9 @@ export interface ImGatewayConfig {
   defaultFinalReply?: boolean
 }
 
+/**
+ * Durable outbox record for one pending delivery.
+ */
 export interface GatewayOutboxRecord {
   readonly id: string
   readonly idempotencyKey: string
@@ -64,6 +77,9 @@ export interface GatewayOutboxRecord {
   readonly lastError?: string
 }
 
+/**
+ * Delivery request handed to a channel transport.
+ */
 export interface GatewayDeliveryRequest {
   readonly chatKey: string
   readonly botId?: string
@@ -76,17 +92,26 @@ export interface GatewayDeliveryRequest {
   readonly card?: unknown
 }
 
+/**
+ * Transport seam that delivers a message to an IM channel.
+ */
 export interface GatewayDeliveryTransport {
   readonly id: string
   send(request: GatewayDeliveryRequest): Promise<{ readonly ok: boolean; readonly receiptId?: string; readonly error?: string }>
 }
 
+/**
+ * Inbound webhook request to verify and deduplicate.
+ */
 export interface GatewayWebhookRequest {
   readonly headers?: Readonly<Record<string, string | string[] | undefined>>
   readonly body?: unknown
   readonly rawBody?: string
 }
 
+/**
+ * Result of accepting an inbound webhook.
+ */
 export interface GatewayWebhookResult {
   readonly accepted: boolean
   readonly duplicate: boolean
@@ -96,6 +121,9 @@ export interface GatewayWebhookResult {
   readonly response?: unknown
 }
 
+/**
+ * In-chat approval action carried by an IM card callback.
+ */
 export interface GatewayApprovalAction {
   readonly approvalId: string
   readonly decision: 'approve' | 'reject'
@@ -121,9 +149,11 @@ interface GatewayState {
   approvalMessages: Record<string, { chatKey: string; botId: string; messageId?: string }>
 }
 
-export class ImGatewayError extends Error {
-  readonly code: string
-  constructor(code: string, message: string) { super(message); this.name = 'ImGatewayError'; this.code = code }
+/**
+ * Error raised for IM gateway transport, lock, or webhook failures.
+ */
+export class ImGatewayError extends HarnessError {
+  constructor(code: string, message: string) { super(message, code); this.name = 'ImGatewayError' }
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -167,9 +197,21 @@ export class ImGatewayService extends Service {
     defaultFinalReply: z.boolean().default(true),
   })
 
+  /**
+   * Directory holding the outbox, dedup, and lock state.
+   */
   readonly dataDir: string
+  /**
+   * Whether automatic final-reply delivery is enabled.
+   */
   readonly enabled: boolean
+  /**
+   * Identifier of this process's single-writer owner slot.
+   */
   readonly ownerId: string
+  /**
+   * Single-writer lock lifetime in milliseconds.
+   */
   readonly lockTtlMs: number
   private readonly config: ImGatewayConfig
   private state: GatewayState
@@ -212,15 +254,21 @@ export class ImGatewayService extends Service {
   /** Merge shared webhook idempotency and approval-routing state written by other processes. */
   private refreshSharedState(): void {
     try {
-      const parsed = JSON.parse(readFileSync(this.stateFile(), 'utf8')) as Partial<GatewayState>
-      if (Array.isArray(parsed.seenWebhooks)) {
-        const merged = new Set([...this.state.seenWebhooks, ...parsed.seenWebhooks])
-        this.state.seenWebhooks = [...merged].slice(-20_000)
-      }
-      if (parsed.approvalMessages !== undefined) {
-        this.state.approvalMessages = { ...parsed.approvalMessages, ...this.state.approvalMessages }
-      }
-    } catch { /* first process or not yet written */ }
+      this.mergeSharedState()
+    } catch (_sharedStateUnavailable) {
+      // First process or not yet written; this process keeps its own in-memory state.
+    }
+  }
+
+  private mergeSharedState(): void {
+    const parsed = JSON.parse(readFileSync(this.stateFile(), 'utf8')) as Partial<GatewayState>
+    if (Array.isArray(parsed.seenWebhooks)) {
+      const merged = new Set([...this.state.seenWebhooks, ...parsed.seenWebhooks])
+      this.state.seenWebhooks = [...merged].slice(-20_000)
+    }
+    if (parsed.approvalMessages !== undefined) {
+      this.state.approvalMessages = { ...parsed.approvalMessages, ...this.state.approvalMessages }
+    }
   }
   private emit(type: string, extra: { detail?: string; id?: string } = {}): void {
     this.ctx.emit('im-gateway/event', { at: nowIso(), type, ...extra })
@@ -347,15 +395,22 @@ export class ImGatewayService extends Service {
   private alreadySentExplicitly(sessionId: string, chatKey: string, startedAt: number): boolean {
     if (startedAt <= 0) return false
     try {
-      const im = this.ctx.get('im')
-      if (im === undefined) return false
-      const messages = im.history.after(chatKey as ImChatKey, 0, 200)
-      for (const message of messages) {
-        if (!message.sender.self || message.time < startedAt) continue
-        const owner = im.sender.sessionOf(message.key, chatKey as ImChatKey)
-        if (String(owner) === sessionId) return true
-      }
-    } catch { /* history is best effort */ }
+      return this.explicitSendFound(sessionId, chatKey, startedAt)
+    } catch (_imHistoryUnavailable) {
+      // History is best effort; an unavailable history view falls back to the outbox delivery path.
+    }
+    return false
+  }
+
+  private explicitSendFound(sessionId: string, chatKey: string, startedAt: number): boolean {
+    const im = this.ctx.get('im')
+    if (im === undefined) return false
+    const messages = im.history.after(chatKey as ImChatKey, 0, 200)
+    for (const message of messages) {
+      if (!message.sender.self || message.time < startedAt) continue
+      const owner = im.sender.sessionOf(message.key, chatKey as ImChatKey)
+      if (String(owner) === sessionId) return true
+    }
     return false
   }
 
@@ -525,18 +580,29 @@ export class ImGatewayService extends Service {
       } catch { return false }
     }
     if (tryCreate()) return { acquired: true, owner: this.ownerId, expiresAt: new Date(now + ttlMs).toISOString() }
+    let conflict: { expiresAt: number; owner?: string } | undefined
     try {
-      const current = JSON.parse(readFileSync(path, 'utf8')) as { owner?: string; expiresAt?: number }
-      if (current.expiresAt !== undefined && current.expiresAt > now) {
-        return {
-          acquired: false, owner: this.ownerId, expiresAt: new Date(current.expiresAt).toISOString(),
-          ...(current.owner === undefined ? {} : { heldBy: current.owner }),
-        }
+      conflict = this.activeLockConflict(path, now)
+    } catch (_unreadableLock) {
+      // Corrupt lock files carry no valid lease; the next exclusive create decides ownership safely.
+    }
+    if (conflict !== undefined) {
+      return {
+        acquired: false, owner: this.ownerId, expiresAt: new Date(conflict.expiresAt).toISOString(),
+        ...(conflict.owner === undefined ? {} : { heldBy: conflict.owner }),
       }
-      rmSync(path, { force: true })
-    } catch { /* corrupt/stale lock can be replaced */ }
+    }
     if (tryCreate()) return { acquired: true, owner: this.ownerId, expiresAt: new Date(now + ttlMs).toISOString() }
     return { acquired: false, owner: this.ownerId, expiresAt: new Date(now + ttlMs).toISOString() }
+  }
+
+  private activeLockConflict(path: string, now: number): { expiresAt: number; owner?: string } | undefined {
+    const current = JSON.parse(readFileSync(path, 'utf8')) as { owner?: string; expiresAt?: number }
+    if (current.expiresAt !== undefined && current.expiresAt > now) {
+      return { expiresAt: current.expiresAt, ...(current.owner === undefined ? {} : { owner: current.owner }) }
+    }
+    rmSync(path, { force: true })
+    return undefined
   }
 
   /**
@@ -583,7 +649,12 @@ export class ImGatewayService extends Service {
     return () => { if (this.webhookHandlers.get(channel) === handler) this.webhookHandlers.delete(channel) }
   }
 
-  /** Compute an HMAC-SHA256 webhook signature in the canonical `sha256=<hex>` format. */
+  /**
+   * Compute an HMAC-SHA256 webhook signature in the canonical `sha256=<hex>` format.
+   * @param secret - Shared secret used to verify the request.
+   * @param rawBody - Raw request body.
+   * @returns The resulting string.
+   */
   static signWebhook(secret: string, rawBody: string): string {
     return `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`
   }
@@ -771,7 +842,10 @@ export class ImGatewayService extends Service {
     const result = this.handleApprovalAction({
       approvalId, decision, userId: event.user.id, chatKey: event.chat.key,
     })
-    this.emit('approval-button', { id: approvalId, detail: `${decision}:${result.decided ? 'ok' : result.reason !== undefined ? result.reason : 'failed'}` })
+    let detail = 'failed'
+    if (result.decided) detail = 'ok'
+    else if (result.reason !== undefined) detail = result.reason
+    this.emit('approval-button', { id: approvalId, detail: `${decision}:${detail}` })
   }
 
   private onApprovalDecided(record: ApprovalHubRecord, outcome: string, by: string): void {

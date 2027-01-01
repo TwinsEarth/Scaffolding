@@ -374,7 +374,7 @@ export async function runRattleGate(
       title: 'G0 toolchain & environment',
       status: 'failed',
       summary: message,
-      details: toolchain as unknown as Record<string, unknown>,
+      details: { ...toolchain },
     })
     stages.push({
       id: 'G1_COMPILE',
@@ -435,15 +435,18 @@ export async function runRattleGate(
     && compile.ok
     && compile.status === 'proved'
     && compile.sourceHash === result.bundle.sourceHash
+  let compileSummary: string
+  if (compile === undefined) compileSummary = 'provider did not return compile stage details'
+  else if (compilePassed) {
+    compileSummary = `rattle build (proved) exited 0; sourceHash=${compile.sourceHash}; cacheHit=${String(compile.cacheHit)}`
+  } else {
+    compileSummary = `compile status=${compile.status}; exitCode=${String(compile.exitCode)}; timedOut=${String(compile.timedOut)}`
+  }
   stages.push({
     id: 'G1_COMPILE',
     title: 'G1 proved build',
     status: compilePassed ? 'passed' : 'failed',
-    summary: compile === undefined
-      ? 'provider did not return compile stage details'
-      : compilePassed
-        ? `rattle build (proved) exited 0; sourceHash=${compile.sourceHash}; cacheHit=${String(compile.cacheHit)}`
-        : `compile status=${compile.status}; exitCode=${String(compile.exitCode)}; timedOut=${String(compile.timedOut)}`,
+    summary: compileSummary,
     ...(compile === undefined ? {} : {
       details: {
         ok: compile.ok,
@@ -631,8 +634,18 @@ export function parseRattleGateConfig(raw: unknown, source: string = 'config'): 
       throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_CONFIG, `${source}.${key} must be a non-empty string when set`)
     }
   }
-  const requestValue = { ...request } as unknown as RattleProveRequest
-  delete (requestValue as { signal?: unknown }).signal
+  const requestValue: RattleProveRequest = {
+    contractId: request.contractId,
+    sourcePath: request.sourcePath,
+    ...optionalRequestString(request, 'anttTargetPath', source),
+    ...optionalRequestString(request, 'binaryPath', source),
+    ...optionalRequestStringArray(request, 'compileArgs', source),
+    ...optionalRequestStringArray(request, 'anttArgs', source),
+    ...optionalRequestStringArray(request, 'x86RunArgs', source),
+    ...optionalRequestStringArray(request, 'x86Args', source),
+    ...optionalRequestMode(request, source),
+    ...optionalRequestObligations(request, source),
+  }
   return {
     version: 1,
     rattle,
@@ -640,6 +653,61 @@ export function parseRattleGateConfig(raw: unknown, source: string = 'config'): 
     ...(typeof raw.out === 'string' ? { out: raw.out } : {}),
     ...(typeof raw.outDir === 'string' ? { outDir: raw.outDir } : {}),
   }
+}
+
+function optionalRequestString(request: Record<string, unknown>, key: 'anttTargetPath' | 'binaryPath', source: string): { [P in typeof key]?: string } {
+  const value = request[key]
+  if (value === undefined) return {}
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, `${source}.request.${key} must be a non-empty string when set`)
+  }
+  return { [key]: value }
+}
+
+function optionalRequestStringArray(
+  request: Record<string, unknown>,
+  key: 'compileArgs' | 'anttArgs' | 'x86RunArgs' | 'x86Args',
+  source: string,
+): { [P in typeof key]?: string[] } {
+  const value = request[key]
+  if (value === undefined) return {}
+  if (!Array.isArray(value)) {
+    throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, `${source}.request.${key} must be an array of strings when set`)
+  }
+  const entries: readonly unknown[] = value
+  const items: string[] = []
+  for (const item of entries) {
+    if (typeof item !== 'string') {
+      throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, `${source}.request.${key} must be an array of strings when set`)
+    }
+    items.push(item)
+  }
+  return { [key]: items }
+}
+
+function optionalRequestMode(request: Record<string, unknown>, source: string): { mode?: 'proved' | 'unproved' } {
+  const value = request['mode']
+  if (value === undefined) return {}
+  if (value !== 'proved' && value !== 'unproved') {
+    throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, `${source}.request.mode must be "proved" or "unproved" when set`)
+  }
+  return { mode: value }
+}
+
+function optionalRequestObligations(request: Record<string, unknown>, source: string): { obligations?: RattleObligationInput[] } {
+  const value = request['obligations']
+  if (value === undefined) return {}
+  if (!Array.isArray(value)) {
+    throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, `${source}.request.obligations must be an array when set`)
+  }
+  const obligations: RattleObligationInput[] = []
+  for (const item of value) {
+    if (!isPlainObject(item) || typeof item['id'] !== 'string' || typeof item['statement'] !== 'string') {
+      throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, `${source}.request.obligations entries must carry string id and statement`)
+    }
+    obligations.push({ id: item['id'], statement: item['statement'] })
+  }
+  return { obligations }
 }
 
 /**

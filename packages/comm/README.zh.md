@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## 概述
 
-`comm/` 组包含在 DeepSeek Harness 之上新增的 Scaffold 主通讯层，提供树内 Agent 消息路由、带权限控制的外部 SDK 网关、可校验的防篡改审计，以及带晋升控制的 Rattle 证明门禁。
+`comm/` 组包含在 DeepSeek Harness 之上新增的 Scaffold 主通讯层，提供树内 Agent 消息路由、带权限控制的外部 SDK 网关、可校验的防篡改审计，以及带晋升控制的 Rattle 证明门禁。共享契约见 [comm 子系统](../../docs/subsystems/comm.zh.md)。
 
 ## 目录
 

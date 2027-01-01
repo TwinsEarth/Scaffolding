@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/boot/platform-ops/README.md
+/:
+  en: 9738a55d1a7336d6
+  zh: 88f2b787df10d074
+/deepseek-ai-dsh-platform-ops:
+  en: 6a60bb633cdb3853
+  zh: 2acfa61fef24b89c
+/deepseek-ai-dsh-platform-ops/summary:
+  en: 4928ce75b7cf0c5a
+  zh: 9834c161299cc70a
+/deepseek-ai-dsh-platform-ops/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-platform-ops/use-this-package:
+  en: 3a97c9733e1f3444
+  zh: bb19c034a32d7ae8
+/deepseek-ai-dsh-platform-ops/signing-update-channels-and-release-gates:
+  en: 36cd108c921ed59f
+  zh: 693a3a2c237a59e5
+/deepseek-ai-dsh-platform-ops/understand-the-implementation:
+  en: 058999c6e7111ec5
+  zh: da1b4c50211d220d
+/deepseek-ai-dsh-platform-ops/known-limitations-and-deferred-work:
+  en: e4a21fe4d787b1f7
+  zh: 6c5bdc371b57f0a0
+/deepseek-ai-dsh-platform-ops/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

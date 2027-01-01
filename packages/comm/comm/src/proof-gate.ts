@@ -88,7 +88,11 @@ export interface ProofGateResult {
   bundleHash?: string
 }
 
-/** Canonical SHA-256 hash of a JSON-safe proof bundle. */
+/**
+ * Canonical SHA-256 hash of a JSON-safe proof bundle.
+ * @param bundle - Bundle to inspect.
+ * @returns The resulting string.
+ */
 export function hashProofBundle(bundle: unknown): string {
   return sha256Hex(canonicalJson(bundle))
 }
@@ -217,6 +221,7 @@ export function evaluateProofGate(bundle: unknown, policy: ProofGatePolicy = {})
  * Build the compact proof reference carried on a comm envelope.
  * @param bundle - proof bundle whose canonical hash is referenced.
  * @param gate - whether the proof gate already passed.
+ * @returns The resulting value.
  */
 export function createProofRef(bundle: RattleProofBundle, gate: 'passed' | 'not-required' = 'passed'): CommProofRef {
   return {

@@ -225,3 +225,83 @@ describe('schedule run center: missed compensation, concurrency, snapshots, adap
     expect(adaptersCenter.listRuns()[0]!.title).toContain('upper-layer adapter')
   })
 })
+
+describe('schedule run center: regression guards for parallel dispatch, delivery dedupe, and re-entrancy', () => {
+  it('launches independent due tasks concurrently instead of blocking on one slow task', async () => {
+    const center = new ScheduleRunCenter({ dataDir: join(tempDir(), 'center'), now: () => 0 })
+    const events: string[] = []
+    let releaseSlow!: () => void
+    const slowGate = new Promise<void>((resolve) => { releaseSlow = resolve })
+    center.registerTask({
+      id: 'slow-a', runAtMs: 0, concurrency: 'allow', maxConcurrent: 2,
+      handler: async () => { events.push('slow-a:start'); await slowGate; events.push('slow-a:end'); return 'a' },
+    })
+    center.registerTask({
+      id: 'fast-b', runAtMs: 0, concurrency: 'allow', maxConcurrent: 2,
+      handler: async () => { events.push('fast-b:start'); return 'b' },
+    })
+    const tickPromise = center.tick(0)
+    // Give the event loop a chance to run handlers before releasing slow-a.
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(events).toContain('slow-a:start')
+    expect(events).toContain('fast-b:start')
+    expect(events).not.toContain('slow-a:end')
+    releaseSlow()
+    await tickPromise
+    expect(events.indexOf('fast-b:start')).toBeLessThan(events.indexOf('slow-a:end'))
+    expect(center.listRuns().filter(run => run.status === 'succeeded')).toHaveLength(2)
+  })
+
+  it('does not re-deliver to an acknowledged sink on retry even after restart', async () => {
+    const dataDir = join(tempDir(), 'center')
+    let time = 0
+    const callsA: string[] = []
+    const callsB: string[] = []
+    let bOk = false
+    const sinkA: DeliverySink = {
+      id: 'a',
+      async deliver(message) { callsA.push(message.idempotencyKey); return { ok: true, receiptId: 'ack-a' } },
+    }
+    const sinkB: DeliverySink = {
+      id: 'b',
+      async deliver(message) { callsB.push(message.idempotencyKey); return bOk ? { ok: true, receiptId: 'ack-b' } : { ok: false, detail: 'b-down' } },
+    }
+    const first = new ScheduleRunCenter({ dataDir, baseBackoffMs: 100, maxAttempts: 3, now: () => time })
+    first.registerSink(sinkA)
+    first.registerSink(sinkB)
+    first.registerTask({ id: 'multi-sink', runAtMs: 0, maxAttempts: 3, sinks: ['a', 'b'], handler: async () => 'payload' })
+    await first.tick(0)
+    expect(callsA).toHaveLength(1)
+    expect(callsB).toHaveLength(1)
+    const pending = first.listRuns()[0]!
+    expect(pending.status).toBe('pending')
+    expect(pending.receipts.filter(r => r.sink === 'a' && r.ok)).toHaveLength(1)
+
+    // Simulate process restart: handlers and sinks re-attached; only sink b should be re-attempted.
+    time = 100
+    bOk = true
+    const restarted = new ScheduleRunCenter({ dataDir, baseBackoffMs: 100, maxAttempts: 3, now: () => time })
+    restarted.registerSink(sinkA)
+    restarted.registerSink(sinkB)
+    restarted.registerTask({ id: 'multi-sink', runAtMs: 0, maxAttempts: 3, sinks: ['a', 'b'], handler: async () => 'payload' })
+    await restarted.tick(100)
+    const final = restarted.listRuns()[0]!
+    expect(final.status).toBe('succeeded')
+    expect(callsA).toHaveLength(1)
+    expect(callsB).toHaveLength(2)
+    expect(final.receipts.filter(r => r.ok)).toHaveLength(2)
+    expect(new Set(final.receipts.filter(r => r.ok).map(r => r.sink))).toEqual(new Set(['a', 'b']))
+  })
+
+  it('registers in-flight state before invoking handler so re-entrant tick cannot double-run a run', async () => {
+    const center = new ScheduleRunCenter({ dataDir: join(tempDir(), 'center'), now: () => 0 })
+    let handlerCalls = 0
+    center.registerTask({
+      id: 'reentrant', runAtMs: 0, maxAttempts: 1,
+      handler: async () => { handlerCalls += 1; await center.tick(0); return 'ok' },
+    })
+    await center.tick(0)
+    expect(handlerCalls).toBe(1)
+    expect(center.listRuns()[0]!.status).toBe('succeeded')
+  })
+})

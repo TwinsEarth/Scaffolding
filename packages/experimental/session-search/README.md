@@ -50,14 +50,14 @@ The group mounts only the tools. They search through the Host's `ctx.sessionSear
 <a id="further-exploration"></a>
 ## Further Exploration
 
-[Capability implementation](../tool-session-query/README.md)
+[Capability implementation](../../session-query/tool-session-query/README.md)
 
 -----
 
 <a id="model-experience"></a>
 ## Model Experience
 
-Indirectly, through the [capability implementation](../tool-session-query/README.md), which owns model context and results.
+Indirectly, through the [capability implementation](../../session-query/tool-session-query/README.md), which owns model context and results.
 
 #### KV Cache effect
 

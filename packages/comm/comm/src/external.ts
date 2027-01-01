@@ -95,12 +95,20 @@ export interface ExternalGatewayOptions {
   maxCallsPerMinute?: number
 }
 
-/** True when `value` is one of the four permission tiers. */
+/**
+ * True when `value` is one of the four permission tiers.
+ * @param value - Value to process.
+ * @returns True when the value matches the guard.
+ */
 export function isExternalTier(value: unknown): value is ExternalTier {
   return typeof value === 'string' && TIERS.includes(value as ExternalTier)
 }
 
-/** True when `value` is a well-formed external principal. */
+/**
+ * True when `value` is a well-formed external principal.
+ * @param value - Value to process.
+ * @returns True when the value matches the guard.
+ */
 export function isExternalPrincipal(value: unknown): value is ExternalPrincipal {
   if (!isPlainObject(value)) return false
   if (!isIdentifier(value.id)) return false
@@ -132,6 +140,9 @@ function envelopeToJson(envelope: CommEnvelope): CommJsonValue {
 
 /** Bounded external capability gateway with tier/scope/session/rate checks and audit. */
 export class ExternalGateway {
+  /**
+   * Audit log used for external gateway operations.
+   */
   readonly audit: AuditLog
   private readonly now: () => number
   private readonly maxCallsPerMinute: number
@@ -148,7 +159,11 @@ export class ExternalGateway {
     this.audit = options.audit ?? new AuditLog(this.now)
   }
 
-  /** Register one external method. Names are unique and dotted (`comm.ping`). */
+  /**
+   * Register one external method. Names are unique and dotted (`comm.ping`).
+   * @param spec - Method specification.
+   * @returns The resulting value.
+   */
   registerMethod(spec: ExternalMethodSpec): ExternalMethodDescriptor {
     if (!isPlainObject(spec)) throw new CommError(COMM_ERROR_CODES.INVALID_METHOD, 'method spec must be an object')
     const name = spec.name
@@ -175,12 +190,20 @@ export class ExternalGateway {
     return methodDescriptors(stored)
   }
 
-  /** Register several methods in order. */
+  /**
+   * Register several methods in order.
+   * @param specs - Method specifications.
+   * @returns The matching entries.
+   */
   registerMethods(specs: readonly ExternalMethodSpec[]): ExternalMethodDescriptor[] {
     return specs.map(spec => this.registerMethod(spec))
   }
 
-  /** List methods the principal is allowed to call, hiding everything else. */
+  /**
+   * List methods the principal is allowed to call, hiding everything else.
+   * @param principal - Caller principal.
+   * @returns The matching entries.
+   */
   listMethods(principal: ExternalPrincipal): ExternalMethodDescriptor[] {
     if (!isExternalPrincipal(principal)) throw new CommError(COMM_ERROR_CODES.INVALID_PRINCIPAL, 'invalid external principal')
     const result: ExternalMethodDescriptor[] = []
@@ -193,6 +216,10 @@ export class ExternalGateway {
   /**
    * Invoke one method under the principal's permissions.
    * @throws CommError with a stable `EXT_*` code for every denial or failure.
+   * @param principal - Caller principal.
+   * @param methodName - External method name.
+   * @param params - Tool input parameters.
+   * @returns The resulting value.
    */
   async invoke(principal: ExternalPrincipal, methodName: string, params?: CommJsonValue): Promise<CommJsonValue> {
     if (!isExternalPrincipal(principal)) throw new CommError(COMM_ERROR_CODES.INVALID_PRINCIPAL, 'invalid external principal')
@@ -316,6 +343,9 @@ function auditEntryToJson(entry: AuditLogEntry): CommJsonObject {
  * | `comm.audit.tail` | observe | `comm.audit` | read the hash-chained tail |
  * | `comm.inbox.read` | session | `comm.read` | read a peer inbox in an allowed session |
  * | `comm.message.send` | session | `comm.send` | send an event/request to the session lead |
+ * @param gateway - Comm gateway instance.
+ * @param hub - Comm hub instance.
+ * @returns The matching entries.
  */
 export function bindCommMethods(gateway: ExternalGateway, hub: CommHub): ExternalMethodDescriptor[] {
   return gateway.registerMethods([
@@ -480,6 +510,10 @@ function rpcError(id: string | number | null, code: number, message: string, com
  * Adapt one raw JSON-RPC 2.0 request object to {@link ExternalGateway.invoke}.
  * Maps MCL error codes onto JSON-RPC numeric codes while preserving the stable
  * `data.code` string for SDK clients.
+ * @param gateway - Comm gateway instance.
+ * @param principal - Caller principal.
+ * @param raw - Raw input text.
+ * @returns The resulting value.
  */
 export async function handleJsonRpcRequest(
   gateway: ExternalGateway,

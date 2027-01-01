@@ -12,8 +12,12 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import z from '@deepseek-ai/schemastery'
 
+/**
+ * Evidence extracted from a successful session.
+ */
 export interface SessionEvidence {
   readonly sessionId: string
   /** Goal was completed in this session. */
@@ -26,6 +30,9 @@ export interface SessionEvidence {
   readonly unresolvedErrors?: readonly string[]
 }
 
+/**
+ * Draft skill distilled from session evidence.
+ */
 export interface SkillDraft {
   readonly name: string
   readonly description: string
@@ -38,6 +45,9 @@ export interface SkillDraft {
   readonly version?: string
 }
 
+/**
+ * Structured frontmatter of a candidate SKILL.md.
+ */
 export interface SkillFrontmatter {
   readonly name: string
   readonly description: string
@@ -50,8 +60,14 @@ export interface SkillFrontmatter {
   readonly evidence: readonly string[]
 }
 
+/**
+ * Lifecycle status of a skill candidate.
+ */
 export type CandidateStatus = 'candidate' | 'static-passed' | 'evaluated' | 'published' | 'merged' | 'deprecated'
 
+/**
+ * Durable record of a candidate skill.
+ */
 export interface SkillCandidateRecord {
   readonly id: string
   readonly name: string
@@ -70,6 +86,9 @@ export interface SkillCandidateRecord {
   readonly duplicateOf?: readonly string[] | undefined
 }
 
+/**
+ * Configuration for the skill learning service.
+ */
 export interface SkillLearningConfig {
   /** State and candidate storage; defaults under `.scaffold/skill-learning`. */
   dataDir?: string
@@ -83,6 +102,9 @@ export interface SkillLearningConfig {
   duplicateThreshold?: number
 }
 
+/**
+ * Sandbox evaluation seam a candidate must pass before publication.
+ */
 export interface SkillSandboxEvaluator {
   readonly id: string
   evaluate(candidate: {
@@ -92,6 +114,9 @@ export interface SkillSandboxEvaluator {
   }): Promise<{ readonly passed: boolean; readonly report: string }>
 }
 
+/**
+ * Record of a published skill version.
+ */
 export interface PublishedSkill {
   name: string
   target: 'project' | 'user'
@@ -110,9 +135,11 @@ interface StoredState {
   versions: Array<{ name: string; target: 'project' | 'user'; version: string; backupFile: string; createdAt: string }>
 }
 
-export class SkillLearningError extends Error {
-  readonly code: string
-  constructor(code: string, message: string) { super(message); this.name = 'SkillLearningError'; this.code = code }
+/**
+ * Error raised for skill distillation, validation, or lifecycle failures.
+ */
+export class SkillLearningError extends HarnessError {
+  constructor(code: string, message: string) { super(message, code); this.name = 'SkillLearningError' }
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -133,7 +160,12 @@ function yamlScalar(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/** Render a SKILL.md with structured frontmatter and markdown body. */
+/**
+ * Render a SKILL.md with structured frontmatter and markdown body.
+ * @param frontmatter - Structured skill frontmatter.
+ * @param body - Skill body markdown.
+ * @returns The resulting string.
+ */
 export function renderSkillMarkdown(frontmatter: SkillFrontmatter, body: string): string {
   const lines = ['---']
   for (const key of ['name', 'description', 'whenToUse', 'platforms', 'requires', 'loadConditions', 'version', 'owner', 'evidence'] as const) {
@@ -169,9 +201,21 @@ export class SkillLearningService extends Service {
     duplicateThreshold: z.number().default(0.72),
   })
 
+  /**
+   * Directory holding candidates, versions, and usage statistics.
+   */
   readonly dataDir: string
+  /**
+   * Quarantine directory for candidate skills.
+   */
   readonly candidateRoot: string
+  /**
+   * Project-level skill root candidates publish to.
+   */
   readonly projectSkillRoot: string
+  /**
+   * User-level skill root candidates publish to.
+   */
   readonly userSkillRoot: string
   private readonly config: SkillLearningConfig
   private readonly threshold: number
@@ -299,7 +343,11 @@ export class SkillLearningService extends Service {
     ]
     for (const pattern of dangerPatterns) if (pattern.test(markdown)) { issues.push('dangerous-instruction'); break }
     const passed = issues.length === 0
-    this.replace({ ...record, status: passed ? (record.evaluation?.passed === true ? 'evaluated' : 'static-passed') : 'candidate', staticChecks: { passed, issues, at: nowIso() } })
+    let status: CandidateStatus
+    if (!passed) status = 'candidate'
+    else if (record.evaluation?.passed === true) status = 'evaluated'
+    else status = 'static-passed'
+    this.replace({ ...record, status, staticChecks: { passed, issues, at: nowIso() } })
     this.emit('static-check', { id: record.id, name: record.name, detail: passed ? 'passed' : issues.join(',') })
     return { passed, issues }
   }

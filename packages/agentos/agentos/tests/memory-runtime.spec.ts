@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionSeq, type SessionId, type SessionEvent, type SessionEventMap } from '@deepseek-ai/dsh-session'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import PermissionPresetService from '@deepseek-ai/dsh-permission-presets'
 import ApprovalService from '@deepseek-ai/dsh-user-approval'
@@ -369,10 +369,10 @@ describe('memory runtime bridge (P0-1)', () => {
     expect(working.items.some(item => item.role === 'assistant')).toBe(true)
 
     const summary = '项目决策：会话索引使用 SQLite FTS5，发布前运行全量校验。'
-    const rawSession = agent.session as unknown as { append(type: string, data: unknown): unknown }
-    rawSession.append('compaction/summary', {
-      compactionId: 'compact-1', summary: [{ type: 'text', text: summary }],
-      shadowedRange: { start: 0, end: 0 }, shadowedSeqs: [], shadowedTokenCount: 10,
+    agent.session.append('compaction/summary', {
+      compactionId: brandString<SessionEventMap['compaction/summary']['compactionId']>('compact-1'),
+      summary: [{ type: 'text', text: summary }],
+      shadowedRange: { start: SessionSeq(0), end: SessionSeq(0) }, shadowedSeqs: [], shadowedTokenCount: 10,
       provider: 'deepseek-official', model: 'deepseek-flash',
     })
     const records = rt.memory.store.listAll()

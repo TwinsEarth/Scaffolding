@@ -60,6 +60,9 @@ export interface G2AutoApprovalSnapshot {
   readonly remainingQuota: number
 }
 
+/**
+ * Options for the G2 auto-approval tracker.
+ */
 export interface G2AutoApprovalTrackerOptions {
   /** Clock override; defaults to `Date.now`. */
   readonly now?: () => number
@@ -104,7 +107,10 @@ export class G2AutoApprovalTracker {
     this.clock = options.now ?? (() => Date.now())
   }
 
-  /** Current tracker time. */
+  /**
+   * Current tracker time.
+   * @returns The numeric result.
+   */
   now(): number {
     return this.clock()
   }
@@ -112,6 +118,11 @@ export class G2AutoApprovalTracker {
   /**
    * Reserve an automatic-approval countdown when the tool is currently trusted and quota remains.
    * Returns `undefined` when the caller must fall back to a normal manual approval card.
+   * @param sessionId - Session identifier.
+   * @param toolName - Tool name.
+   * @param invocationId - Tool invocation identifier.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns The result, or undefined when none applies.
    */
   beginAutoApproval(
     sessionId: string,
@@ -144,7 +155,12 @@ export class G2AutoApprovalTracker {
     return reservation
   }
 
-  /** Complete a reserved countdown as an automatic `allowed-once` grant. */
+  /**
+   * Complete a reserved countdown as an automatic `allowed-once` grant.
+   * @param reservationId - Auto-approval reservation identifier.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns True when the condition holds.
+   */
   completeAutoApproval(reservationId: string, now: number = this.clock()): boolean {
     this.prune(now)
     const stored = this.reservations.get(reservationId)
@@ -160,7 +176,12 @@ export class G2AutoApprovalTracker {
     return true
   }
 
-  /** Release a pending countdown without granting or consuming quota. */
+  /**
+   * Release a pending countdown without granting or consuming quota.
+   * @param reservationId - Auto-approval reservation identifier.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns True when the condition holds.
+   */
   cancelAutoApproval(reservationId: string, now: number = this.clock()): boolean {
     this.prune(now)
     const stored = this.reservations.get(reservationId)
@@ -174,6 +195,9 @@ export class G2AutoApprovalTracker {
   /**
    * Reject a pending countdown: release its reservation and clear all remembered trust for the
    * tool so the next request requires manual confirmation again.
+   * @param reservationId - Auto-approval reservation identifier.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns True when the condition holds.
    */
   rejectAutoApproval(reservationId: string, now: number = this.clock()): boolean {
     this.prune(now)
@@ -190,6 +214,9 @@ export class G2AutoApprovalTracker {
 
   /**
    * Record a manual `allowed-once` approval. Automatic approvals must not call this method.
+   * @param sessionId - Session identifier.
+   * @param toolName - Tool name.
+   * @param now - Current time, in epoch milliseconds.
    */
   recordManualApproval(sessionId: string, toolName: string, now: number = this.clock()): void {
     this.prune(now)
@@ -230,7 +257,12 @@ export class G2AutoApprovalTracker {
     }
   }
 
-  /** Clear all remembered automatic-approval trust for one tool in one session. */
+  /**
+   * Clear all remembered automatic-approval trust for one tool in one session.
+   * @param sessionId - Session identifier.
+   * @param toolName - Tool name.
+   * @param now - Current time, in epoch milliseconds.
+   */
   clearToolAuthorization(sessionId: string, toolName: string, now: number = this.clock()): void {
     this.prune(now)
     const session = this.sessions.get(sessionId)
@@ -241,7 +273,10 @@ export class G2AutoApprovalTracker {
     }
   }
 
-  /** Clear all G2 automatic-approval state for a session (leaving Agent Universe). */
+  /**
+   * Clear all G2 automatic-approval state for a session (leaving Agent Universe).
+   * @param sessionId - Session identifier.
+   */
   clearSession(sessionId: string): void {
     const session = this.sessions.get(sessionId)
     if (session === undefined) return
@@ -249,7 +284,13 @@ export class G2AutoApprovalTracker {
     this.sessions.delete(sessionId)
   }
 
-  /** Whether a new countdown would currently be offered. */
+  /**
+   * Whether a new countdown would currently be offered.
+   * @param sessionId - Session identifier.
+   * @param toolName - Tool name.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns True when the condition holds.
+   */
   isAutoApprovalEligible(sessionId: string, toolName: string, now: number = this.clock()): boolean {
     this.prune(now)
     const session = this.sessions.get(sessionId)
@@ -260,7 +301,13 @@ export class G2AutoApprovalTracker {
     return session.autoApprovals.length + session.pending.size < G2_AUTO_APPROVAL_RATE_LIMIT
   }
 
-  /** Inspect the current trust tier and quota state for a session + tool. */
+  /**
+   * Inspect the current trust tier and quota state for a session + tool.
+   * @param sessionId - Session identifier.
+   * @param toolName - Tool name.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns The resulting value.
+   */
   snapshot(sessionId: string, toolName: string, now: number = this.clock()): G2AutoApprovalSnapshot {
     this.prune(now)
     const session = this.sessions.get(sessionId)
@@ -293,7 +340,13 @@ export class G2AutoApprovalTracker {
     }
   }
 
-  /** Number of manual approvals currently observed in the tier windows (diagnostics/tests). */
+  /**
+   * Number of manual approvals currently observed in the tier windows (diagnostics/tests).
+   * @param sessionId - Session identifier.
+   * @param toolName - Tool name.
+   * @param now - Current time, in epoch milliseconds.
+   * @returns The resulting value.
+   */
   manualApprovalCounts(sessionId: string, toolName: string, now: number = this.clock()): G2AutoApprovalTierGrants {
     this.prune(now)
     const trust = this.sessions.get(sessionId)?.tools.get(toolName)

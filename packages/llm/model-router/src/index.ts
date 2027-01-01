@@ -10,9 +10,13 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import z from '@deepseek-ai/schemastery'
 import type { GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 
+/**
+ * Provider and model identifiers naming one route.
+ */
 export interface RouteRef {
   /** Provider adapter identifier, e.g. `deepseek`. */
   readonly provider: string
@@ -20,6 +24,9 @@ export interface RouteRef {
   readonly model: string
 }
 
+/**
+ * Routable model candidate with capability, cost, and latency limits.
+ */
 export interface ModelCandidate extends RouteRef {
   /** Advertised capabilities, e.g. `vision`, `tools`, `reasoning`, `long-context`. */
   capabilities: string[]
@@ -35,6 +42,9 @@ export interface ModelCandidate extends RouteRef {
   tags?: readonly string[]
 }
 
+/**
+ * Constraints used to filter candidate routes.
+ */
 export interface RouteConstraints {
   readonly capabilities?: readonly string[]
   readonly minContextTokens?: number
@@ -45,6 +55,9 @@ export interface RouteConstraints {
   readonly exclude?: readonly RouteRef[]
 }
 
+/**
+ * Configuration for the model router service.
+ */
 export interface ModelRouterConfig {
   /** Directory for decision and cost ledger JSONL files; defaults under `.scaffold/model-router`. */
   dataDir?: string
@@ -69,6 +82,9 @@ interface ResolvedModelRouterConfig {
   fallbackCodes: string[]
 }
 
+/**
+ * Explainable routing decision recorded for one request.
+ */
 export interface RouteDecision {
   readonly id: string
   readonly at: string
@@ -85,6 +101,9 @@ export interface RouteDecision {
   readonly candidates?: readonly RouteRef[]
 }
 
+/**
+ * Priced token-usage entry for one model call.
+ */
 export interface CostLedgerEntry {
   readonly id: string
   readonly at: string
@@ -101,9 +120,11 @@ export interface CostLedgerEntry {
   readonly failureCode?: string
 }
 
-export class ModelRoutingError extends Error {
-  readonly code: string
-  constructor(message: string, code = 'NO_ROUTE') { super(message); this.name = 'ModelRoutingError'; this.code = code }
+/**
+ * Error raised when model routing fails closed.
+ */
+export class ModelRoutingError extends HarnessError {
+  constructor(message: string, code = 'NO_ROUTE') { super(message, code); this.name = 'ModelRoutingError' }
 }
 
 interface CircuitState { failures: number; openUntil: number }
@@ -153,6 +174,9 @@ export class ModelRouterService extends Service {
     fallbackCodes: z.array(z.string()).default([]),
   })
 
+  /**
+   * Directory holding decision events and the cost ledger.
+   */
   readonly dataDir: string
   private readonly config: ModelRouterConfig
   private readonly circuits = new Map<string, CircuitState>()
@@ -180,13 +204,13 @@ export class ModelRouterService extends Service {
           if (line.trim() === '') continue
           ;(list as unknown[]).push(JSON.parse(line))
         }
-      } catch { /* keep valid in-memory state */ }
+      } catch (_invalidExistingLog) { /* Keep valid in-memory entries; malformed lines only drop their own log data. */ }
     }
     this.seq = this.decisionLog.length + this.costLog.length
   }
 
   private append(file: string, value: unknown): void {
-    try { appendFileSync(join(this.dataDir, file), `${JSON.stringify(value)}\n`, 'utf8') } catch { /* telemetry must not break calls */ }
+    try { appendFileSync(join(this.dataDir, file), `${JSON.stringify(value)}\n`, 'utf8') } catch (_telemetryAppendFailed) { /* Telemetry must not break model calls. */ }
   }
 
   /**
@@ -425,7 +449,7 @@ export class ModelRouterService extends Service {
         for (const item of value) copy.push(copies(item, seen))
         return copy
       }
-      const proto = Object.getPrototypeOf(value) as unknown
+      const proto: unknown = Object.getPrototypeOf(value)
       if (proto !== Object.prototype && proto !== null) return value
       const copy: Record<string, unknown> = {}
       seen.set(value, copy)

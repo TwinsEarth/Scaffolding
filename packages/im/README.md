@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The `im/` group contains the formal productized IM layer. `im-gateway` adds final-reply rendering, durable delivery, webhooks, writer locks, and approval cards on top of the existing IM host and connectors; `im-bundle` composes those pieces as an optional product bundle.
+The `im/` group contains the formal productized IM layer. `im-gateway` adds final-reply rendering, durable delivery, webhooks, writer locks, and approval cards on top of the existing IM host and connectors; `im-bundle` composes those pieces as an optional product bundle. See the [IM subsystem](../../docs/subsystems/im.md) for the host and connector contracts.
 
 ## Table of Contents
 

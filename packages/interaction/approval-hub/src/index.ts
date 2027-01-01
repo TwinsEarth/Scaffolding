@@ -11,13 +11,23 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import z from '@deepseek-ai/schemastery'
 import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import type { ApprovalRequestEvent } from '@deepseek-ai/dsh-user-approval/types'
 
+/**
+ * Outcome recorded for an approval request.
+ */
 export type ApprovalHubOutcome = Exclude<ApprovalOutcome, 'unavailable'>
+/**
+ * Lifecycle status of an approval request.
+ */
 export type ApprovalHubStatus = 'pending' | 'decided' | 'expired' | 'cancelled'
 
+/**
+ * Configuration for the unified approval hub.
+ */
 export interface ApprovalHubConfig {
   /** Directory for durable approval records and audit log; defaults under `.scaffold/approval-hub`. */
   dataDir?: string
@@ -29,6 +39,9 @@ export interface ApprovalHubConfig {
   allowLegacyFallback?: boolean
 }
 
+/**
+ * Durable pending approval record shared across channels.
+ */
 export interface ApprovalHubRecord {
   readonly id: string
   readonly requestId: string
@@ -49,6 +62,9 @@ export interface ApprovalHubRecord {
   readonly expired?: boolean
 }
 
+/**
+ * One-shot grant bound to session, tool, parameters hash, and expiry.
+ */
 export interface ApprovalHubGrant {
   readonly id: string
   readonly requestId: string
@@ -63,6 +79,9 @@ export interface ApprovalHubGrant {
   readonly consumedAt?: string
 }
 
+/**
+ * Audit log entry for one approval transition.
+ */
 export interface ApprovalHubAuditEntry {
   readonly seq: number
   readonly at: string
@@ -71,6 +90,9 @@ export interface ApprovalHubAuditEntry {
   readonly data: Readonly<Record<string, unknown>>
 }
 
+/**
+ * Channel seam that presents approval requests on desktop, Web, IM, or ACP.
+ */
 export interface ApprovalHubChannel {
   readonly id: string
   /** Present a pending request once; a throw is contained and never decides the request. */
@@ -123,23 +145,32 @@ function hashParams(value: unknown): string {
   return sha256(canonical(value))
 }
 
-function agentParamsHash(req: ApprovalRequestWithBinding, toolName: string): string {
-  const session = req.agent.session as unknown as { snapshotEvents: () => readonly unknown[] } | undefined
+async function agentParamsHash(req: ApprovalRequestWithBinding, toolName: string): Promise<string> {
   try {
-    const events = session?.snapshotEvents() ?? []
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const event = events[i] as { type?: string; data?: Record<string, unknown> }
-      if (event.type !== 'tool/call') continue
-      if (req.callId !== undefined && String(event.data?.['callId']) !== String(req.callId)) continue
-      if (req.callId === undefined && event.data?.['name'] !== toolName) continue
-      const raw = event.data?.['arguments']
-      if (typeof raw === 'string') {
-        try { return hashParams(JSON.parse(raw)) } catch { return sha256(raw) }
-      }
-      if (raw !== undefined) return hashParams(raw)
-    }
-  } catch { /* best effort */ }
+    return (await findAgentParamsHash(req, toolName)) ?? hashParams({ toolName, callId: req.callId ?? null })
+  } catch (_sessionHistoryUnavailable) {
+    // Session history may be unavailable during resume; fall back to the call identity hash.
+  }
   return hashParams({ toolName, callId: req.callId ?? null })
+}
+
+async function findAgentParamsHash(req: ApprovalRequestWithBinding, toolName: string): Promise<string | undefined> {
+  const events = await req.agent.session.readEvents()
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i]
+    if (event?.type !== 'tool/call') continue
+    if (req.callId !== undefined && String(event.data.callId) !== String(req.callId)) continue
+    if (req.callId === undefined && event.data.name !== toolName) continue
+    const raw: unknown = event.data.arguments
+    if (typeof raw === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        return hashParams(parsed)
+      } catch { return sha256(raw) }
+    }
+    if (raw !== undefined) return hashParams(raw)
+  }
+  return undefined
 }
 
 type ApprovalRequestWithBinding = ApprovalRequestEvent & {
@@ -158,9 +189,21 @@ export class ApprovalHubService extends Service {
     allowLegacyFallback: z.boolean().default(true),
   })
 
+  /**
+   * Directory holding pending records, grants, and the audit log.
+   */
   readonly dataDir: string
+  /**
+   * Approval request time-to-live in milliseconds.
+   */
   readonly ttlMs: number
+  /**
+   * One-shot grant time-to-live in milliseconds.
+   */
   readonly grantTtlMs: number
+  /**
+   * Whether unanswered requests fall back to the legacy approval service.
+   */
   readonly allowLegacyFallback: boolean
   private readonly channels = new Map<string, ApprovalHubChannel>()
   private readonly pending = new Map<string, PendingEntry>()
@@ -234,7 +277,7 @@ export class ApprovalHubService extends Service {
    * @returns disposer that unregisters the channel.
    */
   registerChannel(channel: ApprovalHubChannel): () => void {
-    if (!channel.id.trim()) throw new Error('approval channel id must be non-empty')
+    if (!channel.id.trim()) throw new HarnessError('approval channel id must be non-empty', 'INVALID_APPROVAL_CHANNEL')
     this.channels.set(channel.id, channel)
     return () => { if (this.channels.get(channel.id) === channel) this.channels.delete(channel.id) }
   }
@@ -253,10 +296,10 @@ export class ApprovalHubService extends Service {
    * @returns The method result.
    */
   paramsHashFor(
-    agent: { readonly session?: { readonly id?: unknown; readonly snapshotEvents?: () => readonly unknown[] } } | undefined,
+    agent: { readonly session?: { readonly id?: unknown; readonly readEvents?: () => Promise<readonly unknown[]> } } | undefined,
     toolName: string,
     callId?: string,
-  ): string {
+  ): Promise<string> {
     const request = { agent, toolName, ...(callId === undefined ? {} : { callId }) } as ApprovalRequestWithBinding
     return agentParamsHash(request, toolName)
   }
@@ -270,7 +313,7 @@ export class ApprovalHubService extends Service {
     if (req.signal?.aborted) return 'cancelled'
     const extended = req as ApprovalRequestWithBinding
     const toolName = req.toolName
-    const paramsHash = typeof extended.paramsHash === 'string' && extended.paramsHash !== '' ? extended.paramsHash : agentParamsHash(extended, toolName)
+    const paramsHash = typeof extended.paramsHash === 'string' && extended.paramsHash !== '' ? extended.paramsHash : await agentParamsHash(extended, toolName)
     const outcome = await this.request({
       agent: req.agent,
       toolName,
@@ -303,7 +346,9 @@ export class ApprovalHubService extends Service {
     readonly createdAtMs?: number
   }): Promise<ApprovalHubOutcome> {
     const rawSessionId: unknown = input.sessionId ?? input.agent?.session?.id
-    const sessionId = typeof rawSessionId === 'string' ? rawSessionId : rawSessionId === undefined ? '' : JSON.stringify(rawSessionId)
+    let sessionId = ''
+    if (typeof rawSessionId === 'string') sessionId = rawSessionId
+    else if (rawSessionId !== undefined) sessionId = JSON.stringify(rawSessionId)
     const agentId = input.agent?.id ?? sessionId
     const paramsHash = input.paramsHash ?? hashParams(input.params ?? { toolName: input.toolName, callId: input.callId ?? null })
     const dedupeKey = input.dedupeKey ?? `${sessionId}:${input.toolName}:${input.callId ?? paramsHash}`
@@ -412,7 +457,10 @@ export class ApprovalHubService extends Service {
     const index = this.records.findIndex(record => record.id === entry.record.id)
     if (index >= 0) this.records[index] = settled
     this.pending.delete(settled.id)
-    this.appendAudit(status === 'expired' ? 'expired' : status === 'cancelled' ? 'cancelled' : 'decided', settled.id, { outcome, by })
+    let auditEvent: ApprovalHubAuditEntry['event'] = 'decided'
+    if (status === 'expired') auditEvent = 'expired'
+    else if (status === 'cancelled') auditEvent = 'cancelled'
+    this.appendAudit(auditEvent, settled.id, { outcome, by })
     if (outcome === 'allowed-once') {
       this.grants.push({
         id: `grant-${randomUUID()}`,

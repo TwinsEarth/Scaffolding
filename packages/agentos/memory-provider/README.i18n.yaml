@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/agentos/memory-provider/README.md
+/:
+  en: 1b43e4ff42d9da35
+  zh: c2cfb9f057d0e65c
+/deepseek-ai-dsh-memory-provider:
+  en: 53d043935700efd4
+  zh: 9085bea0610e9b50
+/deepseek-ai-dsh-memory-provider/summary:
+  en: bb3c9f75ec020da2
+  zh: 21122739aa8ef72c
+/deepseek-ai-dsh-memory-provider/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-memory-provider/use-this-package:
+  en: 3fb956b95c3573b0
+  zh: d656d33c6188160d
+/deepseek-ai-dsh-memory-provider/understand-the-implementation:
+  en: 02a75b6fb9e26870
+  zh: 3d2f5e9a31a0c6af
+/deepseek-ai-dsh-memory-provider/known-limitations-and-deferred-work:
+  en: 751479c4bfffbb5f
+  zh: adfc188a4d03f70e
+/deepseek-ai-dsh-memory-provider/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

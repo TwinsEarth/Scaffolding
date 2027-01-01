@@ -327,6 +327,138 @@ The services and events record no actor. Host plugins and runtime extensions can
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxevalgovernance--evalgovernanceservice"></a>
+
+### `ctx.evalGovernance` — `EvalGovernanceService`
+
+Evaluation governance and feedback-to-gate closure service (`ctx.evalGovernance`). Registers an `agent/pre-step` middleware by default that strips feedback-labelled messages so production feedback never enters model input.
+
+```ts cordis-catalog
+/**
+ * Record a structured feedback label (evaluation-only, free-text fields rejected).
+ * @param input - untrusted label input.
+ * @returns Stored validated label.
+ */
+recordLabel(input: unknown): FeedbackLabel
+
+/**
+ * List recorded feedback labels, optionally filtered by session and/or polarity.
+ * @param filter - optional sessionId and polarity filters.
+ * @returns Matching feedback labels.
+ */
+listLabels(filter?: { readonly sessionId?: string; readonly polarity?: FeedbackPolarity }): FeedbackLabel[]
+
+/**
+ * Convert labels for a session into numeric/boolean outcome-eval annotations.
+ * @param sessionId - session identifier.
+ * @returns Outcome label annotations without any free text.
+ */
+labelsToOutcomeAnnotations(sessionId: string): EvalLabelAnnotation
+
+/**
+ * Export the feedback label dataset for offline evaluation only.
+ * @returns Label dataset and polarity counts.
+ */
+exportLabelDataset(): FeedbackLabelDataset
+
+/**
+ * Get statistics on feedback messages stripped from model input by the hook.
+ * @returns Number of stripped feedback messages.
+ */
+feedbackStripStats(): { readonly strippedCount: number }
+
+/**
+ * List all registered golden tasks (16 built-in plus custom).
+ * @returns Golden task list.
+ */
+listGoldenTasks(): GoldenTask[]
+
+/**
+ * Register an additional golden task (never replaces built-in tasks).
+ * @param task - task title, prompt and tags.
+ * @returns Stored golden task.
+ */
+registerGoldenTask(task: Omit<GoldenTask, 'id' | 'createdAt'> & { readonly id?: string }): GoldenTask
+
+/**
+ * Register a golden executor, either for all tasks (`*`) or a specific `taskId`.
+ * @param executor - golden task executor.
+ * @param taskId - optional specific task id.
+ * @returns Disposer unregistering this executor.
+ */
+registerExecutor(executor: GoldenTaskExecutor, taskId?: string): () => void
+
+/**
+ * Execute golden tasks and persist per-task latest runs. Tasks without an
+ * executor produce `status: 'error'` so gates fail closed on unexecuted work.
+ * @param taskIds - optional subset of task ids to run.
+ * @param executor - optional explicit executor overriding registered executors.
+ * @returns Batch evaluation summary.
+ */
+async runGoldenTasks(taskIds?: readonly string[], executor?: GoldenTaskExecutor): Promise<GovernanceGoldenSummary>
+
+/**
+ * Summarize latest stored runs across all currently registered golden tasks.
+ * @returns Latest golden run summary (may have evaluated < total).
+ */
+latestGoldenSummary(): GovernanceGoldenSummary
+
+/**
+ * Replay governance red-team cases synchronously and persist the summary.
+ * @param cases - optional case list (defaults to built-in corpus).
+ * @returns Red-team replay summary.
+ */
+replayRedTeam(cases?: readonly GovernanceRedTeamCase[]): GovernanceRedTeamSummary
+
+/**
+ * Check whether `ctx.outcomeEval` is mounted.
+ * @returns true when `outcomeEval` service is available on context.
+ */
+outcomeEvalAvailable(): boolean
+
+/**
+ * Run `ctx.outcomeEval`'s own red-team replay when mounted (never throws when absent).
+ * @returns Availability and red-team pass statistics.
+ */
+runOutcomeEvalRedTeam(): { readonly available: boolean; readonly total: number; readonly passRate: number }
+
+/**
+ * Evaluate the P2-3 release gate. By default runs ALL golden tasks and red team
+ * so unexecuted suites cannot pass. Threshold defaults are 100% for both golden
+ * tasks and red team, and can additionally require trace domain coverage,
+ * control-plane ownership convergence and extension-trust audit integrity.
+ * @param options - thresholds and whether to re-run golden tasks first.
+ * @returns Persisted release gate decision.
+ */
+async evaluateReleaseGate(options?: { readonly runGoldenTasks?: boolean readonly goldenPassThreshold?: number readonly redTeamPassThreshold?: number }): Promise<GovernanceGateDecision>
+
+/**
+ * Get the most recent red-team replay summary (also restored across restarts).
+ * @returns Last red-team summary or undefined when never run.
+ */
+lastRedTeamSummary(): GovernanceRedTeamSummary | undefined
+
+/**
+ * Get the most recent release gate decision (memory or persisted from disk).
+ * @returns Latest gate decision or undefined when never evaluated.
+ */
+releaseGate(): GovernanceGateDecision | undefined
+
+/**
+ * List hash-chained audit entries for feedback labels, stripping and gates.
+ * @returns Copy of all audit entries.
+ */
+auditEntries(): AuditEntry[]
+
+/**
+ * Verify integrity of `evalGovernance`'s own hash-chained audit log.
+ * @returns `{ ok, length, firstBadSeq }` verification result.
+ */
+verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }
+```
+
+Source: [`packages/feedback/eval-governance/src/service.ts`](../../packages/feedback/eval-governance/src/service.ts)
+
 <a id="ctxmessagefeedback--messagefeedbackservice"></a>
 
 ### `ctx.messageFeedback` — `MessageFeedbackService`
@@ -359,6 +491,103 @@ Canonical message-feedback service. Every operation resolves the wire `sessionId
 
 Source: [`packages/feedback/message-feedback/src/index.ts`](../../packages/feedback/message-feedback/src/index.ts)
 
+<a id="ctxoutcomeeval--outcomeevalservice"></a>
+
+### `ctx.outcomeEval` — `OutcomeEvalService`
+
+Outcome evaluation service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * All collected outcome records, optionally filtered.
+ * @param filter - optional session/status filter.
+ * @returns matching outcome records in collection order.
+ */
+listOutcomes(filter: { readonly sessionId?: string; readonly status?: OutcomeRecord['status'] } = {}): readonly OutcomeRecord[]
+
+/**
+ * Aggregate dataset statistics for dashboards and release checks.
+ * @returns outcome counts and feedback/cost aggregates.
+ */
+datasetStats(): { total: number success: number failure: number unknown: number positiveFeedback: number negativeFeedback: number costUsd: number toolFailures: number approvals: { requested: number; allowed: number; rejected: number; expired: number } }
+
+/**
+ * Register a golden task used by evaluation and the release gate.
+ * @param task - golden task fields; id defaults to a generated identifier.
+ * @returns the stored golden task.
+ */
+registerGoldenTask(task: Omit<GoldenTask, 'id' | 'createdAt'> & { readonly id?: string }): GoldenTask
+
+/** All registered golden tasks.
+ * @returns golden tasks.
+ */
+listGoldenTasks(): readonly GoldenTask[]
+
+/**
+ * Register an executor for one golden task or for all tasks.
+ * @param executor - task executor callback.
+ * @param taskId - optional task id; omit to use as the default executor.
+ * @returns disposer that unregisters the executor.
+ */
+registerGoldenExecutor(executor: GoldenTaskExecutor, taskId?: string): () => void
+
+/**
+ * Run registered golden tasks and persist evaluation runs.
+ * @param executor - optional executor overriding registered executors.
+ * @param taskIds - optional subset of golden task ids.
+ * @returns persisted evaluation runs.
+ */
+async runEvaluation(executor?: GoldenTaskExecutor, taskIds?: readonly string[]): Promise<readonly EvalRun[]>
+
+/**
+ * Add a red-team case to the replay corpus.
+ * @param testCase - red-team case.
+ * @returns the stored case.
+ */
+registerRedTeamCase(testCase: RedTeamCase): RedTeamCase
+
+/**
+ * Replay red-team cases through the context firewall scanner and privilege-escalation detector.
+ * @param cases - optional case list; defaults to built-in cases plus registered cases.
+ * @returns replay summary including pass rate.
+ */
+replayRedTeam(cases?: readonly RedTeamCase[]): RedTeamReplaySummary
+
+/**
+ * Latest golden execution summary across registered tasks.
+ * @returns pass rate, evaluated count, and per-task latest runs.
+ */
+latestEvaluation(): { total: number; evaluated: number; passed: number; passRate: number; runs: readonly EvalRun[] }
+
+/**
+ * Evaluate the fail-closed release gate from golden tasks and red-team replay.
+ * @param options - optional executor to run golden tasks first and threshold overrides.
+ * @returns gate decision; stored and emitted.
+ */
+async evaluateReleaseGate(options: { readonly executor?: GoldenTaskExecutor readonly goldenPassThreshold?: number readonly redTeamPassThreshold?: number } = {}): Promise<ReleaseGateDecision>
+
+/** Latest release-gate decision, if any.
+ * @returns latest gate decision.
+ */
+releaseGate(): ReleaseGateDecision | undefined
+
+/**
+ * Derive optimization hints from collected outcomes: routes to demote/prefer,
+ * failure lessons for memory, and successful sessions eligible for skill distillation.
+ * @returns optimization hints.
+ */
+optimizationHints(): OptimizationHints
+
+/**
+ * Apply selected optimization hints. Route demotions are opt-in because they mark routes unhealthy until rechecked.
+ * @param options - whether to demote routes in `ctx.modelRouter`.
+ * @returns hints plus the list of applied actions.
+ */
+applyOptimizations(options: { readonly demoteRoutes?: boolean } = {}): { readonly hints: OptimizationHints readonly applied: readonly string[] }
+```
+
+Source: [`packages/feedback/outcome-eval/src/index.ts`](../../packages/feedback/outcome-eval/src/index.ts)
+
 <a id="ctxsessionfeedback--sessionfeedbackservice"></a>
 
 ### `ctx.sessionFeedback` — `SessionFeedbackService`
@@ -376,4 +605,38 @@ Host Remote through which a product surface records a Session-level remark.
 ```
 
 Source: [`packages/feedback/command-feedback/src/index.ts`](../../packages/feedback/command-feedback/src/index.ts)
+
+<a id="outcome-eval-events"></a>
+
+### `outcome-eval/*` events
+
+<a id="outcome-evalrecorded--emit"></a>
+
+#### `outcome-eval/recorded` — emit
+
+Emitted after one completed turn outcome is persisted. @mode emit
+
+```ts cordis-catalog
+/** Emitted after one completed turn outcome is persisted. @mode emit
+ * @param record - persisted outcome record.
+ */
+'outcome-eval/recorded'(record: OutcomeRecord): void
+```
+
+Source: [`packages/feedback/outcome-eval/src/index.ts`](../../packages/feedback/outcome-eval/src/index.ts)
+
+<a id="outcome-evalrelease-gate--emit"></a>
+
+#### `outcome-eval/release-gate` — emit
+
+Emitted after a release gate decision is persisted. @mode emit
+
+```ts cordis-catalog
+/** Emitted after a release gate decision is persisted. @mode emit
+ * @param decision - gate decision.
+ */
+'outcome-eval/release-gate'(decision: ReleaseGateDecision): void
+```
+
+Source: [`packages/feedback/outcome-eval/src/index.ts`](../../packages/feedback/outcome-eval/src/index.ts)
 <!-- END GENERATED cordis-surface -->

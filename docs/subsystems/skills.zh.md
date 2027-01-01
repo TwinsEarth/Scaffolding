@@ -280,6 +280,120 @@ Host service backing `ctx.remote.skills` without activating a cold Agent.
 
 Source: [`packages/api/session-controller/src/skill-catalog.ts`](../../packages/api/session-controller/src/skill-catalog.ts)
 
+<a id="ctxskilllearning--skilllearningservice"></a>
+
+### `ctx.skillLearning` — `SkillLearningService`
+
+SkillLearningService service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * Success gate: goal completed, tests passed, positive feedback, and zero unresolved errors.
+ * @param evidence - evidence parameter.
+ * @returns The method result.
+ */
+isSuccessfulSession(evidence: SessionEvidence): { ok: boolean; reasons: string[] }
+
+/**
+ * Extract a candidate SKILL.md from a successful session into the candidate area.
+ * Unsuccessful sessions are refused; nothing is published to any skill root.
+ * @param evidence - evidence parameter.
+ * @param draft - draft parameter.
+ * @returns The method result.
+ */
+extractCandidate(evidence: SessionEvidence, draft: SkillDraft): SkillCandidateRecord
+
+/**
+ * Static validation of frontmatter, body content, secrets, and dangerous instructions.
+ * @param id - id parameter.
+ * @returns The method result.
+ */
+runStaticChecks(id: string): { passed: boolean; issues: string[] }
+
+/**
+ * Run sandbox evaluation. Static checks must pass first; failure cannot be published.
+ * @param id - id parameter.
+ * @param evaluator - evaluator parameter.
+ * @returns The method result.
+ */
+async runSandboxEvaluation(id: string, evaluator?: SkillSandboxEvaluator): Promise<{ passed: boolean; report: string }>
+
+/**
+ * Publish a candidate only after static checks, sandbox evaluation, and explicit human approval.
+ * @param id - candidate id or name.
+ * @param request - target root, approving human, explicit approval flag, and initial gray percentage.
+ * @returns The method result.
+ */
+approveAndPublish(id: string, request: { readonly target: 'project' | 'user'; readonly approvedBy: string; readonly approved: boolean; readonly rolloutPercent?: number }): SkillCandidateRecord
+
+/**
+ * Deterministic gray rollout check for a published skill.
+ * @param name - name parameter.
+ * @param rolloutKey - rolloutKey parameter.
+ * @param target - target parameter.
+ * @returns The method result.
+ */
+isRolledOut(name: string, rolloutKey: string, target: 'project' | 'user' = 'project'): boolean
+
+/**
+ * Record one skill reuse and return the new count.
+ * @param name - name parameter.
+ * @param sessionId - sessionId parameter.
+ * @returns The method result.
+ */
+recordUsage(name: string, sessionId: string): number
+
+/**
+ * Detect duplicate candidates/published skills by normalized name or description similarity.
+ * @returns The method result.
+ */
+detectDuplicates(): Array<{ ids: string[]; names: string[]; similarity: number }>
+
+/**
+ * Merge duplicate candidates into a primary record (marks others merged; never publishes).
+ * @param primaryId - primaryId parameter.
+ * @param otherIds - otherIds parameter.
+ * @returns The method result.
+ */
+mergeCandidates(primaryId: string, otherIds: readonly string[]): SkillCandidateRecord
+
+/**
+ * Deprecate an active published skill by moving its managed directory into the version archive.
+ * @param name - name parameter.
+ * @param options - options parameter.
+ * @returns The method result.
+ */
+deprecate(name: string, options: { readonly target?: 'project' | 'user'; readonly reason: string; readonly by: string }): PublishedSkill
+
+/**
+ * Roll back an active skill to the most recent archived version (or a specific archived file), restoring it immediately.
+ * @param name - name parameter.
+ * @param options - options parameter.
+ * @returns The method result.
+ */
+rollback(name: string, options: { readonly target?: 'project' | 'user'; readonly toVersion?: string; readonly by: string }): { readonly restoredFile: string; readonly at: string }
+
+/**
+ * List skill candidates.
+ * @returns Candidate records.
+ */
+listCandidates(): readonly SkillCandidateRecord[]
+
+/**
+ * List published skills.
+ * @returns Published skill records.
+ */
+listPublished(): readonly PublishedSkill[]
+
+/**
+ * Aggregate usage counts per published skill.
+ * @returns Usage counts keyed by skill name.
+ */
+usageStats(): Readonly<Record<string, number>>
+```
+
+Source: [`packages/skill/skill-learning/src/index.ts`](../../packages/skill/skill-learning/src/index.ts)
+
 <a id="ctxskills--skillregistry"></a>
 
 ### `ctx.skills` — `SkillRegistry`
@@ -372,6 +486,25 @@ register(registration: UpstreamSkillsRegistration): UpstreamSkillsHandle
 ```
 
 Source: [`packages/connector/upstream-skills/src/index.ts`](../../packages/connector/upstream-skills/src/index.ts)
+
+<a id="skill-learning-events"></a>
+
+### `skill-learning/*` events
+
+<a id="skill-learningevent--emit"></a>
+
+#### `skill-learning/event` — emit
+
+Emitted on candidate extraction, evaluation, publish, merge, deprecation, and rollback. @mode emit
+
+```ts cordis-catalog
+/** Emitted on candidate extraction, evaluation, publish, merge, deprecation, and rollback. @mode emit
+ * @param event - The lifecycle event payload.
+ */
+'skill-learning/event'(event: { readonly at: string; readonly type: string; readonly id?: string; readonly name?: string; readonly detail?: string }): void
+```
+
+Source: [`packages/skill/skill-learning/src/index.ts`](../../packages/skill/skill-learning/src/index.ts)
 
 <a id="skills-events"></a>
 

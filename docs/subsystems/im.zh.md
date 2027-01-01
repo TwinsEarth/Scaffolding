@@ -390,6 +390,139 @@ Serves the IM bots page from `ctx.imConnector`.
 
 Source: [`packages/experimental/client-ui-im-connector/src/index.ts`](../../packages/experimental/client-ui-im-connector/src/index.ts)
 
+<a id="ctximgateway--imgatewayservice"></a>
+
+### `ctx.imGateway` — `ImGatewayService`
+
+ImGatewayService service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * Register/override the delivery transport (default uses live `ctx.im.send` when available).
+ * @param transport - transport parameter.
+ * @returns The method result.
+ */
+setDeliveryTransport(transport: GatewayDeliveryTransport): () => void
+
+/**
+ * Bind a session to its IM chat so approval cards can route back to the originating bot/chat.
+ * @param sessionId - sessionId parameter.
+ * @param chatKey - chatKey parameter.
+ * @param botId - botId parameter.
+ */
+bindSessionChat(sessionId: string, chatKey: string, botId?: string): void
+
+/**
+ * Enabled channels in rollout priority order.
+ * @returns The method result.
+ */
+channels(): string[]
+
+/**
+ * Whether a channel is enabled for webhook/delivery.
+ * @param channel - channel parameter.
+ * @returns The method result.
+ */
+isChannelEnabled(channel: string): boolean
+
+/**
+ * Submit a final agent reply under the automatic policy with outbox dedupe.
+ * @param input - input parameter.
+ * @returns The method result.
+ */
+async submitFinalReply(input: { readonly sessionId: string readonly turn: number readonly chatKey: string readonly botId?: string readonly text: string readonly startedAt?: number }): Promise<GatewayOutboxRecord>
+
+/**
+ * Persist a delivery intent; duplicate idempotency keys return the existing record.
+ * @param request - request parameter.
+ * @returns The method result.
+ */
+enqueue(request: GatewayDeliveryRequest): GatewayOutboxRecord
+
+/**
+ * Pending outbox records surviving restart.
+ * @returns The method result.
+ */
+pendingOutbox(): readonly GatewayOutboxRecord[]
+
+/**
+ * All outbox records.
+ * @returns The method result.
+ */
+outbox(): readonly GatewayOutboxRecord[]
+
+/** Flush pending outbox records in order; failures remain pending for retry after restart. */
+async flushOutbox(): Promise<void>
+
+/**
+ * Try to acquire an exclusive filesystem writer lock; stale leases may be taken over.
+ * @param name - name parameter.
+ * @param ttlMs - ttlMs parameter.
+ * @returns The method result.
+ */
+acquireWriterLock( name: string, ttlMs: number = this.lockTtlMs, ): { acquired: boolean; owner: string; expiresAt: string; heldBy?: string }
+
+/**
+ * Release a lock only when owned by this gateway instance.
+ * @param name - name parameter.
+ * @returns The method result.
+ */
+releaseWriterLock(name: string): boolean
+
+/**
+ * Run a callback while holding the named writer lock; fails closed when another process owns it.
+ * @param name - lock name.
+ * @param callback - callback executed while the lock is held.
+ * @param ttlMs - lock lease duration in milliseconds.
+ * @returns The callback result.
+ */
+async withWriterLock<T>(name: string, callback: () => Promise<T> | T, ttlMs: number = this.lockTtlMs): Promise<T>
+
+/**
+ * Register a handler for one channel's webhook events.
+ * @param channel - channel parameter.
+ * @param handler - handler parameter.
+ * @returns The method result.
+ */
+registerWebhookHandler(channel: string, handler: WebhookHandler): () => void
+
+/**
+ * Process an inbound webhook: channel gate, signature check, idempotency dedupe, and single-writer coordination.
+ * @param channel - channel parameter.
+ * @param request - request parameter.
+ * @returns The method result.
+ */
+async handleWebhook(channel: string, request: GatewayWebhookRequest): Promise<GatewayWebhookResult>
+
+/**
+ * Send an approval card to the chat bound to the approval's session, or remember it until the chat binds.
+ * @param record - record parameter.
+ */
+async presentApproval(record: ApprovalHubRecord): Promise<void>
+
+/**
+ * Inject a card transport for tests/embedding (or override the live `ctx.im.send` card path).
+ * @param transport - transport parameter.
+ * @returns The method result.
+ */
+setApprovalCardTransport(transport: ApprovalCardTransport): () => void
+
+/**
+ * Handle an approval decision from an IM card button or direct callback.
+ * @param action - action parameter.
+ * @returns The method result.
+ */
+handleApprovalAction(action: GatewayApprovalAction): { decided: boolean; outcome?: string; reason?: string }
+
+/**
+ * Number of approval cards sent/queued for tests and diagnostics.
+ * @returns The method result.
+ */
+approvalCardCount(): number
+```
+
+Source: [`packages/im/im-gateway/src/index.ts`](../../packages/im/im-gateway/src/index.ts)
+
 <a id="im-events"></a>
 
 ### `im/*` events
@@ -609,4 +742,23 @@ A message was stored: an admitted inbound message or an own outbound publication
 ```
 
 Source: [`packages/experimental/im/src/api.ts`](../../packages/experimental/im/src/api.ts)
+
+<a id="im-gateway-events"></a>
+
+### `im-gateway/*` events
+
+<a id="im-gatewayevent--emit"></a>
+
+#### `im-gateway/event` — emit
+
+Emitted for gateway delivery, webhook, lock, and approval activity. @mode emit
+
+```ts cordis-catalog
+/** Emitted for gateway delivery, webhook, lock, and approval activity. @mode emit
+ * @param event - The gateway activity event payload.
+ */
+'im-gateway/event'(event: { readonly at: string; readonly type: string; readonly detail?: string; readonly id?: string }): void
+```
+
+Source: [`packages/im/im-gateway/src/index.ts`](../../packages/im/im-gateway/src/index.ts)
 <!-- END GENERATED cordis-surface -->

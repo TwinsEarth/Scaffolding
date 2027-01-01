@@ -59,13 +59,11 @@ function stringOf(value: unknown): string {
 }
 
 function entryStatus(entry: Record<string, unknown>): 'ok' | 'warning' | 'error' | 'unknown' {
-  const level = typeof entry['status'] === 'string'
-    ? entry['status']
-    : typeof entry['level'] === 'string'
-      ? entry['level']
-      : typeof entry['severity'] === 'string'
-        ? entry['severity']
-        : undefined
+  let level: string | undefined
+  for (const key of ['status', 'level', 'severity']) {
+    const candidate = entry[key]
+    if (typeof candidate === 'string') { level = candidate; break }
+  }
   if (level !== undefined) {
     const lower = level.toLowerCase()
     if (['ok', 'pass', 'passed', 'ready', 'healthy', 'warn', 'warning', 'degraded'].includes(lower)) {
@@ -179,12 +177,20 @@ export function normalizeLayerFsDoctor(
   const coreOk = homeReady && errors.length === 0
   const dockerWarning = warnings.find(item => item.provider === 'docker')
   const dockerAvailable = dockerHealthy && dockerWarning === undefined
-  const status: NormalizedLayerFsDoctor['status'] = !coreOk ? 'error' : warnings.length > 0 ? 'degraded' : 'ok'
-  const message = status === 'ok'
-    ? 'host 模式与可选 provider 均可用'
-    : status === 'degraded'
-      ? `host 模式可用，容器/瓮城不可用${dockerWarning === undefined ? '' : `：${dockerWarning.message}`}`
-      : `核心 home/health 不可用${errors[0] === undefined ? '' : `：${errors[0].message}`}`
+  let status: NormalizedLayerFsDoctor['status']
+  if (!coreOk) status = 'error'
+  else if (warnings.length > 0) status = 'degraded'
+  else status = 'ok'
+  let message: string
+  if (status === 'ok') {
+    message = 'host 模式与可选 provider 均可用'
+  } else if (status === 'degraded') {
+    const detail = dockerWarning === undefined ? '' : `：${dockerWarning.message}`
+    message = `host 模式可用，容器/瓮城不可用${detail}`
+  } else {
+    const detail = errors[0] === undefined ? '' : `：${errors[0].message}`
+    message = `核心 home/health 不可用${detail}`
+  }
 
   return {
     ...raw,

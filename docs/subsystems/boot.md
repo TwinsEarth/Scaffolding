@@ -343,6 +343,314 @@ Streams and changes the MCP server rows of the profile's composition for the Con
 
 Source: [`packages/experimental/client-ui-connectors/src/index.ts`](../../packages/experimental/client-ui-connectors/src/index.ts)
 
+<a id="ctxcontrolplane--controlplaneservice"></a>
+
+### `ctx.controlPlane` — `ControlPlaneService`
+
+Control-plane convergence and unified trace service. See package README for the four domain authorities and delegation rules.
+
+```ts cordis-catalog
+/**
+ * Get domain ownership specification.
+ * @param domain - control domain.
+ * @returns Domain ownership spec.
+ */
+specification(domain: ControlDomain): DomainOwnershipSpec
+
+/**
+ * List all four domain ownership specifications.
+ * @returns All domain specs in canonical order.
+ */
+specifications(): DomainOwnershipSpec[]
+
+/**
+ * List participants, optionally filtered by domain.
+ * @param domain - optional domain filter.
+ * @returns Matching participant records.
+ */
+participants(domain?: ControlDomain): ControlParticipant[]
+
+/**
+ * Register a gateway or adapter (or idempotent authority declaration). Second
+ * authorities and cross-domain delegations are rejected with `OWNER_CONFLICT`.
+ * @param input - participant input.
+ * @returns Registered participant.
+ */
+registerParticipant(input: ParticipantInput): ControlParticipant
+
+/**
+ * Remove a non-authority participant with no dependents.
+ * @param id - participant id.
+ * @returns true when removed, false when absent.
+ */
+unregisterParticipant(id: string): boolean
+
+/**
+ * Explicitly transfer a domain's authority with mandatory reason (recorded in hash-chained audit).
+ * @param domain - control domain.
+ * @param newAuthorityId - new authority id.
+ * @param reason - non-empty human reason.
+ * @param newServiceKey - optional `ctx` service key for the new authority.
+ * @returns Updated domain ownership specification.
+ */
+overrideAuthority(domain: ControlDomain, newAuthorityId: string, reason: string, newServiceKey?: string): DomainOwnershipSpec
+
+/**
+ * Check whether claimant is the authoritative service of the domain.
+ * @param domain - control domain.
+ * @param claimantId - claimant participant id.
+ * @returns true iff claimant is the unique authority.
+ */
+isAuthoritative(domain: ControlDomain, claimantId: string): boolean
+
+/**
+ * Assert that claimant is the authoritative owner; denies and audits on failure.
+ * @param domain - control domain.
+ * @param claimantId - claimant participant id.
+ */
+assertAuthoritative(domain: ControlDomain, claimantId: string): void
+
+/**
+ * Non-throwing authority check returning machine code and reason.
+ * @param domain - control domain.
+ * @param claimantId - claimant participant id.
+ * @returns Authority check result.
+ */
+checkAuthority(domain: ControlDomain, claimantId: string): AuthorityCheckResult
+
+/**
+ * Resolve the delegation chain from a participant up to its domain authority.
+ * @param domain - control domain.
+ * @param id - starting participant id.
+ * @returns Chain of participant ids ending at authorityId.
+ */
+delegationChain(domain: ControlDomain, id: string): string[]
+
+/**
+ * Audit all four domains (and live `ctx` mounting when available).
+ * @param options - `requireMountedAuthorities` also requires authority `ctx` keys to be present.
+ * @returns Convergence audit report.
+ */
+auditRuntime(options?: { readonly requireMountedAuthorities?: boolean }): ControlPlaneAudit
+
+/**
+ * List hash-chained control-plane audit entries.
+ * @returns Copy of all audit entries.
+ */
+auditEntries(): AuditEntry[]
+
+/**
+ * Verify the hash-chained control-plane audit log integrity.
+ * @returns `{ ok, length, firstBadSeq }` verification result.
+ */
+verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }
+
+/**
+ * Record a unified trace event (redacted).
+ * @param input - trace event input.
+ * @returns Recorded trace event.
+ */
+traceEvent(input: TraceEventInput): TraceEvent
+
+/**
+ * Start a unified trace span (`turn`, `step`, `tool`, `model`, `memory`, `approval`, `delivery`).
+ * @param domain - trace domain.
+ * @param name - span name.
+ * @param options - parent context and attributes.
+ * @returns Span handle to `.end()`.
+ */
+traceSpan(domain: TraceDomain, name: string, options?: StartSpanOptions): TraceSpan
+
+/**
+ * Query recorded trace events.
+ * @param filter - optional trace/session/domain/time/limit filter.
+ * @returns Matching trace events.
+ */
+traceQuery(filter?: TraceFilter): TraceEvent[]
+
+/**
+ * Check whether all seven trace domains have recorded entries.
+ * @param sessionId - optional session filter.
+ * @returns Coverage report.
+ */
+traceCoverage(sessionId?: string): TraceCoverage
+
+/**
+ * Get trace store statistics.
+ * @returns Trace statistics.
+ */
+traceStats(): TraceStoreStats
+
+/**
+ * Return persisted ownership snapshot for inspection or migration.
+ * @returns Ownership snapshot.
+ */
+ownershipSnapshot(): OwnershipSnapshot
+```
+
+Source: [`packages/guard/control-plane/src/service.ts`](../../packages/guard/control-plane/src/service.ts)
+
+<a id="ctxextensiontrust--extensiontrustservice"></a>
+
+### `ctx.extensionTrust` — `ExtensionTrustService`
+
+Cordis service providing capability manifests, trust verification, DSH rc contract tests and rollout/rollback controls under `ctx.extensionTrust`.
+
+```ts cordis-catalog
+/**
+ * Validate and normalize an untrusted capability manifest against host policy limits.
+ * @param input - Candidate manifest object from a plugin, MCP config, connector or SKILL.md.
+ * @param policyLimits - Optional per-call limit overrides merged over service limits.
+ * @returns Validation result with errors, warnings and normalized manifest.
+ */
+validateManifest(input: unknown, policyLimits: Partial<ManifestPolicyLimits> = {}): ManifestValidationResult
+
+/**
+ * Sign a validated manifest with an Ed25519 private key PEM (used in memory only, never persisted).
+ * @param manifest - Validated capability manifest to sign.
+ * @param privateKeyPem - Ed25519 PKCS#8 private key PEM.
+ * @param keyId - Optional explicit key id; defaults to derived public key digest prefix.
+ * @returns Signed manifest wrapper with base64 signature and canonical digest.
+ */
+signManifest(manifest: CapabilityManifest, privateKeyPem: string, keyId?: string): SignedCapabilityManifest
+
+/**
+ * Evaluate trust (blocklist, builtin allowance, hash pins, allowlist, ed25519 signature)
+ * for a manifest and optional detached signature wrapper, recording an audit entry.
+ * @param input - Manifest input plus optional `signed` signature and loader `context`.
+ * @returns Trust decision with basis and machine code.
+ */
+trustManifest(input: { readonly manifest: unknown readonly signed?: unknown readonly context?: TrustSubjectContext }): TrustDecision
+
+/**
+ * Unified authorization gate combining manifest validation, rollout enforcement
+ * (halted or rolled-back candidates are rejected immediately), trust policy and
+ * fine-grained permission matching. Fails closed on every missing check.
+ * @param input - Manifest, permission operation, optional signature and loader context.
+ * @returns Operation authorization result with code and reason.
+ */
+authorize(input: { readonly manifest: unknown readonly operation: PermissionOperation readonly signed?: unknown readonly context?: TrustSubjectContext }): OperationAuthorization
+
+/**
+ * Capture a compatibility contract baseline from a workspace checkout (read-only scan).
+ * @param repoRoot - Repository root directory to inspect.
+ * @param options - Upstream DSH target version and optional service key override.
+ * @returns Baseline snapshot.
+ */
+captureBaseline(repoRoot: string, options: CollectBaselineOptions = {}): ContractBaseline
+
+/**
+ * Run upstream DSH rc contract tests between two baselines and audit the verdict.
+ * @param baseline - Known-good baseline baseline captured before the upgrade.
+ * @param candidate - Candidate baseline built from the upstream DSH rc.
+ * @param options - Optional time-bounded waivers and reference time.
+ * @returns Contract test report (`passed` true iff zero unwaived breaking findings).
+ */
+runContractTests( baseline: ContractBaseline, candidate: ContractBaseline, options: ContractTestOptions = {}, ): ContractTestReport
+
+/**
+ * Check whether one manifest's declared `engines.dsh` range accepts a target upstream DSH version.
+ * @param manifestInput - Manifest candidate carrying optional `engines.dsh`.
+ * @param targetDshVersion - Target upstream DSH version (for example `0.4.0-rc.2`).
+ * @returns `{ compatible, reason }` evaluated with prerelease support.
+ */
+checkEngineCompatibility(manifestInput: unknown, targetDshVersion: string): { readonly compatible: boolean; readonly reason: string }
+
+/**
+ * Start a new canary rollout for an extension subject. An active rollout for the
+ * same subject must be rolled back or halted first (never silently overwritten).
+ * @param input - Rollout configuration including candidate version and previous version.
+ * @returns Persisted rollout record.
+ */
+startRollout(input: StartRolloutInput): RolloutRecord
+
+/**
+ * Adjust rollout percentage (0–100) while in canary or rolling-out status.
+ * @param id - Rollout id (`<kind>:<subjectId>`).
+ * @param percentage - Target cohort percentage.
+ * @param actor - Actor performing the change.
+ * @param reason - Reason recorded in audit log.
+ * @returns Updated rollout record.
+ */
+setRolloutPercentage(id: string, percentage: number, actor: string, reason: string = 'rollout percentage updated'): RolloutRecord
+
+/**
+ * Promote a rollout to 100% (candidate served to everyone). Keeps `previousVersion`
+ * so one-click rollback remains available after full promotion.
+ * @param id - Rollout id.
+ * @param actor - Actor performing promotion.
+ * @param reason - Promotion reason for audit.
+ * @returns Updated rollout record (idempotent when already promoted).
+ */
+promoteRollout(id: string, actor: string = 'operator', reason: string = 'promoted to 100%'): RolloutRecord
+
+/**
+ * One-click rollback: atomically mark the rollout rolled back, persist to disk
+ * (fsync + rename) and append to the hash-chained audit log before returning.
+ * After return, `rolloutDecision` and `authorize` immediately stop serving the candidate.
+ * @param id - Rollout id to roll back.
+ * @param actor - Actor triggering rollback (default `operator`).
+ * @param reason - Rollback reason for audit (default `one-click rollback`).
+ * @returns Rolled-back rollout record.
+ */
+rollbackRollout(id: string, actor: string = 'operator', reason: string = 'one-click rollback'): RolloutRecord
+
+/**
+ * One-click global rollback: roll back every non-terminal rollout in one atomic state write.
+ * @param actor - Actor triggering global rollback.
+ * @param reason - Reason recorded in the audit log.
+ * @returns Updated rollout records (all rolled-back or previously rolled-back records).
+ */
+rollbackAll(actor: string = 'operator', reason: string = 'global one-click rollback'): readonly RolloutRecord[]
+
+/**
+ * Halt a rollout immediately (`rolloutDecision` returns `allowed: false` for all traffic).
+ * @param id - Rollout id to halt.
+ * @param actor - Actor triggering halt.
+ * @param reason - Halt reason for audit.
+ * @returns Halted rollout record.
+ */
+haltRollout(id: string, actor: string = 'operator', reason: string = 'emergency halt'): RolloutRecord
+
+/**
+ * Resolve the serving decision for one subject and stickiness bucket key
+ * (for example tenant id, user id or session id). Bucketless callers outside
+ * the explicit cohort never flip randomly into a partial canary.
+ * @param kind - Extension subject kind.
+ * @param subjectId - Extension subject id.
+ * @param bucketKey - Optional stable bucketing key for deterministic cohort assignment.
+ * @returns Deterministic serving decision.
+ */
+rolloutDecision(kind: StartRolloutInput['kind'], subjectId: string, bucketKey?: string): RolloutDecision
+
+/**
+ * Read a rollout record by id if present.
+ * @param id - Rollout id.
+ * @returns Rollout record or undefined.
+ */
+getRollout(id: string): RolloutRecord | undefined
+
+/**
+ * List all known rollout records sorted by id.
+ * @returns Sorted rollout records.
+ */
+listRollouts(): readonly RolloutRecord[]
+
+/**
+ * Return recorded audit entries in chain order.
+ * @returns Immutable array of hash-chained audit entries.
+ */
+auditEntries(): readonly AuditEntry[]
+
+/**
+ * Verify the hash chain of the persisted audit log.
+ * @returns Chain integrity report (`ok`, `length`, `firstBadSeq`).
+ */
+verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }
+```
+
+Source: [`packages/extensions/extension-trust/src/service.ts`](../../packages/extensions/extension-trust/src/service.ts)
+
 <a id="ctxheadlessstartup--headlessstartupvalues"></a>
 
 ### `ctx.headlessStartup` — `HeadlessStartupValues`
@@ -394,6 +702,82 @@ async reconcileProfile(requiredIds: readonly string[] = []): Promise<ProfileReco
 ```
 
 Source: [`packages/boot/hmr/src/index.ts`](../../packages/boot/hmr/src/index.ts)
+
+<a id="ctxplatformops--platformopsservice"></a>
+
+### `ctx.platformOps` — `PlatformOpsService`
+
+`ctx.platformOps` service. Never auto-mounted into base profiles; opt-in only.
+
+```ts cordis-catalog
+/**
+ * Evaluate one release plan against channel, Windows-Beta ban, digest, signature
+ * and observability gates; records the decision to the audit log.
+ * @param input - release metadata and evidence.
+ * @returns preflight decision.
+ */
+evaluateReleasePlan(input: ReleasePlanInput): ReleasePlanDecision
+
+/**
+ * Verify a macOS app bundle or DMG on a macOS host (fail-closed `checked: false` elsewhere).
+ * @param artifactPath - `.app` or `.dmg` path.
+ * @param options - Gatekeeper and notarization preferences.
+ * @returns signature verification facts (also recorded to the audit log).
+ */
+verifyMacOSBundle(artifactPath: string, options: VerifyMacOSBundleOptions = {}): MacosSignatureVerification
+
+/**
+ * Verify a Linux AppImage on disk (ELF header, AppImage magic, SHA-256 and mode).
+ * @param filePath - AppImage path.
+ * @param options - expected digest and executable-bit policy.
+ * @returns verification result (also recorded to the audit log).
+ */
+async verifyLinuxAppImage(filePath: string, options: VerifyAppImageOptions = {}): Promise<AppImageVerification>
+
+/**
+ * Record one performance latency sample.
+ * @param metric - metric name (for example `app.startup` or `turn.duration`).
+ * @param durationMs - duration in milliseconds.
+ */
+recordPerformance(metric: string, durationMs: number): void
+
+/**
+ * Read percentile statistics for one metric or all metrics.
+ * @param metric - optional metric name; omitted returns all metrics.
+ * @returns performance statistics.
+ */
+performanceStats(metric?: string): readonly PerfStats[]
+
+/**
+ * Aggregate raw `crash-*.log` report contents.
+ * @param texts - raw crash report texts.
+ * @returns aggregated crash summary.
+ */
+summarizeCrashes(texts: readonly string[]): CrashSummary
+
+/**
+ * Evaluate observability budgets from crash texts, a crash directory and current
+ * performance samples, then record the report to the audit log.
+ * @param budgets - crash rate and latency budgets.
+ * @param options - crash sources and session denominator.
+ * @returns budget report.
+ */
+async evaluateObservability( budgets: ObservabilityBudget, options: EvaluateObservabilityOptions = {}, ): Promise<ObservabilityBudgetReport>
+
+/**
+ * List audit entries written by this service.
+ * @returns audit log entries.
+ */
+auditEntries(): AuditEntry[]
+
+/**
+ * Verify integrity of the service's hash-chained audit log.
+ * @returns chain verification result.
+ */
+verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }
+```
+
+Source: [`packages/boot/platform-ops/src/service.ts`](../../packages/boot/platform-ops/src/service.ts)
 
 <a id="ctxpluginmanager--pluginmanager"></a>
 

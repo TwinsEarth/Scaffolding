@@ -34,14 +34,19 @@ interface CliValues {
  * Read the Scaffold product version recorded in gate reports.
  * @returns Version string or `unknown` when the manifest cannot be read.
  */
+function readScaffoldVersion(): string {
+  const parsed: unknown = JSON.parse(readFileSync(join(SCAFFOLD_ROOT, 'package.json'), 'utf8'))
+  if (typeof parsed === 'object' && parsed !== null) {
+    const version = (parsed as { version?: unknown }).version
+    if (typeof version === 'string') return version
+  }
+  return ''
+}
+
 function scaffoldVersion(): string {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(join(SCAFFOLD_ROOT, 'package.json'), 'utf8'))
-    if (typeof parsed === 'object' && parsed !== null) {
-      const version = (parsed as { version?: unknown }).version
-      if (typeof version === 'string' && version.length > 0) return version
-    }
-  } catch {
+    return readScaffoldVersion() || 'unknown'
+  } catch (_manifestUnavailable) {
     // Version is informational; the gate still runs and records unknown.
   }
   return 'unknown'
@@ -146,7 +151,7 @@ export async function runRattleGateCli(argv: string[]): Promise<number> {
   }
   let raw: unknown
   try {
-    raw = JSON.parse(readFileSync(configPath, 'utf8')) as unknown
+    raw = JSON.parse(readFileSync(configPath, 'utf8'))
   } catch (error: unknown) {
     process.stderr.write(`rattle:verify: cannot parse config ${configPath}: ${error instanceof Error ? error.message : String(error)}\n`)
     return 2

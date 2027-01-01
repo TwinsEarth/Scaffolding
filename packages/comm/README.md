@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The `comm/` group contains the Scaffold main communication layer added on top of DeepSeek Harness. It provides tree-scoped agent messaging, a permission-gated external SDK gateway, tamper-evident audit verification, and Rattle proof gates with promotion controls.
+The `comm/` group contains the Scaffold main communication layer added on top of DeepSeek Harness. It provides tree-scoped agent messaging, a permission-gated external SDK gateway, tamper-evident audit verification, and Rattle proof gates with promotion controls. See the [comm subsystem](../../docs/subsystems/comm.md) for the shared contract.
 
 ## Table of Contents
 

@@ -20,15 +20,15 @@ async function mount(dataDir: string, extra: Record<string, unknown> = {}): Prom
 }
 
 function fakeSession(id = 'session-1'): Session {
-  return { id } as unknown as Session
+  return { id } as Session
 }
 
 function event(type: string, data: Record<string, unknown>): SessionEvent {
-  return { type, data, seq: 0, time: 1 } as unknown as SessionEvent
+  return { type, data, seq: 0, time: 1 } as SessionEvent
 }
 
 function emitBus(ctx: Context, name: string, payload: unknown): void {
-  (ctx as unknown as { emit(name: string, payload: unknown): void }).emit(name, payload)
+  ctx.events.emit(name, payload)
 }
 
 describe('outcome evaluation feedback loop (v3.5.0)', () => {

@@ -51,6 +51,9 @@ export interface NormalSessionTokenUsage {
  * Callers persist their own session ledger; this class only computes the policy decision.
  */
 export class NormalSessionTokenBudget {
+  /**
+   * Effective token-budget configuration.
+   */
   readonly config: Required<NormalSessionTokenBudgetConfig>
   private readonly now: () => number
   private dayKey = ''
@@ -79,7 +82,11 @@ export class NormalSessionTokenBudget {
     }
   }
 
-  /** Current per-session and per-day usage snapshot. */
+  /**
+   * Current per-session and per-day usage snapshot.
+   * @param sessionId - Session identifier.
+   * @returns The resulting value.
+   */
   snapshot(sessionId: string): { readonly taskUsed: number; readonly dailyUsed: number; readonly dayKey: string } {
     this.rollDay()
     return { taskUsed: this.sessionUsed.get(sessionId) ?? 0, dailyUsed: this.dailyUsed, dayKey: this.dayKey }
@@ -123,7 +130,11 @@ export class NormalSessionTokenBudget {
     }
   }
 
-  /** Settle provider-reported usage after a completed call (no double counting across resume). */
+  /**
+   * Settle provider-reported usage after a completed call (no double counting across resume).
+   * @param sessionId - Session identifier.
+   * @param usage - Token usage of the call.
+   */
   settle(sessionId: string, usage: NormalSessionTokenUsage): void {
     this.rollDay()
     const input = Number.isFinite(usage.inputTokens) ? Math.max(0, usage.inputTokens) : 0
@@ -136,7 +147,10 @@ export class NormalSessionTokenBudget {
     this.dailyUsed += total
   }
 
-  /** Forget one finished session's task counter (day counter remains). */
+  /**
+   * Forget one finished session's task counter (day counter remains).
+   * @param sessionId - Session identifier.
+   */
   resetSession(sessionId: string): void {
     this.sessionUsed.delete(sessionId)
   }

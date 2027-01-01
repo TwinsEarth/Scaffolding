@@ -194,6 +194,97 @@ interface SandboxBackendDescription {
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.zh.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxexecutionbroker--executionbrokerservice"></a>
+
+### `ctx.executionBroker` — `ExecutionBrokerService`
+
+ExecutionBrokerService service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * Register or replace a named backend.
+ * @param backend - backend parameter.
+ */
+registerBackend(backend: ExecutionBackend): void
+
+/**
+ * Attach the LayerFS checkpoint bridge used automatically for risk tasks.
+ * @param layerfs - layerfs parameter.
+ */
+attachLayerFs(layerfs: LayerFsCheckpointBridge): void
+
+/**
+ * Attach the Rattle promotion gate used before promoting code-generation results.
+ * @param gate - gate parameter.
+ */
+attachPromotionGate(gate: RattlePromotionGate): void
+
+/**
+ * Capability matrix for all registered backends, including live health.
+ * @returns The method result.
+ */
+async environments(): Promise<Array<EnvironmentDescriptor & { healthy: boolean; detail?: string }>>
+
+/**
+ * Broker lifecycle audit events.
+ * @returns The method result.
+ */
+auditEvents(): readonly { at: string; type: string; taskId?: string; backend?: string; detail?: string }[]
+
+/**
+ * Prepare a backend handle with capability checks. Untrusted tasks on non-isolated backends fail closed.
+ * Risk tasks require a LayerFS checkpoint before execution.
+ * @param spec - spec parameter.
+ * @returns The method result.
+ */
+async prepare(spec: BrokerPrepareSpec): Promise<ExecutionHandle>
+
+/**
+ * Execute a command and, for risk tasks, take an automatic post-execution LayerFS checkpoint.
+ * @param handle - handle parameter.
+ * @param command - command parameter.
+ * @param opts - opts parameter.
+ * @returns The method result.
+ */
+async exec(handle: ExecutionHandle, command: string, opts: BrokerExecOptions = {}): Promise<ExecutionResult>
+
+/**
+ * Snapshot handled workspace through the backend and remember its manifest for restore checks.
+ * @param handle - handle parameter.
+ * @param label - label parameter.
+ * @returns The method result.
+ */
+async snapshot(handle: ExecutionHandle, label: string = 'snapshot'): Promise<ExecutionSnapshot>
+
+/**
+ * Restore a snapshot and fail closed if the restored workspace hash differs from the snapshot manifest.
+ * @param handle - handle parameter.
+ * @param snapshotRef - snapshotRef parameter.
+ * @returns The method result.
+ */
+async restore(handle: ExecutionHandle, snapshotRef: string): Promise<{ manifestHash: string; verified: true }>
+
+/**
+ * Promote a snapshot to a target workspace. Requires explicit user approval and passing tests;
+ * when a Rattle gate is attached it must also allow the promotion and returns a proof reference.
+ * @param handle - handle parameter.
+ * @param snapshotRef - snapshotRef parameter.
+ * @param targetWorkspace - targetWorkspace parameter.
+ * @param approval - approval parameter.
+ * @param options - options parameter.
+ * @returns The method result.
+ */
+async promote( handle: ExecutionHandle, snapshotRef: string, targetWorkspace: string, approval: PromotionApproval, options: { rattleProof?: unknown; codeTask?: boolean } = {}, ): Promise<PromotionResult>
+
+/**
+ * List snapshot metadata known to the broker.
+ * @returns The method result.
+ */
+listSnapshots(): readonly ExecutionSnapshot[]
+```
+
+Source: [`packages/execution/execution-broker/src/index.ts`](../../packages/execution/execution-broker/src/index.ts)
+
 <a id="ctxsandbox--sandboxprovider-abstract-seam"></a>
 
 ### `ctx.sandbox` — `SandboxProvider` (abstract seam)
@@ -284,4 +375,23 @@ overrideOf(session: Session): SandboxMode | undefined
 Types: [Session](session.zh.md)
 
 Source: [`packages/sandbox/sandbox-policy/src/index.ts`](../../packages/sandbox/sandbox-policy/src/index.ts)
+
+<a id="execution-events"></a>
+
+### `execution/*` events
+
+<a id="executionbrokerevent--emit"></a>
+
+#### `execution/broker/event` — emit
+
+Emitted for broker lifecycle and policy events. @mode emit
+
+```ts cordis-catalog
+/** Emitted for broker lifecycle and policy events. @mode emit
+ * @param event - The broker lifecycle event payload.
+ */
+'execution/broker/event'(event: { readonly at: string; readonly type: string; readonly taskId?: string; readonly backend?: string; readonly detail?: string }): void
+```
+
+Source: [`packages/execution/execution-broker/src/index.ts`](../../packages/execution/execution-broker/src/index.ts)
 <!-- END GENERATED cordis-surface -->

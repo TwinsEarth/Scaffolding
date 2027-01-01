@@ -276,7 +276,13 @@ function withStatus(obligations: RattleObligationInput[], status: ProofObligatio
 
 /** Real subprocess-backed Rattle / AnTT / x86-model provider. */
 export class RattleVerifier {
+  /**
+   * Verifier configuration.
+   */
   readonly config: RattleConfig
+  /**
+   * Execution environment the verifier inspects.
+   */
   readonly environment: RattleEnvironment | undefined
   private readonly commands: { rattle: RattleCommandSpec; antt: RattleCommandSpec; x86Model: RattleCommandSpec }
   private readonly timeoutMs: number
@@ -344,6 +350,9 @@ export class RattleVerifier {
   /**
    * Resolve one filesystem path against configured allowed roots and return
    * the absolute path. Without `allowedRoots` every path is accepted.
+   * @param input - Input payload.
+   * @param label - Human-readable label.
+   * @returns The resulting string.
    */
   authorizePath(input: string, label: string): string {
     assertString(input, label)
@@ -384,7 +393,12 @@ export class RattleVerifier {
     }
   }
 
-  /** Check one toolchain version, probing `--version` when not pinned in config. */
+  /**
+   * Check one toolchain version, probing `--version` when not pinned in config.
+   * @param kind - Message kind.
+   * @param signal - Abort signal that cancels the operation.
+   * @returns The resulting value.
+   */
   async probeVersion(kind: 'rattle' | 'antt' | 'x86Model', signal?: AbortSignal): Promise<string> {
     const spec = this.commands[kind]
     if (spec.version !== undefined) return spec.version
@@ -397,7 +411,11 @@ export class RattleVerifier {
       }).then((outcome) => {
         if (outcome.exitCode !== 0 || outcome.timedOut || outcome.aborted) {
           const detail = outcome.output.trim().split(/\r?\n/).filter(item => item.length > 0).slice(-3).join(' | ')
-          const reason = outcome.timedOut ? 'timed out' : outcome.aborted ? 'aborted' : detail === '' ? 'no probe output' : detail
+          let reason: string
+          if (outcome.timedOut) reason = 'timed out'
+          else if (outcome.aborted) reason = 'aborted'
+          else if (detail === '') reason = 'no probe output'
+          else reason = detail
           throw new CommError(COMM_ERROR_CODES.RATTLE_TOOLCHAIN_UNAVAILABLE,
             `${spec.bin} version probe failed (exit=${String(outcome.exitCode)}): ${reason}. Check comm.rattle.commands.${kind}.bin/version or install ${spec.bin} on PATH.`,
             { tool: kind, output: outcome.output.slice(-2048) })
@@ -418,6 +436,8 @@ export class RattleVerifier {
   /**
    * Run the Rattle compiler. In `unproved` mode the result is always
    * `unproved` (never `proved`) even when the compiler exits 0.
+   * @param request - Request to handle.
+   * @returns The resulting value.
    */
   async compile(request: RattleCompileRequest): Promise<RattleCompileResult> {
     if (typeof request !== 'object' || request === null) {
@@ -495,7 +515,11 @@ export class RattleVerifier {
     return result
   }
 
-  /** Run `antt check <targetPath>` with the shared AnTT cache directory. */
+  /**
+   * Run `antt check <targetPath>` with the shared AnTT cache directory.
+   * @param request - Request to handle.
+   * @returns The resulting value.
+   */
   async checkAntt(request: RattleAnttRequest): Promise<RattleAnttResult> {
     if (typeof request !== 'object' || request === null) {
       throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, 'antt request must be an object')
@@ -532,7 +556,11 @@ export class RattleVerifier {
     return result
   }
 
-  /** Run a lowered binary under the x86-model runner (`x86-run`). */
+  /**
+   * Run a lowered binary under the x86-model runner (`x86-run`).
+   * @param request - Request to handle.
+   * @returns The resulting value.
+   */
   async checkX86Model(request: RattleX86Request): Promise<RattleX86Result> {
     if (typeof request !== 'object' || request === null) {
       throw new CommError(COMM_ERROR_CODES.RATTLE_INVALID_REQUEST, 'x86-model request must be an object')
@@ -575,6 +603,8 @@ export class RattleVerifier {
    * Run the full promotion pipeline: Rattle compile, AnTT check, x86-model
    * verification, bundle construction and proof-gate evaluation. Missing
    * stages are recorded honestly (`unproved`/`skipped`) and fail the gate.
+   * @param request - Request to handle.
+   * @returns The resulting value.
    */
   async prove(request: RattleProveRequest): Promise<RattleProveResult> {
     if (typeof request !== 'object' || request === null) {
@@ -680,7 +710,11 @@ export class RattleVerifier {
     }
   }
 
-  /** Hash a file or directory tree deterministically (relative paths included). */
+  /**
+   * Hash a file or directory tree deterministically (relative paths included).
+   * @param targetPath - Target path.
+   * @returns The resulting string.
+   */
   hashSourceTree(targetPath: string): string {
     const hash = createHash('sha256')
     const stats = this.statOrThrow(targetPath)

@@ -73,6 +73,7 @@
     { "path": "./packages/agentos/agentos-token" },
     { "path": "./packages/agentos/agentos-core" },
     { "path": "./packages/boot/remote-config" },
+    { "path": "./packages/boot/platform-ops" },
     { "path": "./packages/experimental/im-bundle" },
     { "path": "./packages/experimental/im" },
     { "path": "./packages/experimental/im-connector" },
@@ -261,7 +262,7 @@
     { "path": "./packages/credentials/credentials" },
     { "path": "./packages/credentials/credentials-local" },
     { "path": "./packages/credentials/authorization" },
-    { "path": "./packages/experimental/tool-session-query" },
+    { "path": "./packages/session-query/tool-session-query" },
     { "path": "./packages/storage/storage" },
     { "path": "./packages/storage/storage-json" },
     { "path": "./packages/storage/storage-sqlite" },
@@ -486,6 +487,11 @@
     { "path": "./packages/execution/execution-broker" },
     { "path": "./packages/skill/skill-learning" },
     { "path": "./packages/im/im-gateway" },
-    { "path": "./packages/im/im-bundle" }
+    { "path": "./packages/im/im-bundle" },
+    { "path": "./packages/agentos/memory-provider" },
+    { "path": "./packages/extensions/extension-trust" },
+    { "path": "./packages/extensions/integration-seams" },
+    { "path": "./packages/guard/control-plane" },
+    { "path": "./packages/feedback/eval-governance" }
   ]
 }

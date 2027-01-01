@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -138,8 +138,9 @@ async function sha256File(file: string): Promise<string> {
 function selectAsset(release: GithubRelease, platform: NodeJS.Platform, arch: string): ClientReleaseAsset | undefined {
   let pattern: RegExp | undefined
   if (platform === 'win32') pattern = /-win-x64-unsigned\.exe$/iu
-  // Beta installers carry `-macOS-arm64-unsigned.dmg`; stable installers `-mac-arm64-unsigned.dmg`.
-  else if (platform === 'darwin' && arch === 'arm64') pattern = /-mac(?:OS)?-arm64-unsigned\.dmg$/iu
+  // Artifact suffix follows electron-builder output.suffix: '', '-unsigned' or '-unnotarized'.
+  else if (platform === 'darwin' && arch === 'arm64') pattern = /-mac(?:OS)?-arm64(?:-unsigned|-unnotarized)?\.dmg$/iu
+  else if (platform === 'linux' && arch === 'x64') pattern = /-linux-x86_64(?:-unsigned|-unnotarized)?\.AppImage$/iu
   if (pattern === undefined || !Array.isArray(release.assets)) return undefined
   for (const candidate of release.assets as GithubAsset[]) {
     if (typeof candidate.name !== 'string' || !pattern.test(candidate.name)) continue
@@ -160,13 +161,16 @@ export function parseReleases(payload: unknown, platform: NodeJS.Platform, arch:
     const version = raw.tag_name.replace(/^v/u, '')
     const parsed = parseClientVersion(version)
     if (parsed === undefined) continue
+    const prerelease = raw.prerelease === true || parsed.prerelease.length > 0
+    // Current release policy ships Beta builds only for macOS and Linux; Windows sees formal releases only.
+    if (platform === 'win32' && prerelease) continue
     const asset = selectAsset(raw, platform, arch)
     if (asset === undefined) continue
     const published = typeof raw.published_at === 'string' ? raw.published_at : raw.created_at
     releases.push({
       version,
       publishedAt: typeof published === 'string' ? published : new Date(0).toISOString(),
-      prerelease: raw.prerelease === true || parsed.prerelease.length > 0,
+      prerelease,
       asset,
     })
   }
@@ -273,10 +277,21 @@ async function getClientId(): Promise<string> {
   return value
 }
 
-function platformKey(): 'win-x64' | 'mac-arm64' {
-  if (process.platform === 'win32') return 'win-x64'
-  if (process.platform === 'darwin' && process.arch === 'arm64') return 'mac-arm64'
+/**
+ * Update-feed platform key matching publisher and relay target identifiers.
+ * @param platform - Node platform identifier.
+ * @param arch - Node architecture identifier.
+ * @returns The canonical update target key (`win-x64`, `mac-arm64` or `linux-x64`).
+ */
+export function resolveUpdatePlatformKey(platform: NodeJS.Platform, arch: string): 'win-x64' | 'mac-arm64' | 'linux-x64' {
+  if (platform === 'win32') return 'win-x64'
+  if (platform === 'darwin' && arch === 'arm64') return 'mac-arm64'
+  if (platform === 'linux' && arch === 'x64') return 'linux-x64'
   throw /* plain-error: client update shows this message directly in the settings UI; the renderer has no HarnessError carrier. */ new Error('client update: unsupported platform')
+}
+
+function platformKey(): 'win-x64' | 'mac-arm64' | 'linux-x64' {
+  return resolveUpdatePlatformKey(process.platform, process.arch)
 }
 
 async function showFallbackDialog(reason: 'blocked' | 'slow' | 'failures'): Promise<boolean> {
@@ -312,6 +327,12 @@ async function installerReady(target: string, size: number, digest: string | und
   }
 }
 
+/** Cached installer names owned by this updater (AppImage, unsigned/signed DMG, formal Windows exe). */
+const CACHED_INSTALLER_NAME = new RegExp(
+  String.raw`^TwinsEarth-Harness-.+-(?:mac(?:OS)?-arm64(?:-unsigned|-unnotarized)?|win-x64-unsigned|linux-x86_64(?:-unsigned|-unnotarized)?)\.(?:dmg|exe|AppImage)$`,
+  'iu',
+)
+
 /** Remove interrupted downloads and cached installers that no longer match a listed release. */
 async function pruneUpdateCache(directory: string, listedNames: ReadonlySet<string>): Promise<void> {
   let names: string[]
@@ -322,7 +343,7 @@ async function pruneUpdateCache(directory: string, listedNames: ReadonlySet<stri
   }
   for (const name of names) {
     const interrupted = name.endsWith('.part')
-    const installer = /^TwinsEarth-Harness-.+-(?:mac(?:OS)?-arm64|win-x64)-unsigned\.(?:dmg|exe)$/iu.test(name)
+    const installer = CACHED_INSTALLER_NAME.test(name)
     if (!interrupted && !(installer && !listedNames.has(name))) continue
     await rm(join(directory, name), { force: true }).catch(() => {})
   }
@@ -656,6 +677,8 @@ async function promptInstaller(target: string, version: string, report: (progres
   }
   if (result.response !== 0) return
   if (process.platform !== 'win32') {
+    // AppImage files are written with 0o600 and cannot be launched by the OS until executable.
+    if (process.platform === 'linux' && target.endsWith('.AppImage')) await chmod(target, 0o755)
     const failure = await shell.openPath(target)
     if (failure !== '') await showInstallerFailure(target, failure)
     return

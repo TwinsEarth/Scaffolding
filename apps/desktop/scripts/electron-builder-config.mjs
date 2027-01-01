@@ -87,6 +87,28 @@ export function createElectronBuilderConfig(
       }
       layerFsResources.push({ from: source, to: `layerfs/${name}` })
     }
+    if (resolvedPlatform === 'linux') {
+      // LayerFS resolves its namespaces daemon and default sandbox-image.tar from
+      // <cli>/../bundle/linux-<rustArch>/, and looks for layerfs-sandbox-helper beside
+      // the daemon. Keep the original layerfs/ resources and mirror the complete
+      // sandbox bundle into resources/bundle/linux-<rustArch>/.
+      let rustArch = ''
+      if (resolvedArch === 'x64') rustArch = 'x86_64'
+      else if (resolvedArch === 'arm64') rustArch = 'aarch64'
+      if (rustArch === '') {
+        throw new Error(`desktop package: Linux LayerFS sandbox bundle does not support architecture ${resolvedArch}`)
+      }
+      const explicitBundleDir = env.SCAFFOLD_LAYERFS_BUNDLE_DIR?.trim() ?? ''
+      const layerFsBundleDir = explicitBundleDir !== '' ? resolve(explicitBundleDir) : layerFsBinDir
+      for (const name of ['layerfs', 'layerfs-daemon', 'layerfs-sandbox-helper', 'sandbox-image.tar']) {
+        const baseDir = name === 'layerfs' || name === 'layerfs-daemon' ? layerFsBinDir : layerFsBundleDir
+        const source = join(baseDir, name)
+        if (!existsSync(source)) {
+          throw new Error(`desktop package: Linux LayerFS sandbox bundle file not found at ${source}; build layerfs-sandbox-helper and generate sandbox-image.tar with apps/desktop/scripts/layerfs-linux-bundle.mjs (or set SCAFFOLD_LAYERFS_BUNDLE_DIR)`)
+        }
+        layerFsResources.push({ from: source, to: `bundle/linux-${rustArch}/${name}` })
+      }
+    }
   }
   let primaryRuntimeDestination
   let dshDestination

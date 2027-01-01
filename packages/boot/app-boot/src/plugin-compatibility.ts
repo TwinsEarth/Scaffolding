@@ -48,7 +48,11 @@ export function getDshRuntimeVersion(): string {
   return runtimeVersionOf(Object.hasOwn(manifest, 'version') ? manifest.version : undefined)
 }
 
-/** Upstream DSH contract for third-party plugins, independent of the distribution's package version. */
+/**
+ * Upstream DSH contract for third-party plugins, independent of the distribution's package version.
+ * @param fallback - Fallback value.
+ * @returns The resulting string.
+ */
 export function getDshPlatformVersion(fallback = getDshRuntimeVersion()): string {
   const platform = process.env.DSH_PLATFORM_VERSION
   return platform !== undefined && platform.trim() !== '' ? runtimeVersionOf(platform) : runtimeVersionOf(fallback)
@@ -97,6 +101,7 @@ function unmetRequirements(
  * @param runtimeVersion - running dsh version, defaulting to this app-boot package.
  * @returns unmet requirements and exemption status, or undefined when every requirement is met.
  * @throws for malformed manifest engines or peer fields, invalid runtime versions, or missing identity on a mismatch.
+ * @param platformVersion - Platform version to evaluate.
  */
 export function evaluatePluginCompatibility(
   manifest: object,

@@ -279,6 +279,99 @@ publish(topic: string, payload: InspectorJsonValue, monotonicMs?: number): void
 
 Source: [`packages/experimental/inspector/src/index.ts`](../../packages/experimental/inspector/src/index.ts)
 
+<a id="ctxintegrationseams--integrationseamsservice"></a>
+
+### `ctx.integrationSeams` — `IntegrationSeamsService`
+
+`ctx.integrationSeams` service: constructs and tracks network/execution/verification seam adapters, records seam lifecycle events to a hash-chained audit log, and can attach them to `ctx.executionBroker` on demand (never auto-mounted by default).
+
+```ts cordis-catalog
+/**
+ * Create, register and audit a W2M network seam.
+ * @param options - W2M bridge or adapter and allowed targets.
+ * @returns Created W2M network seam.
+ */
+createW2mSeam(options: W2mSeamOptions): W2mNetworkSeam
+
+/**
+ * Create, register and audit an IM2A network seam.
+ * @param options - IM2A endpoint, token env var and allowed targets.
+ * @returns Created IM2A network seam.
+ */
+createIm2aSeam(options: Im2aSeamOptions): Im2aNetworkSeam
+
+/**
+ * Look up a registered network seam by id.
+ * @param id - seam identifier.
+ * @returns Registered network seam.
+ */
+getNetworkSeam(id: string): NetworkSeam
+
+/**
+ * List registered network seams with metadata (allowlist count, family, closed state).
+ * @returns Array of seam info records.
+ */
+listNetworkSeams(): NetworkSeamInfo[]
+
+/**
+ * Check target allowlist policy for a registered network seam.
+ * @param id - registered seam id.
+ * @param target - target identifier to evaluate.
+ * @returns true when target is allowed by that seam.
+ */
+networkTargetAllowed(id: string, target: string): boolean
+
+/**
+ * Close and remove a registered network seam.
+ * @param id - seam identifier.
+ * @returns true when a seam was found and removed.
+ */
+removeNetworkSeam(id: string): boolean
+
+/**
+ * Create a LayerFS `ExecutionBackend` adapter backed by a LayerFS port (explicit or on `ctx`).
+ * @param options - optional LayerFS port override and backend policy options.
+ * @returns LayerFS workspace `ExecutionBackend`.
+ */
+createLayerFsBackend(options: LayerFsBackendFactoryOptions = {}): LayerFsWorkspaceBackend
+
+/**
+ * Create a `LayerFsCheckpointBridge` adapter (normalizes project/branch/label/agentId for LayerFS).
+ * @param options - optional LayerFS port and default store override.
+ * @returns LayerFS checkpoint bridge for `ExecutionBroker.attachLayerFs`.
+ */
+createLayerFsBridge(options: LayerFsBridgeFactoryOptions = {}): LayerFsCheckpointBridge
+
+/**
+ * Create a Rattle verification seam (`verifyBundle`, `prove`, `createPromotionGate`).
+ * @param options - policy, external verifier and cache options.
+ * @returns Rattle verification seam instance.
+ */
+createRattleSeam(options: RattleSeamOptions = {}): RattleVerificationSeam
+
+/**
+ * Attach LayerFS backend, LayerFS checkpoint bridge and/or Rattle promotion gate
+ * onto `ctx.executionBroker` (or an explicit `options.broker`).
+ * @param options - seam ports and toggles.
+ * @returns Summary flags of what was attached.
+ */
+attachToBroker(options: AttachToBrokerOptions = {}): { readonly backendRegistered: boolean readonly checkpointBridgeAttached: boolean readonly promotionGateAttached: boolean }
+
+/**
+ * List audit entries written by this service.
+ * @returns Audit log entries.
+ */
+auditEntries(): AuditEntry[]
+
+/**
+ * Verify integrity of the service's hash-chained audit log.
+ * @returns `{ ok, length, firstBadSeq }` verification result.
+ */
+verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }
+```
+
+Source: [`packages/extensions/integration-seams/src/service.ts`](../../packages/extensions/integration-seams/src/service.ts)
+
 <a id="cordis-events"></a>
 
 ### `cordis/*` events

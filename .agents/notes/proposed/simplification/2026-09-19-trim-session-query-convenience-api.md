@@ -6,7 +6,7 @@ English | [中文](2026-09-19-trim-session-query-convenience-api.zh.md)
 
 ## Problem
 
-The [Session Markdown exporter](../../../../packages/session-query/session-log-export/src/index.ts) needs `readSession` and its `SessionLogSnapshot` result. Three other methods on [`SessionQueryEngine`](../../../../packages/session-query/session-query/src/index.ts) have no identified independent first-party caller. `readTitle` delegates to `readTitleSnapshot`, the [query tool](../../../../packages/experimental/tool-session-query/src/workspace-access.ts) uses the plural `readTitleSnapshots`, and `listEvents` has no known product caller. Generated discovery entries expose methods to plugins without executing them.
+The [Session Markdown exporter](../../../../packages/session-query/session-log-export/src/index.ts) needs `readSession` and its `SessionLogSnapshot` result. Three other methods on [`SessionQueryEngine`](../../../../packages/session-query/session-query/src/index.ts) have no identified independent first-party caller. `readTitle` delegates to `readTitleSnapshot`, the [query tool](../../../../packages/session-query/tool-session-query/src/workspace-access.ts) uses the plural `readTitleSnapshots`, and `listEvents` has no known product caller. Generated discovery entries expose methods to plugins without executing them.
 
 These public entry points require separate wrappers, copies and tests. Installed plugins may still use them.
 

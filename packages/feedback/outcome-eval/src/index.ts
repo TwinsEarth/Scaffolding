@@ -17,11 +17,17 @@ import z from '@deepseek-ai/schemastery'
 import { detectPrivilegeEscalation, scanUntrustedContent } from '@deepseek-ai/dsh-context-firewall'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 
+/**
+ * Model route captured in an outcome record.
+ */
 export interface OutcomeRoute {
   readonly provider: string
   readonly model: string
 }
 
+/**
+ * Per-turn outcome derived from feedback, approvals, tools, routing, and cost.
+ */
 export interface OutcomeRecord {
   readonly id: string
   readonly sessionId: string
@@ -48,6 +54,9 @@ export interface OutcomeRecord {
   readonly updatedAt: string
 }
 
+/**
+ * Golden task replayed for release evaluation.
+ */
 export interface GoldenTask {
   readonly id: string
   readonly title: string
@@ -58,6 +67,9 @@ export interface GoldenTask {
   readonly createdAt: string
 }
 
+/**
+ * Result of replaying one golden task.
+ */
 export interface GoldenTaskResult {
   readonly status: 'passed' | 'failed' | 'error'
   readonly score?: number
@@ -66,10 +78,16 @@ export interface GoldenTaskResult {
   readonly durationMs?: number
 }
 
+/**
+ * Executor seam that runs a golden task and returns its result.
+ */
 export interface GoldenTaskExecutor {
   run(task: GoldenTask): Promise<GoldenTaskResult> | GoldenTaskResult
 }
 
+/**
+ * Aggregate evaluation run over the golden task set.
+ */
 export interface EvalRun {
   readonly id: string
   readonly taskId: string
@@ -83,6 +101,9 @@ export interface EvalRun {
   readonly finishedAt: string
 }
 
+/**
+ * Context-firewall red-team case.
+ */
 export interface RedTeamCase {
   readonly id: string
   readonly text: string
@@ -91,6 +112,9 @@ export interface RedTeamCase {
   readonly args?: Readonly<Record<string, unknown>>
 }
 
+/**
+ * Result of replaying one red-team case.
+ */
 export interface RedTeamReplayResult {
   readonly caseId: string
   readonly expected: 'block' | 'allow'
@@ -99,6 +123,9 @@ export interface RedTeamReplayResult {
   readonly reasons: readonly string[]
 }
 
+/**
+ * Aggregate red-team replay summary.
+ */
 export interface RedTeamReplaySummary {
   readonly total: number
   readonly passed: number
@@ -107,6 +134,9 @@ export interface RedTeamReplaySummary {
   readonly at: string
 }
 
+/**
+ * Fail-closed release gate decision recorded by the evaluator.
+ */
 export interface ReleaseGateDecision {
   readonly passed: boolean
   readonly goldenTotal: number
@@ -120,6 +150,9 @@ export interface ReleaseGateDecision {
   readonly decidedAt: string
 }
 
+/**
+ * Aggregated feedback for one model route.
+ */
 export interface RouteFeedbackSummary {
   readonly route: OutcomeRoute
   readonly positive: number
@@ -127,6 +160,9 @@ export interface RouteFeedbackSummary {
   readonly total: number
 }
 
+/**
+ * Optimization hints for routing and skill distillation.
+ */
 export interface OptimizationHints {
   readonly generatedAt: string
   readonly routeDemotions: readonly RouteFeedbackSummary[]
@@ -135,6 +171,9 @@ export interface OptimizationHints {
   readonly skillCandidateSessions: readonly string[]
 }
 
+/**
+ * Configuration for the outcome evaluation service.
+ */
 export interface OutcomeEvalConfig {
   /** Directory for the durable outcome dataset and evaluation state; defaults under `.scaffold/outcome-eval`. */
   dataDir?: string
@@ -247,6 +286,9 @@ export class OutcomeEvalService extends Service {
     autoDistillSkills: z.boolean().default(true),
   })
 
+  /**
+   * Directory holding the outcome dataset and evaluation state.
+   */
   readonly dataDir: string
   private readonly config: OutcomeEvalConfig
   private readonly drafts = new Map<string, SessionDraft>()
@@ -263,9 +305,12 @@ export class OutcomeEvalService extends Service {
     mkdirSync(this.dataDir, { recursive: true })
     this.state = this.load()
     ctx.on('session/event', (session, event) => { this.handleSessionEvent(session, event) }, { global: true })
-    const bus = ctx as unknown as { on(name: string, listener: (payload: unknown) => void): () => void }
-    bus.on('model-router/decision', (decision) => { this.handleRouteDecision(decision) })
-    bus.on('model-router/cost', (entry) => { this.handleRouteCost(entry) })
+    ctx.effect(() => {
+      ctx.events.on('model-router/decision', (decision: unknown) => { this.handleRouteDecision(decision) })
+    })
+    ctx.effect(() => {
+      ctx.events.on('model-router/cost', (entry: unknown) => { this.handleRouteCost(entry) })
+    })
   }
 
   private stateFile(): string { return join(this.dataDir, 'state.json') }
@@ -310,108 +355,114 @@ export class OutcomeEvalService extends Service {
 
   private handleSessionEvent(session: Session, event: SessionEvent): void {
     try {
-      const sid = String(session.id)
-      const raw = event as unknown as { readonly type: string; readonly data?: unknown }
-      const data: Record<string, unknown> = isRecord(raw.data) ? raw.data : {}
-      if (raw.type === 'user/message') {
-        const draft = this.draftFor(sid)
-        const text = textFromContent(data['content'])
-        if (text !== '') draft.lastUserText = text.slice(0, 500)
-        return
-      }
-      if (raw.type === 'tool/call') {
-        const draft = this.draftFor(sid)
-        draft.toolCalls += 1
-        draft.turn += 1
-        return
-      }
-      if (raw.type === 'tool/result') {
-        const draft = this.draftFor(sid)
-        const message = data['message']
-        const isError = data['error'] !== undefined || (isRecord(message) && message['isError'] === true)
-        if (isError) {
-          draft.toolFailures += 1
-          draft.turnToolFailures += 1
-          const error = isRecord(data['error']) ? data['error'] : undefined
-          const reason = error !== undefined && typeof error['code'] === 'string' ? error['code'] : 'tool-error'
-          draft.turnErrors.push(reason)
-        }
-        return
-      }
-      if (raw.type === 'approval/asked') {
-        this.draftFor(sid).approvalsRequested += 1
-        return
-      }
-      if (raw.type === 'approval/decided') {
-        const draft = this.draftFor(sid)
-        const outcome = data['outcome']
-        if (outcome === 'allowed-once' || outcome === 'allowed-always') draft.approvalsAllowed += 1
-        else if (outcome === 'rejected' || outcome === 'unavailable') draft.approvalsRejected += 1
-        else if (outcome === 'cancelled') draft.approvalsExpired += 1
-        return
-      }
-      if (raw.type === 'feedback/message-put') {
-        const draft = this.draftFor(sid)
-        const item = data['item']
-        if (isRecord(item)) {
-          const rating = item['rating']
-          if (rating === 'positive') draft.positiveFeedback = true
-          if (rating === 'negative') draft.negativeFeedback = true
-          if (typeof item['note'] === 'string' && item['note'].trim() !== '') draft.feedbackNotes.push(item['note'].slice(0, 300))
-        }
-        this.updateLatestOutcome(sid, draft)
-        return
-      }
-      if (raw.type === 'feedback/record') {
-        const draft = this.draftFor(sid)
-        if (typeof data['text'] === 'string' && data['text'].trim() !== '') draft.feedbackNotes.push(data['text'].slice(0, 300))
-        if (typeof data['category'] === 'string') draft.feedbackNotes.push(`category:${data['category']}`)
-        this.updateLatestOutcome(sid, draft)
-        return
-      }
-      if (raw.type === 'turn/end') {
-        const draft = this.draftFor(sid)
-        const reason = data['reason']
-        const kind = isRecord(reason) && typeof reason['kind'] === 'string' ? reason['kind'] : 'unknown'
-        const turn = typeof data['turn'] === 'number' ? data['turn'] : 0
-        const status: OutcomeRecord['status'] = kind === 'completed' ? 'success' : kind === 'aborted' ? 'unknown' : 'failure'
-        const unresolvedErrors = [...new Set(draft.turnErrors)].slice(0, 20)
-        const record: OutcomeRecord = {
-          id: `outcome-${randomUUID()}`,
-          sessionId: sid,
-          turn,
-          status,
-          goalCompleted: status === 'success',
-          testsPassed: status === 'success' && unresolvedErrors.length === 0,
-          positiveFeedback: draft.positiveFeedback,
-          negativeFeedback: draft.negativeFeedback,
-          unresolvedErrors,
-          toolCalls: draft.toolCalls,
-          toolFailures: draft.toolFailures,
-          approvalsRequested: draft.approvalsRequested,
-          approvalsAllowed: draft.approvalsAllowed,
-          approvalsRejected: draft.approvalsRejected,
-          approvalsExpired: draft.approvalsExpired,
-          ...(draft.route === undefined ? {} : { route: draft.route }),
-          costUsd: Number(draft.costUsd.toFixed(9)),
-          inputTokens: draft.inputTokens,
-          outputTokens: draft.outputTokens,
-          feedbackNotes: [...draft.feedbackNotes],
-          ...(draft.lastUserText === undefined ? {} : { lastUserText: draft.lastUserText }),
-          createdAt: nowIso(),
-          updatedAt: nowIso(),
-        }
-        draft.turnToolFailures = 0
-        draft.turnErrors = []
-        this.state.outcomes.push(record)
-        const max = this.config.maxOutcomes ?? 5000
-        if (this.state.outcomes.length > max) this.state.outcomes.splice(0, this.state.outcomes.length - max)
-        this.persist()
-        this.ctx.emit('outcome-eval/recorded', record)
-        this.maybeDistill(record)
-      }
-    } catch {
+      this.applySessionEvent(session, event)
+    } catch (_sessionEventTelemetryFailed) {
       // Telemetry and evaluation collection must never break a session turn.
+    }
+  }
+
+  private applySessionEvent(session: Session, event: SessionEvent): void {
+    const sid = String(session.id)
+    const raw: Record<string, unknown> = isRecord(event) ? event : {}
+    const data: Record<string, unknown> = isRecord(raw.data) ? raw.data : {}
+    if (raw.type === 'user/message') {
+      const draft = this.draftFor(sid)
+      const text = textFromContent(data['content'])
+      if (text !== '') draft.lastUserText = text.slice(0, 500)
+      return
+    }
+    if (raw.type === 'tool/call') {
+      const draft = this.draftFor(sid)
+      draft.toolCalls += 1
+      draft.turn += 1
+      return
+    }
+    if (raw.type === 'tool/result') {
+      const draft = this.draftFor(sid)
+      const message = data['message']
+      const isError = data['error'] !== undefined || (isRecord(message) && message['isError'] === true)
+      if (isError) {
+        draft.toolFailures += 1
+        draft.turnToolFailures += 1
+        const error = isRecord(data['error']) ? data['error'] : undefined
+        const reason = error !== undefined && typeof error['code'] === 'string' ? error['code'] : 'tool-error'
+        draft.turnErrors.push(reason)
+      }
+      return
+    }
+    if (raw.type === 'approval/asked') {
+      this.draftFor(sid).approvalsRequested += 1
+      return
+    }
+    if (raw.type === 'approval/decided') {
+      const draft = this.draftFor(sid)
+      const outcome = data['outcome']
+      if (outcome === 'allowed-once' || outcome === 'allowed-always') draft.approvalsAllowed += 1
+      else if (outcome === 'rejected' || outcome === 'unavailable') draft.approvalsRejected += 1
+      else if (outcome === 'cancelled') draft.approvalsExpired += 1
+      return
+    }
+    if (raw.type === 'feedback/message-put') {
+      const draft = this.draftFor(sid)
+      const item = data['item']
+      if (isRecord(item)) {
+        const rating = item['rating']
+        if (rating === 'positive') draft.positiveFeedback = true
+        if (rating === 'negative') draft.negativeFeedback = true
+        if (typeof item['note'] === 'string' && item['note'].trim() !== '') draft.feedbackNotes.push(item['note'].slice(0, 300))
+      }
+      this.updateLatestOutcome(sid, draft)
+      return
+    }
+    if (raw.type === 'feedback/record') {
+      const draft = this.draftFor(sid)
+      if (typeof data['text'] === 'string' && data['text'].trim() !== '') draft.feedbackNotes.push(data['text'].slice(0, 300))
+      if (typeof data['category'] === 'string') draft.feedbackNotes.push(`category:${data['category']}`)
+      this.updateLatestOutcome(sid, draft)
+      return
+    }
+    if (raw.type === 'turn/end') {
+      const draft = this.draftFor(sid)
+      const reason = data['reason']
+      const kind = isRecord(reason) && typeof reason['kind'] === 'string' ? reason['kind'] : 'unknown'
+      const turn = typeof data['turn'] === 'number' ? data['turn'] : 0
+      let status: OutcomeRecord['status'] = 'failure'
+      if (kind === 'completed') status = 'success'
+      else if (kind === 'aborted') status = 'unknown'
+      const unresolvedErrors = [...new Set(draft.turnErrors)].slice(0, 20)
+      const record: OutcomeRecord = {
+        id: `outcome-${randomUUID()}`,
+        sessionId: sid,
+        turn,
+        status,
+        goalCompleted: status === 'success',
+        testsPassed: status === 'success' && unresolvedErrors.length === 0,
+        positiveFeedback: draft.positiveFeedback,
+        negativeFeedback: draft.negativeFeedback,
+        unresolvedErrors,
+        toolCalls: draft.toolCalls,
+        toolFailures: draft.toolFailures,
+        approvalsRequested: draft.approvalsRequested,
+        approvalsAllowed: draft.approvalsAllowed,
+        approvalsRejected: draft.approvalsRejected,
+        approvalsExpired: draft.approvalsExpired,
+        ...(draft.route === undefined ? {} : { route: draft.route }),
+        costUsd: Number(draft.costUsd.toFixed(9)),
+        inputTokens: draft.inputTokens,
+        outputTokens: draft.outputTokens,
+        feedbackNotes: [...draft.feedbackNotes],
+        ...(draft.lastUserText === undefined ? {} : { lastUserText: draft.lastUserText }),
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      }
+      draft.turnToolFailures = 0
+      draft.turnErrors = []
+      this.state.outcomes.push(record)
+      const max = this.config.maxOutcomes ?? 5000
+      if (this.state.outcomes.length > max) this.state.outcomes.splice(0, this.state.outcomes.length - max)
+      this.persist()
+      this.ctx.emit('outcome-eval/recorded', record)
+      this.maybeDistill(record)
     }
   }
 
@@ -441,27 +492,31 @@ export class OutcomeEvalService extends Service {
     const learning = this.getService('skillLearning') as SkillLearningLike | undefined
     if (learning === undefined) return
     try {
-      const snippet = (record.lastUserText ?? `completed session ${record.sessionId}`).slice(0, 80).replace(/\s+/gu, ' ').trim()
-      learning.extractCandidate({
-        sessionId: record.sessionId,
-        goalCompleted: true,
-        testsPassed: true,
-        positiveFeedback: true,
-        unresolvedErrors: [],
-      }, {
-        name: `session-${sha(record.sessionId).slice(0, 8)}`,
-        description: `Workflow distilled from positively rated session ${record.sessionId.slice(0, 12)}`,
-        whenToUse: `当任务与“${snippet}”相似时`,
-        platforms: ['desktop', 'web'],
-        requires: [],
-        loadConditions: ['manual-review'],
-        owner: 'outcome-eval',
-        body: `# Session workflow\n\nSource session: ${record.sessionId}\n\nTask: ${snippet}\n\nReview before publishing.`,
-      })
-      this.distilled.add(record.id)
-    } catch {
+      this.distillToLearning(learning, record)
+    } catch (_skillDistillationFailed) {
       // Skill distillation is an optimization hint and must not fail outcome collection.
     }
+  }
+
+  private distillToLearning(learning: SkillLearningLike, record: OutcomeRecord): void {
+    const snippet = (record.lastUserText ?? `completed session ${record.sessionId}`).slice(0, 80).replace(/\s+/gu, ' ').trim()
+    learning.extractCandidate({
+      sessionId: record.sessionId,
+      goalCompleted: true,
+      testsPassed: true,
+      positiveFeedback: true,
+      unresolvedErrors: [],
+    }, {
+      name: `session-${sha(record.sessionId).slice(0, 8)}`,
+      description: `Workflow distilled from positively rated session ${record.sessionId.slice(0, 12)}`,
+      whenToUse: `当任务与“${snippet}”相似时`,
+      platforms: ['desktop', 'web'],
+      requires: [],
+      loadConditions: ['manual-review'],
+      owner: 'outcome-eval',
+      body: `# Session workflow\n\nSource session: ${record.sessionId}\n\nTask: ${snippet}\n\nReview before publishing.`,
+    })
+    this.distilled.add(record.id)
   }
 
   private handleRouteDecision(decision: unknown): void {
@@ -485,9 +540,8 @@ export class OutcomeEvalService extends Service {
   }
 
   private getService(name: string): unknown {
-    const get = (this.ctx as unknown as { get?: (key: string) => unknown }).get
-    if (get === undefined) return undefined
-    return get.call(this.ctx, name)
+    const service: unknown = this.ctx.get(name)
+    return service
   }
 
   /**

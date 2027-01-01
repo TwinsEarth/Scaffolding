@@ -56,7 +56,13 @@ export type CommErrorCode = typeof COMM_ERROR_CODES[keyof typeof COMM_ERROR_CODE
 
 /** Typed error thrown by every MCL entry point. */
 export class CommError extends /* plain-error: CommError is the coded error base; comm has no dsh-error dependency. */ Error {
+  /**
+   * Machine-readable error code.
+   */
   readonly code: CommErrorCode
+  /**
+   * Structured error details.
+   */
   readonly details?: CommJsonValue
 
   constructor(code: CommErrorCode, message: string, details?: CommJsonValue) {

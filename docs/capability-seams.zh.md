@@ -400,6 +400,32 @@ flowchart LR
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
   pkg_experimental_liveshare["experimental-liveshare"]
   svc_liveshareShares["ctx.liveshareShares<br/>Owner share management Remote"]
+  pkg_approval_hub["approval-hub"]
+  svc_approvalHub["ctx.approvalHub<br/>Unified approval hub"]
+  pkg_im_gateway["im-gateway"]
+  pkg_model_router["model-router"]
+  svc_modelRouter["ctx.modelRouter<br/>Model router and cost ledger"]
+  pkg_execution_broker["execution-broker"]
+  svc_executionBroker["ctx.executionBroker<br/>Execution environment broker"]
+  pkg_skill_learning["skill-learning"]
+  svc_skillLearning["ctx.skillLearning<br/>Skill distillation and lifecycle"]
+  pkg_outcome_eval["outcome-eval"]
+  svc_outcomeEval["ctx.outcomeEval<br/>Feedback outcome evaluation loop"]
+  svc_imGateway["ctx.imGateway<br/>Formal IM gateway"]
+  pkg_memory_provider["memory-provider"]
+  svc_memoryFederation["ctx.memoryFederation<br/>External memory provider federation"]
+  pkg_extension_trust["extension-trust"]
+  svc_extensionTrust["ctx.extensionTrust<br/>Extension trust and compatibility governance"]
+  pkg_control_plane["control-plane"]
+  svc_controlPlane["ctx.controlPlane<br/>Control plane ownership and unified trace"]
+  pkg_eval_governance["eval-governance"]
+  svc_evalGovernance["ctx.evalGovernance<br/>Evaluation and release governance"]
+  pkg_integration_seams["integration-seams"]
+  svc_integrationSeams["ctx.integrationSeams<br/>External component integration seams"]
+  pkg_platform_ops["platform-ops"]
+  svc_platformOps["ctx.platformOps<br/>Platform operations and release gates"]
+  pkg_comm["comm"]
+  svc_comm["ctx.comm<br/>Communication service"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -421,6 +447,7 @@ flowchart LR
   pkg_api_workspace_files --> svc_workspaceFiles
   pkg_app_boot --> svc_profileContext
   pkg_app_cast --> svc_appCastOverlays
+  pkg_approval_hub --> svc_approvalHub
   pkg_attachment --> svc_attachments
   pkg_attachment_local --> svc_attachments
   pkg_authorization --> svc_authorization
@@ -443,6 +470,7 @@ flowchart LR
   pkg_client_ui_session_status --> svc_sessionStatus
   pkg_client_ui_sidechat --> svc_sidechat
   pkg_client_ui_worktree --> svc_worktreeUi
+  pkg_comm --> svc_comm
   pkg_command_feedback --> svc_sessionFeedback
   pkg_commands --> svc_commands
   pkg_compaction --> svc_compaction
@@ -450,6 +478,7 @@ flowchart LR
   pkg_compaction_tool_result_pruner --> svc_toolResultPruner
   pkg_computer_use --> svc_computerUse
   pkg_config_editor --> svc_configEditor
+  pkg_control_plane --> svc_controlPlane
   pkg_cordis_host_runner --> svc_cordisInspect
   pkg_cordis_host_runner --> svc_dynamicCordisRunner
   pkg_credentials --> svc_credentials
@@ -464,11 +493,13 @@ flowchart LR
   pkg_deepseek_chat_import --> svc_deepseekChatImport
   pkg_deepseek_llm_api_extensions --> svc_deepseekLlmApiExtensions
   pkg_device_hub --> svc_deviceHub
+  pkg_eval_governance --> svc_evalGovernance
   pkg_exec_host --> svc_execHosts
   pkg_exec_host_local --> svc_execHosts
   pkg_exec_host_policy --> svc_execHostPolicy
   pkg_exec_host_ssh --> svc_execHosts
   pkg_exec_host_ssh_config --> svc_execHosts
+  pkg_execution_broker --> svc_executionBroker
   pkg_experimental_api_speech_to_text --> svc_speechController
   pkg_experimental_browser_use_chrome_devtools_mcp --> svc_browserUse
   pkg_experimental_browser_use_playwright_mcp --> svc_browserUse
@@ -492,6 +523,7 @@ flowchart LR
   pkg_experimental_speech_to_text_sensevoice --> svc_speechToText
   pkg_experimental_translator --> svc_translator
   pkg_experimental_worktree --> svc_worktrees
+  pkg_extension_trust --> svc_extensionTrust
   pkg_file_reference --> svc_fileReferences
   pkg_file_reference_local --> svc_fileReferences
   pkg_forge_gitlab --> svc_forge
@@ -511,7 +543,9 @@ flowchart LR
   pkg_host_webserver --> svc_webServer
   pkg_im --> svc_im
   pkg_im_connector --> svc_imConnector
+  pkg_im_gateway --> svc_imGateway
   pkg_inspector --> svc_inspector
+  pkg_integration_seams --> svc_integrationSeams
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
   pkg_llm --> svc_llm
@@ -526,11 +560,15 @@ flowchart LR
   pkg_mcp_client --> svc_mcpResources
   pkg_mcp_manager --> svc_mcpManager
   pkg_mcp_resources --> svc_mcpResources
+  pkg_memory_provider --> svc_memoryFederation
   pkg_message_feedback --> svc_messageFeedback
+  pkg_model_router --> svc_modelRouter
   pkg_office_kit --> svc_officeKit
   pkg_otel --> svc_otel
+  pkg_outcome_eval --> svc_outcomeEval
   pkg_permission_presets --> svc_permissionPresets
   pkg_plan_mode --> svc_planMode
+  pkg_platform_ops --> svc_platformOps
   pkg_plugin_manager --> svc_pluginManager
   pkg_plugin_market --> svc_pluginMarket
   pkg_plugin_package_inventory_deepseek --> svc_deepseekLlmApiExtensions
@@ -573,6 +611,7 @@ flowchart LR
   pkg_skill --> svc_skills
   pkg_skill_badge --> svc_skills
   pkg_skill_filesystem --> svc_skills
+  pkg_skill_learning --> svc_skillLearning
   pkg_skill_office --> svc_skills
   pkg_spill --> svc_spillStore
   pkg_spill_local --> svc_spillStore
@@ -627,6 +666,7 @@ flowchart LR
   svc_approval --> pkg_acp
   svc_approval --> pkg_tool_bash
   svc_approval --> pkg_tools
+  svc_approvalHub --> pkg_im_gateway
   svc_attachments --> pkg_api_session_controller
   svc_attachments --> pkg_llm_deepseek
   svc_attachments --> pkg_llm_pi_ai
@@ -932,8 +972,8 @@ flowchart LR
 | `ctx.messageFeedback` | `core` | [`message-feedback`](../packages/feedback/message-feedback) | - | - | - | 拥有权威 Session 日志中的逐 assistant 消息反馈、目标校验、逐条目 compare-and-set 及 Host 一元 Remote 契约。反馈不进入模型历史；日志导出遵循消费方策略。 |
 | `ctx.sessionFeedback` | `core` | [`command-feedback`](../packages/feedback/command-feedback) | - | - | - | 通过 Host 一元 Remote 契约在 live Session 上把一条带分类的 Session 级评价记录为仅写日志的 feedback/record 事件；/feedback 命令共用同一个生产方。 |
 | `ctx.workspaceRegistry` | `core` | [`workspace`](../packages/workspace/workspace) | - | [`api-workspace-controller`](../packages/api/workspace-controller), [`api-session-controller`](../packages/api/session-controller) | - | 通过领域设施拥有带 WorkspaceId 品牌类型的记录；稳定的 sessionIds 账户驱动 Host RPC 与 GUI 投影。 |
-| `ctx.sessionQuery` | `seam` | [`session-query`](../packages/session-query/session-query) | [`session-query-sqlite`](../packages/session-query/session-query-sqlite) | [`session-reference`](../packages/context/session-reference), [`tool-session-query`](../packages/experimental/tool-session-query) | - | 该接口提供精确读取、过滤和追踪；具体后端还提供全文协调、排序、摘要片段和游标世代。模型消费方在此读取追踪与事件，并通过 ctx.sessionSearch 搜索。 |
-| `ctx.sessionSearch` | `seam` | [`session-search`](../packages/session-search/session-search) | [`session-search-sqlite`](../packages/session-search/session-search-sqlite) | [`api-session-controller`](../packages/api/session-controller), [`tool-session-query`](../packages/experimental/tool-session-query) | - | 声明流式跨会话、工作区与单会话内部全文搜索及 UTF-16 高亮区间，与持久化及观测 API 解耦。 |
+| `ctx.sessionQuery` | `seam` | [`session-query`](../packages/session-query/session-query) | [`session-query-sqlite`](../packages/session-query/session-query-sqlite) | [`session-reference`](../packages/context/session-reference), [`tool-session-query`](../packages/session-query/tool-session-query) | - | 该接口提供精确读取、过滤和追踪；具体后端还提供全文协调、排序、摘要片段和游标世代。模型消费方在此读取追踪与事件，并通过 ctx.sessionSearch 搜索。 |
+| `ctx.sessionSearch` | `seam` | [`session-search`](../packages/session-search/session-search) | [`session-search-sqlite`](../packages/session-search/session-search-sqlite) | [`api-session-controller`](../packages/api/session-controller), [`tool-session-query`](../packages/session-query/tool-session-query) | - | 声明流式跨会话、工作区与单会话内部全文搜索及 UTF-16 高亮区间，与持久化及观测 API 解耦。 |
 | `ctx.fileReferences` | `seam` | [`file-reference`](../packages/context/file-reference) | [`file-reference-local`](../packages/context/file-reference-local) | - | - | 该接口返回 Agent cwd 内仅含路径的补全候选，并自己持有 `fileReferences` Remote 命名空间；提供方因此只需负责命名空间访问与排序，既不读取文件内容，也不必额外添加传输适配器。 |
 | `ctx.sessionReferenceResolver` | `core` | [`session-reference`](../packages/context/session-reference) | - | - | - | 将当前表层中有界的对话快照投影为持久但不可信的消息上下文；Host 适配器负责提及语法。 |
 | `ctx.sessionTitle` | `seam` | [`session-title`](../packages/session/session-title) | [`session-title-first-prompt-llm`](../packages/session/session-title-first-prompt-llm), [`session-title-all-prompts-llm`](../packages/experimental/session-title-all-prompts-llm) | - | - | 负责确定性回退、最新标题折叠区，以及唯一的可选异步提供方注册。 |
@@ -986,5 +1026,18 @@ flowchart LR
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | 拥有内存定义注册表、Host 半的 vm 沙箱和 request-run 往返流程；浏览器页面通过其 Remote 命名空间在线访问同一服务。 |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | 注册 Host inspect 提供方、镜像 Client 提供方 manifest，并通过动态 Cordis 传输路由 Client 查询。 |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | 以单个 Typert Remote 命名空间发布 owner 分享管理操作，供 owner 客户端面调用；每个方法都委托给同源路由原先使用的同一组操作。 |
+| `ctx.approvalHub` | `core` | [`approval-hub`](../packages/interaction/approval-hub) | - | [`im-gateway`](../packages/im/im-gateway) | - | 在 desktop、Web、IM 与 ACP 通道之间共享一份待决记录，支持一次性授权、过期、重启拒绝与可重放审计。 |
+| `ctx.modelRouter` | `core` | [`model-router`](../packages/llm/model-router) | - | - | - | 显式选择优先的路由，支持回退、熔断、可解释决策与覆盖全部会话的持久成本账本。 |
+| `ctx.executionBroker` | `core` | [`execution-broker`](../packages/execution/execution-broker) | - | - | - | 覆盖本地、SSH 与沙箱后端的统一能力矩阵及 prepare/exec/snapshot/restore/promote 生命周期，对不受信任任务实行失败关闭策略。 |
+| `ctx.skillLearning` | `core` | [`skill-learning`](../packages/skill/skill-learning) | - | - | - | 从成功会话隔离抽取候选技能，经静态与沙箱评测和人工批准发布，支持灰度、使用统计、合并、废弃与回滚。 |
+| `ctx.outcomeEval` | `core` | [`outcome-eval`](../packages/feedback/outcome-eval) | - | - | - | 持久的会话结果数据集、黄金任务评测、红队回放、失败关闭的发布门禁，以及面向路由、记忆与技能蒸馏的优化提示。 |
+| `ctx.imGateway` | `core` | [`im-gateway`](../packages/im/im-gateway) | - | - | - | 在既有 IM 宿主与连接器之上提供最终回复投递、持久出站恢复、带签名去重的 webhook、进程写者锁与 IM 审批卡片。 |
+| `ctx.memoryFederation` | `core` | [`memory-provider`](../packages/agentos/memory-provider) | - | - | - | MemoryProvider seam（recall/remember/forget/explain）与内置 AgentOS 记忆提供方，MCP 及原生 Mem0/RetainDB/Supermemory 适配器，以及租户隔离、数据驻留、保留期与冲突解决。 |
+| `ctx.extensionTrust` | `service` | [`extension-trust`](../packages/extensions/extension-trust) | - | - | - | 覆盖插件/MCP/连接器/Skill 的统一能力清单、Ed25519 签名与白名单、DSH rc 契约测试、灰度发布与一键回滚。 |
+| `ctx.controlPlane` | `service` | [`control-plane`](../packages/guard/control-plane) | - | - | - | 调度、审批、沙箱、记忆的单所有者权威注册表，委派收敛与跨端审批归属，以及带密钥脱敏的七域统一 trace。 |
+| `ctx.evalGovernance` | `service` | [`eval-governance`](../packages/feedback/eval-governance) | - | - | - | 黄金任务集、红队回放、发布门禁，以及仅限评测标注并被硬过滤出模型上下文的反馈标签。 |
+| `ctx.integrationSeams` | `service` | [`integration-seams`](../packages/extensions/integration-seams) | - | - | - | W2M 与 IM2A 通过带失败关闭目标白名单的网络 seam 接入，LayerFS 通过 ExecutionBroker 的执行 seam 接入，Rattle 通过验证 seam 接入。 |
+| `ctx.platformOps` | `service` | [`platform-ops`](../packages/boot/platform-ops) | - | - | - | macOS 与 Linux 发布预检及渠道策略（排除 Windows Beta）、codesign 与 AppImage 完整性校验、崩溃/性能预算与哈希链审计。 |
+| `ctx.comm` | `core` | [`comm`](../packages/comm/comm) | - | - | - | 从 comm 包发现的共享通信服务；消费方挂载其传输与连接器。 |
 
 维护模式：混合模式。服务从 Cordis 声明中发现；接口、实现和消费方角色在 `scripts/gen-doc-graphs.ts` 中分类，并设有完整性守卫。

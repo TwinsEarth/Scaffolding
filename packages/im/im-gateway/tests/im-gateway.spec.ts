@@ -16,11 +16,11 @@ function tempDir(): string {
 function activity(overrides: Partial<ImActivity> = {}): ImActivity {
   return {
     session: {
-      key: 'im:dispatcher:lark-bot', owner: 'dispatcher', sessionId: 'session-im-1', generation: 0,
+      key: 'im:dispatcher:lark-bot', owner: 'dispatcher', sessionId: 'session-im-1' as ImActivity['session']['sessionId'], generation: 0,
       composition: { agentPreset: 'default', cwd: '/tmp', provider: 'mock', model: 'mock' },
-      chat: 'lark:bot-1|chat-1', output: undefined,
+      chat: 'lark:bot-1|chat-1' as NonNullable<ImActivity['session']['chat']>,
       createdAt: 0, lastActiveAt: 0,
-    } as unknown as ImActivity['session'],
+    },
     turn: 1, status: 'done', startedAt: 100, updatedAt: 200,
     segments: [{ kind: 'text', text: '自动最终回复内容' }],
     ...overrides,
@@ -189,7 +189,7 @@ describe('im gateway approval cards and multi-bot session isolation', () => {
     // Reject via the IM button event path for session B.
     ctx.emit('im/button', {
       id: `approval:reject:${idB}`, chat: { key: 'qq:bot-b|chat-b' }, user: { id: 'bob' },
-    } as unknown as ImButtonEvent)
+    } as ImButtonEvent)
     await expect(pendingB).resolves.toBe('rejected')
     // Expired request auto-rejects and later buttons do nothing.
     const expired = hub.request({ agent: agent('sess-a'), toolName: 'bash', params: { cmd: 'rm' }, ttlMs: 20 })

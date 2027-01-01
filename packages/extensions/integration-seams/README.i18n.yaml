@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/extensions/integration-seams/README.md
+/:
+  en: 5b702afaad51a993
+  zh: 5926a69401fd0213
+/deepseek-ai-dsh-integration-seams:
+  en: b7f6532954a427e1
+  zh: b4cdbe2555308d88
+/deepseek-ai-dsh-integration-seams/summary:
+  en: ef5172068dc0c874
+  zh: 46ee502c9541c374
+/deepseek-ai-dsh-integration-seams/table-of-contents:
+  en: 9be40445baed505c
+  zh: 358f99776a9273f0
+/deepseek-ai-dsh-integration-seams/use-this-package:
+  en: e431634619af1aa3
+  zh: 73e7cddd617624e5
+/deepseek-ai-dsh-integration-seams/fail-closed-security-rules:
+  en: 17a39a5f3c4475bd
+  zh: d89bc77b0726da84
+/deepseek-ai-dsh-integration-seams/understand-the-implementation:
+  en: 878a611c2557997a
+  zh: 9ab044bd2856e788
+/deepseek-ai-dsh-integration-seams/known-limitations-and-deferred-work:
+  en: 26d0aa926f33dc8d
+  zh: 07c795ecbcd74be2
+/deepseek-ai-dsh-integration-seams/dev-note:
+  en: 5de1d6304e00c58f
+  zh: 8d8225361cfa29e5

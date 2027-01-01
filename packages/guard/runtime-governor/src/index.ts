@@ -13,7 +13,7 @@ import z from '@deepseek-ai/schemastery'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionEventMap } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { canonicalJson, isRecord, sha256Hex } from '@deepseek-ai/dsh-agentos-core'
 import { NormalSessionTokenBudget } from '@deepseek-ai/dsh-agentos-token'
@@ -255,10 +255,10 @@ export function apply(ctx: Context, config: Config = {}): void {
     })
     : undefined
 
-  const appendEvent = (session: Session, type: string, data: unknown): void => {
+  const appendEvent = <K extends keyof SessionEventMap>(session: Session, type: K, data: SessionEventMap[K]): void => {
     try {
-      ;(session as unknown as { append: (type: string, data: unknown) => void }).append(type, data)
-    } catch {
+      session.append(type, data)
+    } catch (_accountingLogFailed) {
       // Accounting/log persistence must not break the turn itself.
     }
   }
@@ -440,7 +440,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const summary = `Runtime budget exhausted (${info.metric}: ${info.observed}/${info.limit}): ${info.reason}. State summary: ${summaryOf(state)}`
     try {
       agent.cancel({ kind: 'hook', reason: summary })
-    } catch {
+    } catch (_concurrentCancellationFailed) {
       // Cancellation may already have happened concurrently.
     }
   }

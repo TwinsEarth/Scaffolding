@@ -38,6 +38,7 @@ import {
   type MemoryCandidate,
   type MemoryKind,
   type MemoryRecord,
+  type MemoryRetention,
   type MemoryScope,
 } from '@deepseek-ai/dsh-agentos-memory'
 
@@ -177,9 +178,21 @@ function memoryError(code: AgentOsErrorCode, message: string): AgentOsError {
  * Runtime bridge binding one AgentMemorySystem instance to Scaffold sessions.
  */
 export class MemoryRuntimeBridge {
+  /**
+   * User identifier that scopes memory records.
+   */
   readonly userId: string
+  /**
+   * Context window size of the active model, in tokens.
+   */
   readonly contextWindowTokens: number
+  /**
+   * Token budget reserved for automatic recall.
+   */
   readonly recallTokenBudget: number
+  /**
+   * Maximum number of memories recalled per turn.
+   */
   readonly recallTopK: number
   private readonly memory: AgentMemorySystem
   private readonly ctx: Context
@@ -260,7 +273,7 @@ export class MemoryRuntimeBridge {
           tokens: recall.tokens,
           budget: recall.budget,
         })
-      } catch {
+      } catch (_recallLogFailed) {
         // Recall logging must never break the turn.
       }
       return { ...base, messages: [...base.messages, recall.message] }
@@ -276,9 +289,8 @@ export class MemoryRuntimeBridge {
         if (text !== '') captured.assistantText = text
         return
       }
-      const rawEvent = event as unknown as { readonly type: string; readonly data?: unknown }
-      if (rawEvent.type === 'compaction/summary') {
-        this.captureCompactionSummary(session, rawEvent.data)
+      if (isRecord(event) && event.type === 'compaction/summary') {
+        this.captureCompactionSummary(session, event.data)
         return
       }
       if (event.type === 'turn/end') {
@@ -312,8 +324,8 @@ export class MemoryRuntimeBridge {
       const dispose = this.disposers.pop()
       try {
         dispose?.()
-      } catch {
-        // ignore teardown errors
+      } catch (_disposeFailed) {
+        // Teardown continues with remaining disposers; each one owns only its own cleanup.
       }
     }
   }
@@ -326,6 +338,12 @@ export class MemoryRuntimeBridge {
     return { sessionId, userId: this.userId, projectId, cwd }
   }
 
+  /**
+   * Builds the memory scope for a session identity and namespace.
+   * @param identity - Session identity.
+   * @param namespace - Memory namespace.
+   * @returns The resulting value.
+   */
   scopeFor(identity: MemoryRuntimeSession, namespace: MemoryNamespace): MemoryScope {
     if (namespace === 'user') {
       return { userId: identity.userId, projectId: USER_SCOPE_PROJECT, visibility: 'private' }
@@ -336,6 +354,11 @@ export class MemoryRuntimeBridge {
     return { userId: identity.userId, projectId: identity.projectId, sessionId: identity.sessionId, visibility: 'private' }
   }
 
+  /**
+   * Builds the memory access context for a scope.
+   * @param scope - Scope to derive the context from.
+   * @returns The resulting value.
+   */
   accessFor(scope: MemoryScope): MemoryAccessContext {
     return {
       userId: scope.userId,
@@ -362,7 +385,10 @@ export class MemoryRuntimeBridge {
     return undefined
   }
 
-  /** Effective fixed recall budget: configured budget capped at 5% of the context window. */
+  /**
+   * Effective fixed recall budget: configured budget capped at 5% of the context window.
+   * @returns The numeric result.
+   */
   effectiveBudget(): number {
     const cap = Math.max(1, Math.floor(this.contextWindowTokens * 0.05))
     return Math.max(1, Math.min(this.recallTokenBudget, cap))
@@ -371,6 +397,9 @@ export class MemoryRuntimeBridge {
   /**
    * Retrieve memories across the allowed user/project/session namespaces and render
    * one untrusted context block within the fixed token budget.
+   * @param identity - Session identity.
+   * @param query - Search query.
+   * @returns The resulting value.
    */
   recall(identity: MemoryRuntimeSession, query: string): MemoryRecallResult {
     const budget = this.effectiveBudget()
@@ -462,50 +491,54 @@ export class MemoryRuntimeBridge {
 
   private captureCompactionSummary(session: Session, data: unknown): void {
     try {
-      if (!isRecord(data)) return
-      const summaryBlocks = Array.isArray(data['summary']) ? data['summary'] as ContentBlock[] : []
-      const text = blocksText(summaryBlocks)
-      if (text === '' || isSecretOrTemporary(text)) return
-      const identity = this.identityOf(session)
-      if (identity === undefined) return
-      const scope = this.scopeFor(identity, 'session')
-      const compactionId = typeof data['compactionId'] === 'string' ? data['compactionId'] : 'unknown'
-      const digest = sha256Hex(text)
-      const candidate: MemoryCandidate = {
-        scope,
-        content: text.slice(0, 4000),
-        kind: 'episodic',
-        retention: 'long_term',
-        representation: 'explicit',
-        source: { type: 'task_info', ref: `compaction:${compactionId}`, trust: 'trusted', verified: true },
-        importance: 0.7,
-        confidence: 0.9,
-        tags: ['compaction', 'summary'],
-        evidence: [{
-          id: `compaction:${compactionId}`,
-          type: 'task_info',
-          ref: `session:${identity.sessionId}`,
-          excerpt: text.slice(0, 500),
-          digest,
-          observedAt: new Date(this.now()).toISOString(),
-        }],
-        metadata: { compactionId, source: 'compaction_summary' },
-      }
-      const result = this.memory.writeCandidate(candidate, this.accessFor(scope))
-      if (result.decision === 'created' || result.decision === 'merged' || result.decision === 'updated') {
-        try { this.memory.appendWorking(scope, 'task', text.slice(0, 2000), this.accessFor(scope)) } catch { /* working memory is best effort */ }
-      }
-      const namespace = this.namespaceForCandidate(candidate)
-      this.appendWriteEvent(session, {
-        decision: result.decision,
-        recordId: result.record?.id ?? null,
-        namespace,
-        source: 'auto_extract',
-        ...(result.reasons.length === 0 ? {} : { reasons: [...result.reasons] }),
-      })
-    } catch {
+      this.applyCompactionSummary(session, data)
+    } catch (_compactionBridgeFailed) {
       // Compaction bridge must never block compaction or session logging.
     }
+  }
+
+  private applyCompactionSummary(session: Session, data: unknown): void {
+    if (!isRecord(data)) return
+    const summaryBlocks = Array.isArray(data['summary']) ? data['summary'] as ContentBlock[] : []
+    const text = blocksText(summaryBlocks)
+    if (text === '' || isSecretOrTemporary(text)) return
+    const identity = this.identityOf(session)
+    if (identity === undefined) return
+    const scope = this.scopeFor(identity, 'session')
+    const compactionId = typeof data['compactionId'] === 'string' ? data['compactionId'] : 'unknown'
+    const digest = sha256Hex(text)
+    const candidate: MemoryCandidate = {
+      scope,
+      content: text.slice(0, 4000),
+      kind: 'episodic',
+      retention: 'long_term',
+      representation: 'explicit',
+      source: { type: 'task_info', ref: `compaction:${compactionId}`, trust: 'trusted', verified: true },
+      importance: 0.7,
+      confidence: 0.9,
+      tags: ['compaction', 'summary'],
+      evidence: [{
+        id: `compaction:${compactionId}`,
+        type: 'task_info',
+        ref: `session:${identity.sessionId}`,
+        excerpt: text.slice(0, 500),
+        digest,
+        observedAt: new Date(this.now()).toISOString(),
+      }],
+      metadata: { compactionId, source: 'compaction_summary' },
+    }
+    const result = this.memory.writeCandidate(candidate, this.accessFor(scope))
+    if (result.decision === 'created' || result.decision === 'merged' || result.decision === 'updated') {
+      try { this.memory.appendWorking(scope, 'task', text.slice(0, 2000), this.accessFor(scope)) } catch (_workingMemoryFailed) { /* Working memory is best effort; long-term memory already recorded the candidate. */ }
+    }
+    const namespace = this.namespaceForCandidate(candidate)
+    this.appendWriteEvent(session, {
+      decision: result.decision,
+      recordId: result.record?.id ?? null,
+      namespace,
+      source: 'auto_extract',
+      ...(result.reasons.length === 0 ? {} : { reasons: [...result.reasons] }),
+    })
   }
 
   /**
@@ -520,27 +553,51 @@ export class MemoryRuntimeBridge {
       for (const namespace of ['user', 'project', 'session'] as const) {
         const scope = this.scopeFor(identity, namespace)
         const access = this.accessFor(scope)
-        try { rebalanced += this.memory.rebalance(scope, access).length } catch { /* keep maintenance best effort */ }
-        try { consolidated += this.memory.consolidate(scope, access).consolidated.length } catch { /* keep maintenance best effort */ }
+        try {
+          rebalanced += this.memory.rebalance(scope, access).length
+        } catch (_rebalanceFailed) {
+          // Maintenance stays best effort; the next pass retries with durable state unchanged.
+        }
+        try {
+          consolidated += this.memory.consolidate(scope, access).consolidated.length
+        } catch (_consolidationFailed) {
+          // Maintenance stays best effort; the next pass retries with durable state unchanged.
+        }
       }
     }
     return { rebalanced, consolidated }
   }
 
-  /** Deterministic candidate extraction, write-back and evolution for one completed turn. */
+  /**
+   * Append the captured user and assistant text to session working memory.
+   * @param sessionScope - Session-scoped memory scope.
+   * @param userText - Captured user text.
+   * @param assistantText - Captured assistant text.
+   */
+  private appendTurnWorkingMemory(sessionScope: MemoryScope, userText: string, assistantText: string): void {
+    if (userText !== '' && !isSecretOrTemporary(userText)) {
+      this.memory.appendWorking(sessionScope, 'user', userText.slice(0, 2000), this.accessFor(sessionScope))
+    }
+    if (assistantText !== '' && !isSecretOrTemporary(assistantText)) {
+      this.memory.appendWorking(sessionScope, 'assistant', assistantText.slice(0, 2000), this.accessFor(sessionScope))
+    }
+  }
+
+  /**
+   * Deterministic candidate extraction, write-back and evolution for one completed turn.
+   * @param session - Session being handled.
+   * @param captured - Captured value.
+   */
   processTurn(session: Session, captured: CapturedTurn): void {
     const userText = captured.userText.trim()
     const assistantText = captured.assistantText.trim()
     try {
       const sessionScope = this.scopeFor(captured.ctx, 'session')
       try {
-        if (userText !== '' && !isSecretOrTemporary(userText)) {
-          this.memory.appendWorking(sessionScope, 'user', userText.slice(0, 2000), this.accessFor(sessionScope))
-        }
-        if (assistantText !== '' && !isSecretOrTemporary(assistantText)) {
-          this.memory.appendWorking(sessionScope, 'assistant', assistantText.slice(0, 2000), this.accessFor(sessionScope))
-        }
-      } catch { /* working memory is best effort */ }
+        this.appendTurnWorkingMemory(sessionScope, userText, assistantText)
+      } catch (_workingMemoryFailed) {
+        // Working memory is best effort; long-term extraction below still uses the captured turn text.
+      }
       if (userText === '' || isSecretOrTemporary(userText)) return
       const candidates = extractCandidates({
         scope: sessionScope,
@@ -611,7 +668,7 @@ export class MemoryRuntimeBridge {
     void data.turn
     try {
       session.append('memory/write', { ...data, ...(turn === undefined ? {} : { turn }) })
-    } catch {
+    } catch (_writeEventLogFailed) {
       // Logging must not break memory writes.
     }
   }
@@ -627,7 +684,13 @@ export class MemoryRuntimeBridge {
     return identity
   }
 
-  /** Export records visible to one session in a portable JSON payload. */
+  /**
+   * Export records visible to one session in a portable JSON payload.
+   * @param session - Session being handled.
+   * @param namespaces - Namespaces to consider.
+   * @param includeDeleted - Whether deleted entries are included.
+   * @returns The resulting record.
+   */
   exportForSession(session: Session, namespaces: readonly MemoryNamespace[] = ['user', 'project', 'session'], includeDeleted = false): Record<string, unknown> {
     const identity = this.identityOf(session)
     if (identity === undefined) throw memoryError('AGENTOS_MEMORY_SESSION_REQUIRED', '记忆导出需要有效会话')
@@ -702,7 +765,8 @@ export class MemoryRuntimeBridge {
         execute: async (args: unknown, exec: ToolRunContext) => {
           const value = await definition.run(isRecord(args) ? args : {}, exec)
           // Tool outputs must be lossless JSON values (no undefined fields).
-          return JSON.parse(JSON.stringify(value)) as unknown
+          const roundTripped: unknown = JSON.parse(JSON.stringify(value))
+          return roundTripped
         },
       })
       this.disposers.push(dispose)
@@ -805,9 +869,10 @@ export class MemoryRuntimeBridge {
         const kind = (typeof args['kind'] === 'string' && ['working', 'semantic', 'episodic', 'procedural'].includes(args['kind'])
           ? args['kind']
           : 'semantic') as MemoryKind
-        const retention = args['retention'] === 'short_term' || args['retention'] === 'long_term'
-          ? args['retention']
-          : kind === 'working' ? 'short_term' : 'long_term'
+        let retention: MemoryRetention
+        if (args['retention'] === 'short_term' || args['retention'] === 'long_term') retention = args['retention']
+        else if (kind === 'working') retention = 'short_term'
+        else retention = 'long_term'
         const tags = Array.isArray(args['tags']) ? args['tags'].filter((tag): tag is string => typeof tag === 'string') : []
         const importance = typeof args['importance'] === 'number' && Number.isFinite(args['importance'])
           ? Math.min(1, Math.max(0, args['importance']))
@@ -1035,7 +1100,12 @@ export class MemoryRuntimeBridge {
     })
   }
 
-  /** Stable digest of exported visible records (diagnostics/tests). */
+  /**
+   * Stable digest of exported visible records (diagnostics/tests).
+   * @param session - Session being handled.
+   * @param namespaces - Namespaces to consider.
+   * @returns The resulting string.
+   */
   exportDigest(session: Session, namespaces: readonly MemoryNamespace[] = ['user', 'project', 'session']): string {
     const exported = this.exportForSession(session, namespaces, true)
     const records = Array.isArray(exported['records']) ? exported['records'] : []

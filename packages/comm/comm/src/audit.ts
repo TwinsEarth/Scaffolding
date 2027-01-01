@@ -15,7 +15,11 @@ import type { CommJsonObject } from './types.ts'
 /** Hash preceding the first audit entry. */
 export const AUDIT_GENESIS_HASH = '0'.repeat(64)
 
-/** Canonical JSON: object keys sorted recursively, arrays preserved in order. */
+/**
+ * Canonical JSON: object keys sorted recursively, arrays preserved in order.
+ * @param value - Value to process.
+ * @returns The resulting string.
+ */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item)).join(',')}]`
@@ -30,7 +34,11 @@ export function canonicalJson(value: unknown): string {
   return `{${parts.join(',')}}`
 }
 
-/** SHA-256 hex digest of arbitrary UTF-8 text. */
+/**
+ * SHA-256 hex digest of arbitrary UTF-8 text.
+ * @param text - Text to process.
+ * @returns The resulting string.
+ */
 export function sha256Hex(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
@@ -72,13 +80,17 @@ export class AuditLog {
   /**
    * Return the latest entries in chronological order.
    * @param limit - maximum number of trailing entries; non-positive returns none.
+   * @returns The matching entries.
    */
   tail(limit: number): AuditLogEntry[] {
     if (!Number.isSafeInteger(limit) || limit <= 0) return []
     return this.entries.slice(-limit)
   }
 
-  /** Return every entry in append order. */
+  /**
+   * Return every entry in append order.
+   * @returns The matching entries.
+   */
   all(): AuditLogEntry[] {
     return this.entries.slice()
   }
@@ -87,6 +99,7 @@ export class AuditLog {
 /**
  * Verify sequence continuity, previous-hash linkage, and each recomputed hash.
  * @param entries - entries in supposed append order.
+ * @returns True when the condition holds.
  */
 export function verifyAuditChain(entries: readonly AuditLogEntry[]): boolean {
   let prevHash = AUDIT_GENESIS_HASH

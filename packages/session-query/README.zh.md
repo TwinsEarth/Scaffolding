@@ -29,6 +29,7 @@ kind: "package-group"
 | [`session-query/`](session-query/README.zh.md) | 统一的会话历史查询服务：精确读取、关系追踪与过滤 | `ctx.sessionQuery` |
 | [`session-query-sqlite/`](session-query-sqlite/README.zh.md) | 基于 SQLite FTS5 索引的会话历史全文搜索 | 注册到 `ctx.sessionQuery` |
 | [`tool-session-list/`](tool-session-list/README.zh.md) | 可选的只读 Workspace 和 Session 元数据工具 | — |
+| [`tool-session-query/`](tool-session-query/README.zh.md) | 经工作区授权的面向模型会话历史搜索、追踪与事件读取工具 | — |
 | [`session-log-export/`](session-log-export/README.zh.md) | Web `/export` 命令与浏览器下载会话 ZIP | `ctx.sessionLogDownload`（浏览器） |
 
 -----
@@ -38,7 +39,7 @@ kind: "package-group"
 
 先从子系统参考了解共享的查询词汇，再看追踪与搜索背后的设计记录。
 
-默认 Web 和 Desktop 使用这套共享查询、索引与导出基础设施。[实验性面向模型工具](../experimental/tool-session-query/README.zh.md)是独立的可选消费方。
+默认 Web 和 Desktop 使用这套共享查询、索引与导出基础设施。[面向模型的会话查询工具](tool-session-query/README.zh.md)作为该家族的组成部分随包发布。
 
 - [会话查询子系统参考](../../docs/subsystems/session-query.zh.md)——逻辑记录、过滤器、搜索页、血缘、有界读取与事件关系。
 - [会话查询关系追踪](../../.agents/notes/archived/feature/2026-07-13-session-query-tracing.md)——追踪语义与校验边界。

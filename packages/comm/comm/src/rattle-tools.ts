@@ -115,7 +115,11 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? `${(error as { code?: string }).code ?? 'ERROR'}: ${error.message}` : String(error)
 }
 
-/** Build one plain DSH-compatible ToolDefinition. */
+/**
+ * Build one plain DSH-compatible ToolDefinition.
+ * @param input - Input payload.
+ * @returns The resulting record.
+ */
 export function makeToolDefinition(input: {
   name: string
   description: string
@@ -138,6 +142,8 @@ export function makeToolDefinition(input: {
 /**
  * Create the Rattle and comm tool definitions bound to a live CommService.
  * Registration is done by the service when `ctx.tools` is available.
+ * @param service - Service instance.
+ * @returns The resulting record.
  */
 export function createCommTools(service: CommService): Array<Record<string, unknown>> {
   const rattle = service.rattle
@@ -368,7 +374,11 @@ function toProveJson(result: RattleProveResult): Record<string, unknown> {
   }
 }
 
-/** Extract the first error text from a tool rejection value. */
+/**
+ * Extract the first error text from a tool rejection value.
+ * @param error - Error to classify.
+ * @returns The resulting string.
+ */
 export function toolFailureText(error: unknown): string {
   return errorMessage(error)
 }

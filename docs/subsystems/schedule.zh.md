@@ -164,6 +164,26 @@ Shared management service; reads and management writes never activate a Session,
 
 ```ts cordis-catalog
 /**
+ * Register a task with the delivery run center (retry, backoff, dead-letter, concurrency, snapshots, sinks).
+ * @param spec - task handler and policy.
+ */
+registerDeliveryTask(spec: ScheduleTaskSpec): void
+
+/**
+ * Register a pluggable delivery sink.
+ * @param sink - sink parameter.
+ * @returns The method result.
+ */
+registerDeliverySink(sink: DeliverySink): () => void
+
+/**
+ * List delivery run records visible to UI/API callers.
+ * @param filter - filter parameter.
+ * @returns The method result.
+ */
+listDeliveryRuns(filter: { readonly taskId?: string; readonly status?: import('./delivery-center.ts').RunStatus } = {}): readonly ScheduleRunRecord[]
+
+/**
  * Deliver an observation to an existing task without consuming its scheduled occurrence.
  * @param id - Task to deliver to.
  * @param candidate - Observed text to send alongside the stored instruction; its JSON string must fit in 10 MiB of UTF-8.

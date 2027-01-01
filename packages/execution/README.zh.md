@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## 概述
 
-`execution/` 组包含执行环境抽象。`execution-broker` 描述后端能力，并在本地进程、SSH 与 AgentOS 沙箱之上提供统一的 prepare/exec/snapshot/restore/promote 生命周期，包括 checkpoint 与推广门禁。
+`execution/` 组包含执行环境抽象。`execution-broker` 描述后端能力，并在本地进程、SSH 与 AgentOS 沙箱之上提供统一的 prepare/exec/snapshot/restore/promote 生命周期，包括 checkpoint 与推广门禁。底层隔离与宿主契约见 [沙箱子系统](../../docs/subsystems/sandbox.zh.md) 和 [exec-host 子系统](../../docs/subsystems/exec-host.zh.md)。
 
 ## 目录
 

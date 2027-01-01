@@ -12,7 +12,7 @@ function dir(): string {
 }
 
 function agentFor(sessionId: string, events: Array<{ type: string; data: Record<string, unknown> }> = []) {
-  return { id: `agent-${sessionId}`, session: { id: sessionId, snapshotEvents: () => events } }
+  return { id: `agent-${sessionId}`, session: { id: sessionId, readEvents: async () => events } }
 }
 
 async function mount(dataDir: string, config: Record<string, unknown> = {}): Promise<{ ctx: Context; hub: ApprovalHubService }> {
@@ -83,7 +83,7 @@ describe('approval hub unified pending and cross-channel decisions', () => {
     const { hub } = await mount(dir())
     hub.registerChannel({ id: 'desktop', present: () => {} })
     const events = [{ type: 'tool/call', data: { callId: 'call-9', name: 'bash', arguments: '{"cmd":"rm -rf /tmp/x"}' } }]
-    const derived = hub.paramsHashFor(agentFor('sess-hash', events), 'bash', 'call-9')
+    const derived = await hub.paramsHashFor(agentFor('sess-hash', events), 'bash', 'call-9')
     const pending = hub.request({ agent: agentFor('sess-hash', events), toolName: 'bash', callId: 'call-9', paramsHash: derived })
     void pending
     const record = hub.pendingRecords()[0]!

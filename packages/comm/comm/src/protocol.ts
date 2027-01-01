@@ -60,22 +60,38 @@ export interface PeerPolicyView {
   allowPeerMessaging: boolean
 }
 
-/** True when `value` is a non-array, non-null object. */
+/**
+ * True when `value` is a non-array, non-null object.
+ * @param value - Value to process.
+ * @returns True when the value matches the guard.
+ */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** True when `value` matches the identifier grammar used for peer, tree, and message ids. */
+/**
+ * True when `value` matches the identifier grammar used for peer, tree, and message ids.
+ * @param value - Value to process.
+ * @returns True when the value matches the guard.
+ */
 export function isIdentifier(value: unknown): value is string {
   return typeof value === 'string' && IDENTIFIER.test(value)
 }
 
-/** True when `value` matches the channel grammar. */
+/**
+ * True when `value` matches the channel grammar.
+ * @param value - Value to process.
+ * @returns True when the value matches the guard.
+ */
 export function isChannel(value: unknown): value is string {
   return typeof value === 'string' && CHANNEL.test(value)
 }
 
-/** True when `value` matches the message body type grammar. */
+/**
+ * True when `value` matches the message body type grammar.
+ * @param value - Value to process.
+ * @returns True when the value matches the guard.
+ */
 export function isBodyType(value: unknown): value is string {
   return typeof value === 'string' && BODY_TYPE.test(value)
 }
@@ -83,6 +99,9 @@ export function isBodyType(value: unknown): value is string {
 /**
  * True when `value` is JSON-serializable: finite numbers, strings, booleans,
  * null, arrays, and plain objects, with no cycles.
+ * @param value - Value to process.
+ * @param stack - Error stack or stack of entries.
+ * @returns True when the value matches the guard.
  */
 export function isCommJsonValue(value: unknown, stack: Set<object> = new Set()): value is CommJsonValue {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
@@ -102,12 +121,20 @@ export function isCommJsonValue(value: unknown, stack: Set<object> = new Set()):
   }
 }
 
-/** UTF-8 byte length of a JSON-serialized value. */
+/**
+ * UTF-8 byte length of a JSON-serialized value.
+ * @param value - Value to process.
+ * @returns The numeric result.
+ */
 export function jsonByteLength(value: CommJsonValue): number {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength
 }
 
-/** Build a clean peer reference from a registered peer. */
+/**
+ * Build a clean peer reference from a registered peer.
+ * @param peer - Peer record.
+ * @returns The resulting value.
+ */
 export function peerRefOf(peer: CommPeer): CommPeerRef {
   return {
     peerId: peer.peerId,
@@ -118,7 +145,12 @@ export function peerRefOf(peer: CommPeer): CommPeerRef {
   }
 }
 
-/** Compare identity fields so a sender cannot spoof another peer in `from`. */
+/**
+ * Compare identity fields so a sender cannot spoof another peer in `from`.
+ * @param peer - Peer record.
+ * @param ref - Reference to resolve.
+ * @returns True when the condition holds.
+ */
 export function matchesPeerRef(peer: CommPeer, ref: CommPeerRef): boolean {
   return peer.peerId === ref.peerId
     && peer.treeId === ref.treeId
@@ -221,6 +253,9 @@ function validateProofRef(raw: unknown): CommProofRef {
  * Validate an unknown envelope and return a clean copy with defaults applied.
  * @throws CommError `COMM_UNSUPPORTED_PROTOCOL`, `COMM_INVALID_ENVELOPE`,
  *   `COMM_PAYLOAD_TOO_LARGE`, `COMM_HOP_LIMIT`, or `COMM_TTL_EXPIRED`.
+ * @param raw - Raw input text.
+ * @param limits - Size or rate limits.
+ * @returns The resulting value.
  */
 export function validateEnvelope(raw: unknown, limits: EnvelopeLimits = {}): CommEnvelope {
   if (!isPlainObject(raw)) invalid('envelope must be an object')
@@ -291,6 +326,9 @@ export function validateEnvelope(raw: unknown, limits: EnvelopeLimits = {}): Com
 
 /**
  * Fill defaults (`channel`, `hop`, `sentAt`) on a typed envelope input and validate it.
+ * @param input - Input payload.
+ * @param limits - Size or rate limits.
+ * @returns The resulting value.
  */
 export function createEnvelope(input: CommEnvelopeInput, limits: EnvelopeLimits = {}): CommEnvelope {
   if (!isPlainObject(input)) invalid('envelope input must be an object')
@@ -308,6 +346,10 @@ export function createEnvelope(input: CommEnvelopeInput, limits: EnvelopeLimits 
 /**
  * Authorize one unicast delivery against the internal tree policy.
  * @throws CommError `COMM_TREE_MISMATCH` or `COMM_FORBIDDEN`.
+ * @param sender - Sender peer identifier.
+ * @param target - Target peer identifier.
+ * @param kind - Message kind.
+ * @param policy - Policy to evaluate against.
  */
 export function assertUnicastAuthorized(sender: CommPeer, target: CommPeer, kind: CommKind, policy: PeerPolicyView): void {
   if (sender.treeId !== target.treeId) {
@@ -334,6 +376,10 @@ export function assertUnicastAuthorized(sender: CommPeer, target: CommPeer, kind
 /**
  * Authorize one broadcast scope against the internal tree policy.
  * @throws CommError `COMM_FORBIDDEN`.
+ * @param sender - Sender peer identifier.
+ * @param scope - Scope to derive the context from.
+ * @param kind - Message kind.
+ * @param policy - Policy to evaluate against.
  */
 export function assertBroadcastAuthorized(
   sender: CommPeer,

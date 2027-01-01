@@ -601,9 +601,15 @@ export class UniverseController {
     const existing = this.registry.getAdoption(sessionId)
     const lineageParent = parentSessionId ?? existing?.parentSessionId
     const spawnedChild = lineageParent !== undefined
-    const promise = existing !== undefined && existing.status !== 'unadopted' && parentSessionId === undefined
-      ? (spawnedChild ? this.resumeAfterRestart(sessionId) : this.enter(sessionId, { role: 'main' }))
-      : this.enter(sessionId, spawnedChild ? { role: 'child', parentSessionId: lineageParent } : { role: 'main' })
+    let promise: Promise<AdoptionRecord>
+    if (existing !== undefined && existing.status !== 'unadopted' && parentSessionId === undefined) {
+      if (spawnedChild) promise = this.resumeAfterRestart(sessionId)
+      else promise = this.enter(sessionId, { role: 'main' })
+    } else if (spawnedChild) {
+      promise = this.enter(sessionId, { role: 'child', parentSessionId: lineageParent })
+    } else {
+      promise = this.enter(sessionId, { role: 'main' })
+    }
     void promise.catch((error: unknown) => {
       let message = 'unknown error'
       if (error instanceof Error) message = error.message

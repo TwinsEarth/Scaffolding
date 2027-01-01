@@ -12,14 +12,27 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 
+/**
+ * Isolation level of an execution environment.
+ */
 export type IsolationLevel = 'none' | 'process' | 'container' | 'vm'
+/**
+ * Network policy of an execution environment.
+ */
 export type NetworkPolicy = 'none' | 'allowlist' | 'egress-proxy' | 'open'
+/**
+ * Filesystem persistence mode of an execution environment.
+ */
 export type PersistenceMode = 'ephemeral' | 'workspace' | 'persistent'
 
+/**
+ * Capability-matrix row describing one execution environment.
+ */
 export interface EnvironmentDescriptor {
   readonly id: string
   readonly backend: string
@@ -35,6 +48,9 @@ export interface EnvironmentDescriptor {
   readonly cost: number
 }
 
+/**
+ * Backend contract that prepare, exec, snapshot, restore, and promote delegate to.
+ */
 export interface ExecutionBackend {
   readonly id: string
   readonly descriptor: EnvironmentDescriptor
@@ -46,6 +62,9 @@ export interface ExecutionBackend {
   promote(handle: BackendHandle, snapshotRef: string, targetWorkspace: string, approval: PromotionApproval): Promise<PromotionResult>
 }
 
+/**
+ * Input for preparing an execution environment.
+ */
 export interface BrokerPrepareSpec {
   readonly taskId: string
   readonly workspaceDir?: string
@@ -64,6 +83,9 @@ export interface BrokerPrepareSpec {
   readonly sessionId?: string
 }
 
+/**
+ * Options for executing a task in a prepared environment.
+ */
 export interface BrokerExecOptions {
   readonly cwd?: string
   readonly timeoutMs?: number
@@ -71,6 +93,9 @@ export interface BrokerExecOptions {
   readonly env?: Readonly<Record<string, string>>
 }
 
+/**
+ * Result of one execution-broker command.
+ */
 export interface ExecutionResult {
   readonly exitCode: number
   readonly stdout: string
@@ -81,6 +106,9 @@ export interface ExecutionResult {
   readonly backend: string
 }
 
+/**
+ * Opaque handle to a prepared backend environment.
+ */
 export interface BackendHandle {
   readonly id: string
   readonly backend: string
@@ -90,6 +118,9 @@ export interface BackendHandle {
   readonly backendState?: unknown
 }
 
+/**
+ * Checkpoint of an execution environment.
+ */
 export interface ExecutionSnapshot {
   readonly id: string
   readonly label: string
@@ -100,6 +131,9 @@ export interface ExecutionSnapshot {
   readonly createdAt: string
 }
 
+/**
+ * Human approval required before promoting a task result.
+ */
 export interface PromotionApproval {
   readonly approvedByUser: boolean
   readonly testsPassed: boolean
@@ -109,6 +143,9 @@ export interface PromotionApproval {
   readonly g2ApprovalToken?: string
 }
 
+/**
+ * Outcome of promoting a task result.
+ */
 export interface PromotionResult {
   readonly targetWorkspace: string
   readonly snapshotRef: string
@@ -117,6 +154,9 @@ export interface PromotionResult {
   readonly proofRef?: string
 }
 
+/**
+ * Handle returned when a broker task is accepted.
+ */
 export interface ExecutionHandle {
   readonly id: string
   readonly taskId: string
@@ -130,6 +170,9 @@ export interface ExecutionHandle {
   readonly checkpointAfterRefs: readonly string[]
 }
 
+/**
+ * Narrow LayerFS seam for taking and restoring checkpoints.
+ */
 export interface LayerFsCheckpointBridge {
   checkpoint(input: {
     readonly action: 'save' | 'restore' | 'list'
@@ -142,6 +185,9 @@ export interface LayerFsCheckpointBridge {
   }, sessionId: string): Promise<{ readonly ok: boolean; readonly error?: { readonly code?: string; readonly message?: string } }>
 }
 
+/**
+ * Narrow Rattle seam that gates promotion on proof verification.
+ */
 export interface RattlePromotionGate {
   evaluate(
     candidate: { readonly taskId: string; readonly backend: string; readonly snapshotRef: string },
@@ -149,6 +195,9 @@ export interface RattlePromotionGate {
   ): { readonly allowed: boolean; readonly proofRef?: string; readonly violations?: readonly unknown[] }
 }
 
+/**
+ * Configuration for the execution broker service.
+ */
 export interface ExecutionBrokerConfig {
   /** Directory for local snapshots and broker audit logs; defaults under `.scaffold/execution-broker`. */
   dataDir?: string
@@ -160,9 +209,11 @@ export interface ExecutionBrokerConfig {
   requireRattleGateForCode?: boolean
 }
 
-export class ExecutionPolicyError extends Error {
-  readonly code: string
-  constructor(code: string, message: string) { super(message); this.name = 'ExecutionPolicyError'; this.code = code }
+/**
+ * Error raised when the execution broker refuses an operation under policy.
+ */
+export class ExecutionPolicyError extends HarnessError {
+  constructor(code: string, message: string) { super(message, code); this.name = 'ExecutionPolicyError' }
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -175,7 +226,11 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/** Recursively hash file names and contents; deterministic for restore verification and tests. */
+/**
+ * Recursively hash file names and contents; deterministic for restore verification and tests.
+ * @param root - Root directory.
+ * @returns The resulting value.
+ */
 export function hashDirectory(root: string): { manifestHash: string; fileCount: number } {
   const hash = createHash('sha256')
   let fileCount = 0
@@ -311,6 +366,9 @@ export interface SshTransport {
   ): Promise<{ exitCode: number; stdout: string; stderr: string; timedOut?: boolean; durationMs?: number }>
 }
 
+/**
+ * Execution backend that runs tasks through SSH execution hosts.
+ */
 export class SshExecutionBackend implements ExecutionBackend {
   readonly id: string
   readonly descriptor: EnvironmentDescriptor
@@ -442,10 +500,13 @@ export class AgentOsSandboxBackend implements ExecutionBackend {
     this.baseTemplate = options.baseTemplate ?? 'default'
     this.providerIsolation = options.isolation
     this.providerNetwork = options.networkPolicy ?? 'none'
+    let network: readonly NetworkPolicy[] = ['none']
+    if (options.networkPolicy === 'allowlist') network = ['none', 'allowlist']
+    else if (options.networkPolicy === 'egress-proxy') network = ['none', 'allowlist', 'egress-proxy']
     this.descriptor = {
       id: options.id, backend: options.id, platform: process.platform, arch: process.arch,
       fileBoundaries: options.fileBoundaries ?? (options.isolation === 'container' ? 'sandbox' : 'workspace-only'),
-      network: options.networkPolicy === 'allowlist' ? ['none', 'allowlist'] : options.networkPolicy === 'egress-proxy' ? ['none', 'allowlist', 'egress-proxy'] : ['none'],
+      network,
       persistence: 'workspace', snapshot: true, isolation: options.isolation, cost: options.isolation === 'container' ? 3 : 1,
     }
   }
@@ -518,6 +579,9 @@ export class ExecutionBrokerService extends Service {
     requireRattleGateForCode: z.boolean().default(true),
   })
 
+  /**
+   * Directory holding broker task state.
+   */
   readonly dataDir: string
   private readonly backends = new Map<string, ExecutionBackend>()
   private readonly handles = new Map<string, {

@@ -76,7 +76,11 @@ interface PendingRequest {
   timer: ReturnType<typeof setTimeout>
 }
 
-/** Validate a partial policy and merge it with {@link DEFAULT_COMM_POLICY}. */
+/**
+ * Validate a partial policy and merge it with {@link DEFAULT_COMM_POLICY}.
+ * @param partial - Partial result to merge.
+ * @returns The resulting value.
+ */
 export function resolveCommPolicy(partial: Partial<CommPolicy> = {}): CommPolicy {
   const numericKeys = [
     'maxPayloadBytes',
@@ -113,7 +117,13 @@ function auditKind(input: unknown): string {
 
 /** In-process direct routing hub with policy checks, correlation, and audit. */
 export class CommHub {
+  /**
+   * Policy governing external communication.
+   */
   readonly policy: CommPolicy
+  /**
+   * Audit log shared across hub operations.
+   */
   readonly audit: AuditLog
   private readonly now: () => number
   private readonly peers = new Map<string, CommPeer>()
@@ -134,6 +144,8 @@ export class CommHub {
    * Register one peer. Lead peers anchor a tree (`peerId === treeId`),
    * subagents must name an already-registered parent, and external peers need
    * an existing lead in their tree.
+   * @param input - Input payload.
+   * @returns The resulting value.
    */
   registerPeer(input: CommPeerInput): CommPeer {
     if (this.disposed) throw new CommError(COMM_ERROR_CODES.SHUTDOWN, 'communication hub is shut down')
@@ -216,7 +228,11 @@ export class CommHub {
     return { ...peer }
   }
 
-  /** Remove one peer, its handlers/inbox, and reject pending requests that involve it. */
+  /**
+   * Remove one peer, its handlers/inbox, and reject pending requests that involve it.
+   * @param peerId - Peer identifier.
+   * @returns True when the condition holds.
+   */
   unregisterPeer(peerId: string): boolean {
     if (!this.peers.delete(peerId)) return false
     this.handlers.delete(peerId)
@@ -235,14 +251,22 @@ export class CommHub {
     return true
   }
 
-  /** Return a copy of one registered peer, or undefined when absent. */
+  /**
+   * Return a copy of one registered peer, or undefined when absent.
+   * @param peerId - Peer identifier.
+   * @returns The result, or undefined when none applies.
+   */
   getPeer(peerId: string): CommPeer | undefined {
     const peer = this.peers.get(peerId)
     if (peer === undefined) return undefined
     return peer.tags === undefined ? { ...peer } : { ...peer, tags: [...peer.tags] }
   }
 
-  /** Return registered peers in registration order, optionally filtered by tree. */
+  /**
+   * Return registered peers in registration order, optionally filtered by tree.
+   * @param treeId - Tree identifier.
+   * @returns The matching entries.
+   */
   listPeers(treeId?: string): CommPeer[] {
     const result: CommPeer[] = []
     for (const peer of this.peers.values()) {
@@ -255,6 +279,8 @@ export class CommHub {
   /**
    * Subscribe a synchronous handler for messages delivered to a peer.
    * @returns an idempotent unsubscribe function.
+   * @param peerId - Peer identifier.
+   * @param handler - Message handler.
    */
   onMessage(peerId: string, handler: (envelope: CommEnvelope) => void): () => void {
     if (!this.peers.has(peerId)) throw new CommError(COMM_ERROR_CODES.UNKNOWN_PEER, `unknown peer ${peerId}`)
@@ -273,12 +299,19 @@ export class CommHub {
     }
   }
 
-  /** Return a shallow copy of the delivered envelopes queued for a peer. */
+  /**
+   * Return a shallow copy of the delivered envelopes queued for a peer.
+   * @param peerId - Peer identifier.
+   * @returns The matching entries.
+   */
   inbox(peerId: string): CommEnvelope[] {
     return [...(this.inboxes.get(peerId) ?? [])]
   }
 
-  /** Remove every queued envelope from a peer's inbox. */
+  /**
+   * Remove every queued envelope from a peer's inbox.
+   * @param peerId - Peer identifier.
+   */
   clearInbox(peerId: string): void {
     this.inboxes.delete(peerId)
   }
@@ -288,6 +321,7 @@ export class CommHub {
    * @returns the normalized envelope and the recipient peer ids that accepted it.
    * @throws CommError for invalid, expired, over-limit, or unauthorized traffic;
    *   every rejected send is appended to the audit log.
+   * @param input - Input payload.
    */
   send(input: CommEnvelopeInput): CommDeliveryReceipt {
     try {
@@ -313,6 +347,7 @@ export class CommHub {
    * @param body - request body.
    * @param options - optional explicit id, timeout, channel, ttl, trace, proof.
    * @throws CommError `COMM_REQUEST_TIMEOUT` when no response arrives in time.
+   * @returns The resulting value.
    */
   request(fromPeerId: string, targetPeerId: string, body: CommBody, options: CommRequestOptions = {}): Promise<CommEnvelope> {
     if (this.disposed) throw new CommError(COMM_ERROR_CODES.SHUTDOWN, 'communication hub is shut down')
@@ -375,7 +410,14 @@ export class CommHub {
     return promise
   }
 
-  /** Send the correlated response for one received request envelope. */
+  /**
+   * Send the correlated response for one received request envelope.
+   * @param responderPeerId - Responding peer identifier.
+   * @param requestEnvelope - Signed request envelope.
+   * @param response - Response payload.
+   * @param options - Call options.
+   * @returns The resulting value.
+   */
   respond(
     responderPeerId: string,
     requestEnvelope: CommEnvelope,

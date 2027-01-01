@@ -321,11 +321,9 @@ export class LayerFsService {
         ...(doctorResult.ok || doctorResult.error === undefined ? {} : { commandError: { message: doctorResult.error.message } }),
       })
     }
-    const versionText = typeof version.data?.version === 'string'
-      ? `layerfs ${version.data.version}`
-      : typeof version.data?.text === 'string'
-        ? version.data.text.trim()
-        : ''
+    let versionText = ''
+    if (typeof version.data?.version === 'string') versionText = `layerfs ${version.data.version}`
+    else if (typeof version.data?.text === 'string') versionText = version.data.text.trim()
     return {
       ok: true,
       data: {
@@ -809,6 +807,7 @@ export class LayerFsService {
         if (!history.ok) return history
         const checkpoints = await this.run(['file', 'list', project, branch, `${baseDir}/checkpoints`], { sessionId })
         const items = Array.isArray(history.data?.items) ? history.data.items : []
+        const checkpointItems = Array.isArray(checkpoints.data?.items) ? checkpoints.data.items : []
         return {
           ok: true,
           data: {
@@ -816,9 +815,7 @@ export class LayerFsService {
             agentId,
             path: statePath,
             stateHistory: items,
-            checkpoints: checkpoints.ok
-              ? (Array.isArray(checkpoints.data?.items) ? checkpoints.data.items : [])
-              : [],
+            checkpoints: checkpoints.ok ? checkpointItems : [],
           },
         }
       }

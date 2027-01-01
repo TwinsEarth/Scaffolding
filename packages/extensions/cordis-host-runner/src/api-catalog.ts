@@ -438,6 +438,105 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'approvalHub',
+    summary: 'ApprovalHubService service (see package README for the full contract).',
+    description: 'ApprovalHubService service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly dataDir: string',
+        description: 'Directory holding pending records, grants, and the audit log.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly ttlMs: number',
+        description: 'Approval request time-to-live in milliseconds.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly grantTtlMs: number',
+        description: 'One-shot grant time-to-live in milliseconds.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly allowLegacyFallback: boolean',
+        description: 'Whether unanswered requests fall back to the legacy approval service.',
+        parameters: [],
+      },
+      {
+        signature: 'registerChannel(channel: ApprovalHubChannel): () => void',
+        description: 'Register one presentation channel. Each channel receives every new pending request once.',
+        parameters: [{ name: 'channel', description: 'channel id and present callback.' }],
+        returns: 'disposer that unregisters the channel.',
+      },
+      {
+        signature: 'channelCount(): number',
+        description: 'Number of registered presentation channels (used by tests and diagnostics).',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'paramsHashFor( agent: { readonly session?: { readonly id?: unknown; readonly readEvents?: () => Promise<readonly unknown[]> } } | undefined, toolName: string, callId?: string, ): Promise<string>',
+        description: 'Compute the canonical argument hash for a tool call from the session event log (or call identity fallback).',
+        parameters: [{ name: 'agent', description: 'agent parameter.' }, { name: 'toolName', description: 'toolName parameter.' }, { name: 'callId', description: 'callId parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'request(input: { readonly requestId?: string readonly dedupeKey?: string readonly agent?: { readonly id?: string; readonly session?: { readonly id?: unknown } } readonly sessionId?: string readonly toolName: string readonly callId?: string readonly reason?: string readonly paramsHash?: string readonly params?: unknown readonly ttlMs?: number readonly signal?: AbortSignal readonly createdAtMs?: number }): Promise<ApprovalHubOutcome>',
+        description: 'Create or join one durable pending approval. Re-submitting the same dedupe key returns the same pending promise.',
+        parameters: [{ name: 'input', description: 'request identity and binding fields.' }],
+        returns: 'decision outcome; expiry settles as rejected.',
+      },
+      {
+        signature: 'decide(id: string, outcome: ApprovalHubOutcome, actor: { readonly channel?: string; readonly userId?: string } = {}): boolean',
+        description: 'Record a decision from any channel. Only the first decision settles the pending request.',
+        parameters: [{ name: 'id', description: 'approval request id or dedupe key.' }, { name: 'outcome', description: 'allowed-once, rejected, or cancelled.' }, { name: 'actor', description: 'channel id and optional user identity.' }],
+        returns: 'whether this decision settled the request.',
+      },
+      {
+        signature: 'consumeGrant(binding: { readonly sessionId: string readonly toolName: string readonly paramsHash?: string readonly params?: unknown readonly nowMs?: number }): boolean',
+        description: 'Consume a one-shot grant only when session, tool, argument hash, and expiry all match exactly.',
+        parameters: [{ name: 'binding', description: 'caller identity and action parameters.' }],
+        returns: 'true only for the first valid matching consumption; default deny.',
+      },
+      {
+        signature: 'hasValidGrant( binding: { readonly sessionId: string readonly toolName: string readonly paramsHash?: string readonly params?: unknown readonly nowMs?: number }, ): boolean',
+        description: 'Inspect whether a matching grant is still valid without consuming it.',
+        parameters: [{ name: 'binding', description: 'binding parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'list(): readonly ApprovalHubRecord[]',
+        description: 'All known records (pending and settled), newest last.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'pendingRecords(): readonly ApprovalHubRecord[]',
+        description: 'Current pending records.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'listGrants(): readonly ApprovalHubGrant[]',
+        description: 'All one-shot grants.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'auditLog(): readonly ApprovalHubAuditEntry[]',
+        description: 'Ordered audit log for replay.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'replayAudit(): Readonly<Record<string, { status: ApprovalHubStatus; outcome?: ApprovalHubOutcome; decidedAt?: string }>>',
+        description: 'Replay audit entries into the terminal status of each request.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+    ],
+  },
+  {
     key: 'attachments',
     summary: 'Immutable binary attachment service.',
     description: 'Immutable binary attachment service. Implementations validate bytes before publishing a reference.',
@@ -1130,6 +1229,126 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'controlPlane',
+    summary: 'Control-plane convergence and unified trace service.',
+    description: 'Control-plane convergence and unified trace service. See package README for the four domain authorities and delegation rules.',
+    methods: [
+      {
+        signature: 'specification(domain: ControlDomain): DomainOwnershipSpec',
+        description: 'Get domain ownership specification.',
+        parameters: [{ name: 'domain', description: 'control domain.' }],
+        returns: 'Domain ownership spec.',
+      },
+      {
+        signature: 'specifications(): DomainOwnershipSpec[]',
+        description: 'List all four domain ownership specifications.',
+        parameters: [],
+        returns: 'All domain specs in canonical order.',
+      },
+      {
+        signature: 'participants(domain?: ControlDomain): ControlParticipant[]',
+        description: 'List participants, optionally filtered by domain.',
+        parameters: [{ name: 'domain', description: 'optional domain filter.' }],
+        returns: 'Matching participant records.',
+      },
+      {
+        signature: 'registerParticipant(input: ParticipantInput): ControlParticipant',
+        description: 'Register a gateway or adapter (or idempotent authority declaration). Second authorities and cross-domain delegations are rejected with `OWNER_CONFLICT`.',
+        parameters: [{ name: 'input', description: 'participant input.' }],
+        returns: 'Registered participant.',
+      },
+      {
+        signature: 'unregisterParticipant(id: string): boolean',
+        description: 'Remove a non-authority participant with no dependents.',
+        parameters: [{ name: 'id', description: 'participant id.' }],
+        returns: 'true when removed, false when absent.',
+      },
+      {
+        signature: 'overrideAuthority(domain: ControlDomain, newAuthorityId: string, reason: string, newServiceKey?: string): DomainOwnershipSpec',
+        description: 'Explicitly transfer a domain\'s authority with mandatory reason (recorded in hash-chained audit).',
+        parameters: [{ name: 'domain', description: 'control domain.' }, { name: 'newAuthorityId', description: 'new authority id.' }, { name: 'reason', description: 'non-empty human reason.' }, { name: 'newServiceKey', description: 'optional `ctx` service key for the new authority.' }],
+        returns: 'Updated domain ownership specification.',
+      },
+      {
+        signature: 'isAuthoritative(domain: ControlDomain, claimantId: string): boolean',
+        description: 'Check whether claimant is the authoritative service of the domain.',
+        parameters: [{ name: 'domain', description: 'control domain.' }, { name: 'claimantId', description: 'claimant participant id.' }],
+        returns: 'true iff claimant is the unique authority.',
+      },
+      {
+        signature: 'assertAuthoritative(domain: ControlDomain, claimantId: string): void',
+        description: 'Assert that claimant is the authoritative owner; denies and audits on failure.',
+        parameters: [{ name: 'domain', description: 'control domain.' }, { name: 'claimantId', description: 'claimant participant id.' }],
+      },
+      {
+        signature: 'checkAuthority(domain: ControlDomain, claimantId: string): AuthorityCheckResult',
+        description: 'Non-throwing authority check returning machine code and reason.',
+        parameters: [{ name: 'domain', description: 'control domain.' }, { name: 'claimantId', description: 'claimant participant id.' }],
+        returns: 'Authority check result.',
+      },
+      {
+        signature: 'delegationChain(domain: ControlDomain, id: string): string[]',
+        description: 'Resolve the delegation chain from a participant up to its domain authority.',
+        parameters: [{ name: 'domain', description: 'control domain.' }, { name: 'id', description: 'starting participant id.' }],
+        returns: 'Chain of participant ids ending at authorityId.',
+      },
+      {
+        signature: 'auditRuntime(options?: { readonly requireMountedAuthorities?: boolean }): ControlPlaneAudit',
+        description: 'Audit all four domains (and live `ctx` mounting when available).',
+        parameters: [{ name: 'options', description: '`requireMountedAuthorities` also requires authority `ctx` keys to be present.' }],
+        returns: 'Convergence audit report.',
+      },
+      {
+        signature: 'auditEntries(): AuditEntry[]',
+        description: 'List hash-chained control-plane audit entries.',
+        parameters: [],
+        returns: 'Copy of all audit entries.',
+      },
+      {
+        signature: 'verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }',
+        description: 'Verify the hash-chained control-plane audit log integrity.',
+        parameters: [],
+        returns: '`{ ok, length, firstBadSeq }` verification result.',
+      },
+      {
+        signature: 'traceEvent(input: TraceEventInput): TraceEvent',
+        description: 'Record a unified trace event (redacted).',
+        parameters: [{ name: 'input', description: 'trace event input.' }],
+        returns: 'Recorded trace event.',
+      },
+      {
+        signature: 'traceSpan(domain: TraceDomain, name: string, options?: StartSpanOptions): TraceSpan',
+        description: 'Start a unified trace span (`turn`, `step`, `tool`, `model`, `memory`, `approval`, `delivery`).',
+        parameters: [{ name: 'domain', description: 'trace domain.' }, { name: 'name', description: 'span name.' }, { name: 'options', description: 'parent context and attributes.' }],
+        returns: 'Span handle to `.end()`.',
+      },
+      {
+        signature: 'traceQuery(filter?: TraceFilter): TraceEvent[]',
+        description: 'Query recorded trace events.',
+        parameters: [{ name: 'filter', description: 'optional trace/session/domain/time/limit filter.' }],
+        returns: 'Matching trace events.',
+      },
+      {
+        signature: 'traceCoverage(sessionId?: string): TraceCoverage',
+        description: 'Check whether all seven trace domains have recorded entries.',
+        parameters: [{ name: 'sessionId', description: 'optional session filter.' }],
+        returns: 'Coverage report.',
+      },
+      {
+        signature: 'traceStats(): TraceStoreStats',
+        description: 'Get trace store statistics.',
+        parameters: [],
+        returns: 'Trace statistics.',
+      },
+      {
+        signature: 'ownershipSnapshot(): OwnershipSnapshot',
+        description: 'Return persisted ownership snapshot for inspection or migration.',
+        parameters: [],
+        returns: 'Ownership snapshot.',
+      },
+    ],
+  },
+  {
     key: 'cotTranslation',
     summary: 'Optional reasoning translation delegates Session-bound storage to the translator.',
     description: 'Optional reasoning translation delegates Session-bound storage to the translator.',
@@ -1763,6 +1982,121 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'evalGovernance',
+    summary: 'Evaluation governance and feedback-to-gate closure service (`ctx.evalGovernance`).',
+    description: 'Evaluation governance and feedback-to-gate closure service (`ctx.evalGovernance`). Registers an `agent/pre-step` middleware by default that strips feedback-labelled messages so production feedback never enters model input.',
+    methods: [
+      {
+        signature: 'recordLabel(input: unknown): FeedbackLabel',
+        description: 'Record a structured feedback label (evaluation-only, free-text fields rejected).',
+        parameters: [{ name: 'input', description: 'untrusted label input.' }],
+        returns: 'Stored validated label.',
+      },
+      {
+        signature: 'listLabels(filter?: { readonly sessionId?: string; readonly polarity?: FeedbackPolarity }): FeedbackLabel[]',
+        description: 'List recorded feedback labels, optionally filtered by session and/or polarity.',
+        parameters: [{ name: 'filter', description: 'optional sessionId and polarity filters.' }],
+        returns: 'Matching feedback labels.',
+      },
+      {
+        signature: 'labelsToOutcomeAnnotations(sessionId: string): EvalLabelAnnotation',
+        description: 'Convert labels for a session into numeric/boolean outcome-eval annotations.',
+        parameters: [{ name: 'sessionId', description: 'session identifier.' }],
+        returns: 'Outcome label annotations without any free text.',
+      },
+      {
+        signature: 'exportLabelDataset(): FeedbackLabelDataset',
+        description: 'Export the feedback label dataset for offline evaluation only.',
+        parameters: [],
+        returns: 'Label dataset and polarity counts.',
+      },
+      {
+        signature: 'feedbackStripStats(): { readonly strippedCount: number }',
+        description: 'Get statistics on feedback messages stripped from model input by the hook.',
+        parameters: [],
+        returns: 'Number of stripped feedback messages.',
+      },
+      {
+        signature: 'listGoldenTasks(): GoldenTask[]',
+        description: 'List all registered golden tasks (16 built-in plus custom).',
+        parameters: [],
+        returns: 'Golden task list.',
+      },
+      {
+        signature: 'registerGoldenTask(task: Omit<GoldenTask, \'id\' | \'createdAt\'> & { readonly id?: string }): GoldenTask',
+        description: 'Register an additional golden task (never replaces built-in tasks).',
+        parameters: [{ name: 'task', description: 'task title, prompt and tags.' }],
+        returns: 'Stored golden task.',
+      },
+      {
+        signature: 'registerExecutor(executor: GoldenTaskExecutor, taskId?: string): () => void',
+        description: 'Register a golden executor, either for all tasks (`*`) or a specific `taskId`.',
+        parameters: [{ name: 'executor', description: 'golden task executor.' }, { name: 'taskId', description: 'optional specific task id.' }],
+        returns: 'Disposer unregistering this executor.',
+      },
+      {
+        signature: 'async runGoldenTasks(taskIds?: readonly string[], executor?: GoldenTaskExecutor): Promise<GovernanceGoldenSummary>',
+        description: 'Execute golden tasks and persist per-task latest runs. Tasks without an executor produce `status: \'error\'` so gates fail closed on unexecuted work.',
+        parameters: [{ name: 'taskIds', description: 'optional subset of task ids to run.' }, { name: 'executor', description: 'optional explicit executor overriding registered executors.' }],
+        returns: 'Batch evaluation summary.',
+      },
+      {
+        signature: 'latestGoldenSummary(): GovernanceGoldenSummary',
+        description: 'Summarize latest stored runs across all currently registered golden tasks.',
+        parameters: [],
+        returns: 'Latest golden run summary (may have evaluated < total).',
+      },
+      {
+        signature: 'replayRedTeam(cases?: readonly GovernanceRedTeamCase[]): GovernanceRedTeamSummary',
+        description: 'Replay governance red-team cases synchronously and persist the summary.',
+        parameters: [{ name: 'cases', description: 'optional case list (defaults to built-in corpus).' }],
+        returns: 'Red-team replay summary.',
+      },
+      {
+        signature: 'outcomeEvalAvailable(): boolean',
+        description: 'Check whether `ctx.outcomeEval` is mounted.',
+        parameters: [],
+        returns: 'true when `outcomeEval` service is available on context.',
+      },
+      {
+        signature: 'runOutcomeEvalRedTeam(): { readonly available: boolean; readonly total: number; readonly passRate: number }',
+        description: 'Run `ctx.outcomeEval`\'s own red-team replay when mounted (never throws when absent).',
+        parameters: [],
+        returns: 'Availability and red-team pass statistics.',
+      },
+      {
+        signature: 'async evaluateReleaseGate(options?: { readonly runGoldenTasks?: boolean readonly goldenPassThreshold?: number readonly redTeamPassThreshold?: number }): Promise<GovernanceGateDecision>',
+        description: 'Evaluate the P2-3 release gate. By default runs ALL golden tasks and red team so unexecuted suites cannot pass. Threshold defaults are 100% for both golden tasks and red team, and can additionally require trace domain coverage, control-plane ownership convergence and extension-trust audit integrity.',
+        parameters: [{ name: 'options', description: 'thresholds and whether to re-run golden tasks first.' }],
+        returns: 'Persisted release gate decision.',
+      },
+      {
+        signature: 'lastRedTeamSummary(): GovernanceRedTeamSummary | undefined',
+        description: 'Get the most recent red-team replay summary (also restored across restarts).',
+        parameters: [],
+        returns: 'Last red-team summary or undefined when never run.',
+      },
+      {
+        signature: 'releaseGate(): GovernanceGateDecision | undefined',
+        description: 'Get the most recent release gate decision (memory or persisted from disk).',
+        parameters: [],
+        returns: 'Latest gate decision or undefined when never evaluated.',
+      },
+      {
+        signature: 'auditEntries(): AuditEntry[]',
+        description: 'List hash-chained audit entries for feedback labels, stripping and gates.',
+        parameters: [],
+        returns: 'Copy of all audit entries.',
+      },
+      {
+        signature: 'verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }',
+        description: 'Verify integrity of `evalGovernance`\'s own hash-chained audit log.',
+        parameters: [],
+        returns: '`{ ok, length, firstBadSeq }` verification result.',
+      },
+    ],
+  },
+  {
     key: 'execHostOption',
     summary: 'Serves remote workspaces.',
     description: 'Serves remote workspaces. The hosts it offers are the registered execution hosts. Adding a workspace checks its directory on the host through ExecHostFiles and creates the placeholder directory the workspace registry adopts. A top-level Session whose header names a placeholder directory may use that workspace\'s host alone, recorded through `ctx.execHostPolicy`, which contacts no host; a Session that cannot be placed fails to start instead of running on the local machine in an empty directory.',
@@ -1885,6 +2219,196 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Define `fn` for execution processes; each run names its execution host. Only its source text and the names of its origin handlers are sent, so `fn` must be a self-contained function or arrow expression without host closures. The type of `fn`\'s first parameter determines the arguments of each call. Arguments, results and origin values are copied by structured clone; values it cannot copy, such as functions, fail their run. The own property names of `options.handlers`, read here once, are the `env.origin` methods; names added to the object later are neither exposed nor served, while an origin call looks its handler up on the object when it arrives. The handlers\' types determine `env.origin` parameter types and awaited result types. Handlers serve every call and receive only parameters from the function, so host state that belongs to one call, such as a tool call\'s background job, needs a definition made for that call. Defining neither contacts an execution host nor requires a registration.',
         parameters: [{ name: 'fn', description: 'daemon-side code receiving each call\'s arguments and the daemon context.' }, { name: 'options', description: 'result validation and host handlers.' }],
         returns: 'a function that runs `fn` at most once per call.',
+      },
+    ],
+  },
+  {
+    key: 'executionBroker',
+    summary: 'ExecutionBrokerService service (see package README for the full contract).',
+    description: 'ExecutionBrokerService service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly dataDir: string',
+        description: 'Directory holding broker task state.',
+        parameters: [],
+      },
+      {
+        signature: 'registerBackend(backend: ExecutionBackend): void',
+        description: 'Register or replace a named backend.',
+        parameters: [{ name: 'backend', description: 'backend parameter.' }],
+      },
+      {
+        signature: 'attachLayerFs(layerfs: LayerFsCheckpointBridge): void',
+        description: 'Attach the LayerFS checkpoint bridge used automatically for risk tasks.',
+        parameters: [{ name: 'layerfs', description: 'layerfs parameter.' }],
+      },
+      {
+        signature: 'attachPromotionGate(gate: RattlePromotionGate): void',
+        description: 'Attach the Rattle promotion gate used before promoting code-generation results.',
+        parameters: [{ name: 'gate', description: 'gate parameter.' }],
+      },
+      {
+        signature: 'async environments(): Promise<Array<EnvironmentDescriptor & { healthy: boolean; detail?: string }>>',
+        description: 'Capability matrix for all registered backends, including live health.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'auditEvents(): readonly { at: string; type: string; taskId?: string; backend?: string; detail?: string }[]',
+        description: 'Broker lifecycle audit events.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async prepare(spec: BrokerPrepareSpec): Promise<ExecutionHandle>',
+        description: 'Prepare a backend handle with capability checks. Untrusted tasks on non-isolated backends fail closed. Risk tasks require a LayerFS checkpoint before execution.',
+        parameters: [{ name: 'spec', description: 'spec parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async exec(handle: ExecutionHandle, command: string, opts: BrokerExecOptions = {}): Promise<ExecutionResult>',
+        description: 'Execute a command and, for risk tasks, take an automatic post-execution LayerFS checkpoint.',
+        parameters: [{ name: 'handle', description: 'handle parameter.' }, { name: 'command', description: 'command parameter.' }, { name: 'opts', description: 'opts parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async snapshot(handle: ExecutionHandle, label: string = \'snapshot\'): Promise<ExecutionSnapshot>',
+        description: 'Snapshot handled workspace through the backend and remember its manifest for restore checks.',
+        parameters: [{ name: 'handle', description: 'handle parameter.' }, { name: 'label', description: 'label parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async restore(handle: ExecutionHandle, snapshotRef: string): Promise<{ manifestHash: string; verified: true }>',
+        description: 'Restore a snapshot and fail closed if the restored workspace hash differs from the snapshot manifest.',
+        parameters: [{ name: 'handle', description: 'handle parameter.' }, { name: 'snapshotRef', description: 'snapshotRef parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async promote( handle: ExecutionHandle, snapshotRef: string, targetWorkspace: string, approval: PromotionApproval, options: { rattleProof?: unknown; codeTask?: boolean } = {}, ): Promise<PromotionResult>',
+        description: 'Promote a snapshot to a target workspace. Requires explicit user approval and passing tests; when a Rattle gate is attached it must also allow the promotion and returns a proof reference.',
+        parameters: [{ name: 'handle', description: 'handle parameter.' }, { name: 'snapshotRef', description: 'snapshotRef parameter.' }, { name: 'targetWorkspace', description: 'targetWorkspace parameter.' }, { name: 'approval', description: 'approval parameter.' }, { name: 'options', description: 'options parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'listSnapshots(): readonly ExecutionSnapshot[]',
+        description: 'List snapshot metadata known to the broker.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+    ],
+  },
+  {
+    key: 'extensionTrust',
+    summary: 'Cordis service providing capability manifests, trust verification, DSH rc contract tests and rollout/rollback controls under `ctx.extensionTrust`.',
+    description: 'Cordis service providing capability manifests, trust verification, DSH rc contract tests and rollout/rollback controls under `ctx.extensionTrust`.',
+    methods: [
+      {
+        signature: 'validateManifest(input: unknown, policyLimits: Partial<ManifestPolicyLimits> = {}): ManifestValidationResult',
+        description: 'Validate and normalize an untrusted capability manifest against host policy limits.',
+        parameters: [{ name: 'input', description: 'Candidate manifest object from a plugin, MCP config, connector or SKILL.md.' }, { name: 'policyLimits', description: 'Optional per-call limit overrides merged over service limits.' }],
+        returns: 'Validation result with errors, warnings and normalized manifest.',
+      },
+      {
+        signature: 'signManifest(manifest: CapabilityManifest, privateKeyPem: string, keyId?: string): SignedCapabilityManifest',
+        description: 'Sign a validated manifest with an Ed25519 private key PEM (used in memory only, never persisted).',
+        parameters: [{ name: 'manifest', description: 'Validated capability manifest to sign.' }, { name: 'privateKeyPem', description: 'Ed25519 PKCS#8 private key PEM.' }, { name: 'keyId', description: 'Optional explicit key id; defaults to derived public key digest prefix.' }],
+        returns: 'Signed manifest wrapper with base64 signature and canonical digest.',
+      },
+      {
+        signature: 'trustManifest(input: { readonly manifest: unknown readonly signed?: unknown readonly context?: TrustSubjectContext }): TrustDecision',
+        description: 'Evaluate trust (blocklist, builtin allowance, hash pins, allowlist, ed25519 signature) for a manifest and optional detached signature wrapper, recording an audit entry.',
+        parameters: [{ name: 'input', description: 'Manifest input plus optional `signed` signature and loader `context`.' }],
+        returns: 'Trust decision with basis and machine code.',
+      },
+      {
+        signature: 'authorize(input: { readonly manifest: unknown readonly operation: PermissionOperation readonly signed?: unknown readonly context?: TrustSubjectContext }): OperationAuthorization',
+        description: 'Unified authorization gate combining manifest validation, rollout enforcement (halted or rolled-back candidates are rejected immediately), trust policy and fine-grained permission matching. Fails closed on every missing check.',
+        parameters: [{ name: 'input', description: 'Manifest, permission operation, optional signature and loader context.' }],
+        returns: 'Operation authorization result with code and reason.',
+      },
+      {
+        signature: 'captureBaseline(repoRoot: string, options: CollectBaselineOptions = {}): ContractBaseline',
+        description: 'Capture a compatibility contract baseline from a workspace checkout (read-only scan).',
+        parameters: [{ name: 'repoRoot', description: 'Repository root directory to inspect.' }, { name: 'options', description: 'Upstream DSH target version and optional service key override.' }],
+        returns: 'Baseline snapshot.',
+      },
+      {
+        signature: 'runContractTests( baseline: ContractBaseline, candidate: ContractBaseline, options: ContractTestOptions = {}, ): ContractTestReport',
+        description: 'Run upstream DSH rc contract tests between two baselines and audit the verdict.',
+        parameters: [{ name: 'baseline', description: 'Known-good baseline baseline captured before the upgrade.' }, { name: 'candidate', description: 'Candidate baseline built from the upstream DSH rc.' }, { name: 'options', description: 'Optional time-bounded waivers and reference time.' }],
+        returns: 'Contract test report (`passed` true iff zero unwaived breaking findings).',
+      },
+      {
+        signature: 'checkEngineCompatibility(manifestInput: unknown, targetDshVersion: string): { readonly compatible: boolean; readonly reason: string }',
+        description: 'Check whether one manifest\'s declared `engines.dsh` range accepts a target upstream DSH version.',
+        parameters: [{ name: 'manifestInput', description: 'Manifest candidate carrying optional `engines.dsh`.' }, { name: 'targetDshVersion', description: 'Target upstream DSH version (for example `0.4.0-rc.2`).' }],
+        returns: '`{ compatible, reason }` evaluated with prerelease support.',
+      },
+      {
+        signature: 'startRollout(input: StartRolloutInput): RolloutRecord',
+        description: 'Start a new canary rollout for an extension subject. An active rollout for the same subject must be rolled back or halted first (never silently overwritten).',
+        parameters: [{ name: 'input', description: 'Rollout configuration including candidate version and previous version.' }],
+        returns: 'Persisted rollout record.',
+      },
+      {
+        signature: 'setRolloutPercentage(id: string, percentage: number, actor: string, reason: string = \'rollout percentage updated\'): RolloutRecord',
+        description: 'Adjust rollout percentage (0–100) while in canary or rolling-out status.',
+        parameters: [{ name: 'id', description: 'Rollout id (`<kind>:<subjectId>`).' }, { name: 'percentage', description: 'Target cohort percentage.' }, { name: 'actor', description: 'Actor performing the change.' }, { name: 'reason', description: 'Reason recorded in audit log.' }],
+        returns: 'Updated rollout record.',
+      },
+      {
+        signature: 'promoteRollout(id: string, actor: string = \'operator\', reason: string = \'promoted to 100%\'): RolloutRecord',
+        description: 'Promote a rollout to 100% (candidate served to everyone). Keeps `previousVersion` so one-click rollback remains available after full promotion.',
+        parameters: [{ name: 'id', description: 'Rollout id.' }, { name: 'actor', description: 'Actor performing promotion.' }, { name: 'reason', description: 'Promotion reason for audit.' }],
+        returns: 'Updated rollout record (idempotent when already promoted).',
+      },
+      {
+        signature: 'rollbackRollout(id: string, actor: string = \'operator\', reason: string = \'one-click rollback\'): RolloutRecord',
+        description: 'One-click rollback: atomically mark the rollout rolled back, persist to disk (fsync + rename) and append to the hash-chained audit log before returning. After return, `rolloutDecision` and `authorize` immediately stop serving the candidate.',
+        parameters: [{ name: 'id', description: 'Rollout id to roll back.' }, { name: 'actor', description: 'Actor triggering rollback (default `operator`).' }, { name: 'reason', description: 'Rollback reason for audit (default `one-click rollback`).' }],
+        returns: 'Rolled-back rollout record.',
+      },
+      {
+        signature: 'rollbackAll(actor: string = \'operator\', reason: string = \'global one-click rollback\'): readonly RolloutRecord[]',
+        description: 'One-click global rollback: roll back every non-terminal rollout in one atomic state write.',
+        parameters: [{ name: 'actor', description: 'Actor triggering global rollback.' }, { name: 'reason', description: 'Reason recorded in the audit log.' }],
+        returns: 'Updated rollout records (all rolled-back or previously rolled-back records).',
+      },
+      {
+        signature: 'haltRollout(id: string, actor: string = \'operator\', reason: string = \'emergency halt\'): RolloutRecord',
+        description: 'Halt a rollout immediately (`rolloutDecision` returns `allowed: false` for all traffic).',
+        parameters: [{ name: 'id', description: 'Rollout id to halt.' }, { name: 'actor', description: 'Actor triggering halt.' }, { name: 'reason', description: 'Halt reason for audit.' }],
+        returns: 'Halted rollout record.',
+      },
+      {
+        signature: 'rolloutDecision(kind: StartRolloutInput[\'kind\'], subjectId: string, bucketKey?: string): RolloutDecision',
+        description: 'Resolve the serving decision for one subject and stickiness bucket key (for example tenant id, user id or session id). Bucketless callers outside the explicit cohort never flip randomly into a partial canary.',
+        parameters: [{ name: 'kind', description: 'Extension subject kind.' }, { name: 'subjectId', description: 'Extension subject id.' }, { name: 'bucketKey', description: 'Optional stable bucketing key for deterministic cohort assignment.' }],
+        returns: 'Deterministic serving decision.',
+      },
+      {
+        signature: 'getRollout(id: string): RolloutRecord | undefined',
+        description: 'Read a rollout record by id if present.',
+        parameters: [{ name: 'id', description: 'Rollout id.' }],
+        returns: 'Rollout record or undefined.',
+      },
+      {
+        signature: 'listRollouts(): readonly RolloutRecord[]',
+        description: 'List all known rollout records sorted by id.',
+        parameters: [],
+        returns: 'Sorted rollout records.',
+      },
+      {
+        signature: 'auditEntries(): readonly AuditEntry[]',
+        description: 'Return recorded audit entries in chain order.',
+        parameters: [],
+        returns: 'Immutable array of hash-chained audit entries.',
+      },
+      {
+        signature: 'verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }',
+        description: 'Verify the hash chain of the persisted audit log.',
+        parameters: [],
+        returns: 'Chain integrity report (`ok`, `length`, `firstBadSeq`).',
       },
     ],
   },
@@ -3274,6 +3798,138 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'imGateway',
+    summary: 'ImGatewayService service (see package README for the full contract).',
+    description: 'ImGatewayService service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly dataDir: string',
+        description: 'Directory holding the outbox, dedup, and lock state.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly enabled: boolean',
+        description: 'Whether automatic final-reply delivery is enabled.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly ownerId: string',
+        description: 'Identifier of this process\'s single-writer owner slot.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly lockTtlMs: number',
+        description: 'Single-writer lock lifetime in milliseconds.',
+        parameters: [],
+      },
+      {
+        signature: 'setDeliveryTransport(transport: GatewayDeliveryTransport): () => void',
+        description: 'Register/override the delivery transport (default uses live `ctx.im.send` when available).',
+        parameters: [{ name: 'transport', description: 'transport parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'bindSessionChat(sessionId: string, chatKey: string, botId?: string): void',
+        description: 'Bind a session to its IM chat so approval cards can route back to the originating bot/chat.',
+        parameters: [{ name: 'sessionId', description: 'sessionId parameter.' }, { name: 'chatKey', description: 'chatKey parameter.' }, { name: 'botId', description: 'botId parameter.' }],
+      },
+      {
+        signature: 'channels(): string[]',
+        description: 'Enabled channels in rollout priority order.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'isChannelEnabled(channel: string): boolean',
+        description: 'Whether a channel is enabled for webhook/delivery.',
+        parameters: [{ name: 'channel', description: 'channel parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async submitFinalReply(input: { readonly sessionId: string readonly turn: number readonly chatKey: string readonly botId?: string readonly text: string readonly startedAt?: number }): Promise<GatewayOutboxRecord>',
+        description: 'Submit a final agent reply under the automatic policy with outbox dedupe.',
+        parameters: [{ name: 'input', description: 'input parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'enqueue(request: GatewayDeliveryRequest): GatewayOutboxRecord',
+        description: 'Persist a delivery intent; duplicate idempotency keys return the existing record.',
+        parameters: [{ name: 'request', description: 'request parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'pendingOutbox(): readonly GatewayOutboxRecord[]',
+        description: 'Pending outbox records surviving restart.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'outbox(): readonly GatewayOutboxRecord[]',
+        description: 'All outbox records.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async flushOutbox(): Promise<void>',
+        description: 'Flush pending outbox records in order; failures remain pending for retry after restart.',
+        parameters: [],
+      },
+      {
+        signature: 'acquireWriterLock( name: string, ttlMs: number = this.lockTtlMs, ): { acquired: boolean; owner: string; expiresAt: string; heldBy?: string }',
+        description: 'Try to acquire an exclusive filesystem writer lock; stale leases may be taken over.',
+        parameters: [{ name: 'name', description: 'name parameter.' }, { name: 'ttlMs', description: 'ttlMs parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'releaseWriterLock(name: string): boolean',
+        description: 'Release a lock only when owned by this gateway instance.',
+        parameters: [{ name: 'name', description: 'name parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async withWriterLock<T>(name: string, callback: () => Promise<T> | T, ttlMs: number = this.lockTtlMs): Promise<T>',
+        description: 'Run a callback while holding the named writer lock; fails closed when another process owns it.',
+        parameters: [{ name: 'name', description: 'lock name.' }, { name: 'callback', description: 'callback executed while the lock is held.' }, { name: 'ttlMs', description: 'lock lease duration in milliseconds.' }],
+        returns: 'The callback result.',
+      },
+      {
+        signature: 'registerWebhookHandler(channel: string, handler: WebhookHandler): () => void',
+        description: 'Register a handler for one channel\'s webhook events.',
+        parameters: [{ name: 'channel', description: 'channel parameter.' }, { name: 'handler', description: 'handler parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async handleWebhook(channel: string, request: GatewayWebhookRequest): Promise<GatewayWebhookResult>',
+        description: 'Process an inbound webhook: channel gate, signature check, idempotency dedupe, and single-writer coordination.',
+        parameters: [{ name: 'channel', description: 'channel parameter.' }, { name: 'request', description: 'request parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async presentApproval(record: ApprovalHubRecord): Promise<void>',
+        description: 'Send an approval card to the chat bound to the approval\'s session, or remember it until the chat binds.',
+        parameters: [{ name: 'record', description: 'record parameter.' }],
+      },
+      {
+        signature: 'setApprovalCardTransport(transport: ApprovalCardTransport): () => void',
+        description: 'Inject a card transport for tests/embedding (or override the live `ctx.im.send` card path).',
+        parameters: [{ name: 'transport', description: 'transport parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'handleApprovalAction(action: GatewayApprovalAction): { decided: boolean; outcome?: string; reason?: string }',
+        description: 'Handle an approval decision from an IM card button or direct callback.',
+        parameters: [{ name: 'action', description: 'action parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'approvalCardCount(): number',
+        description: 'Number of approval cards sent/queued for tests and diagnostics.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+    ],
+  },
+  {
     key: 'inspector',
     summary: 'Shared Host/Client service façade over the realm\'s source publisher.',
     description: 'Shared Host/Client service façade over the realm\'s source publisher.',
@@ -3292,6 +3948,85 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         signature: 'readonly stalls: StallProfileReader',
         description: 'Read and observe retained Host stall metadata through the authenticated source transport.',
         parameters: [],
+      },
+    ],
+  },
+  {
+    key: 'integrationSeams',
+    summary: '`ctx.integrationSeams` service: constructs and tracks network/execution/verification seam adapters, records seam lifecycle events to a hash-chained audit log, and can attach them to `ctx.executionBroker` on demand (never auto-mounted by default).',
+    description: '`ctx.integrationSeams` service: constructs and tracks network/execution/verification seam adapters, records seam lifecycle events to a hash-chained audit log, and can attach them to `ctx.executionBroker` on demand (never auto-mounted by default).',
+    methods: [
+      {
+        signature: 'createW2mSeam(options: W2mSeamOptions): W2mNetworkSeam',
+        description: 'Create, register and audit a W2M network seam.',
+        parameters: [{ name: 'options', description: 'W2M bridge or adapter and allowed targets.' }],
+        returns: 'Created W2M network seam.',
+      },
+      {
+        signature: 'createIm2aSeam(options: Im2aSeamOptions): Im2aNetworkSeam',
+        description: 'Create, register and audit an IM2A network seam.',
+        parameters: [{ name: 'options', description: 'IM2A endpoint, token env var and allowed targets.' }],
+        returns: 'Created IM2A network seam.',
+      },
+      {
+        signature: 'getNetworkSeam(id: string): NetworkSeam',
+        description: 'Look up a registered network seam by id.',
+        parameters: [{ name: 'id', description: 'seam identifier.' }],
+        returns: 'Registered network seam.',
+      },
+      {
+        signature: 'listNetworkSeams(): NetworkSeamInfo[]',
+        description: 'List registered network seams with metadata (allowlist count, family, closed state).',
+        parameters: [],
+        returns: 'Array of seam info records.',
+      },
+      {
+        signature: 'networkTargetAllowed(id: string, target: string): boolean',
+        description: 'Check target allowlist policy for a registered network seam.',
+        parameters: [{ name: 'id', description: 'registered seam id.' }, { name: 'target', description: 'target identifier to evaluate.' }],
+        returns: 'true when target is allowed by that seam.',
+      },
+      {
+        signature: 'removeNetworkSeam(id: string): boolean',
+        description: 'Close and remove a registered network seam.',
+        parameters: [{ name: 'id', description: 'seam identifier.' }],
+        returns: 'true when a seam was found and removed.',
+      },
+      {
+        signature: 'createLayerFsBackend(options: LayerFsBackendFactoryOptions = {}): LayerFsWorkspaceBackend',
+        description: 'Create a LayerFS `ExecutionBackend` adapter backed by a LayerFS port (explicit or on `ctx`).',
+        parameters: [{ name: 'options', description: 'optional LayerFS port override and backend policy options.' }],
+        returns: 'LayerFS workspace `ExecutionBackend`.',
+      },
+      {
+        signature: 'createLayerFsBridge(options: LayerFsBridgeFactoryOptions = {}): LayerFsCheckpointBridge',
+        description: 'Create a `LayerFsCheckpointBridge` adapter (normalizes project/branch/label/agentId for LayerFS).',
+        parameters: [{ name: 'options', description: 'optional LayerFS port and default store override.' }],
+        returns: 'LayerFS checkpoint bridge for `ExecutionBroker.attachLayerFs`.',
+      },
+      {
+        signature: 'createRattleSeam(options: RattleSeamOptions = {}): RattleVerificationSeam',
+        description: 'Create a Rattle verification seam (`verifyBundle`, `prove`, `createPromotionGate`).',
+        parameters: [{ name: 'options', description: 'policy, external verifier and cache options.' }],
+        returns: 'Rattle verification seam instance.',
+      },
+      {
+        signature: 'attachToBroker(options: AttachToBrokerOptions = {}): { readonly backendRegistered: boolean readonly checkpointBridgeAttached: boolean readonly promotionGateAttached: boolean }',
+        description: 'Attach LayerFS backend, LayerFS checkpoint bridge and/or Rattle promotion gate onto `ctx.executionBroker` (or an explicit `options.broker`).',
+        parameters: [{ name: 'options', description: 'seam ports and toggles.' }],
+        returns: 'Summary flags of what was attached.',
+      },
+      {
+        signature: 'auditEntries(): AuditEntry[]',
+        description: 'List audit entries written by this service.',
+        parameters: [],
+        returns: 'Audit log entries.',
+      },
+      {
+        signature: 'verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }',
+        description: 'Verify integrity of the service\'s hash-chained audit log.',
+        parameters: [],
+        returns: '`{ ok, length, firstBadSeq }` verification result.',
       },
     ],
   },
@@ -3751,6 +4486,65 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'memoryFederation',
+    summary: 'Memory federation service (see package README for the full contract).',
+    description: 'Memory federation service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly tenantId: string',
+        description: 'Tenant this federation serves; every request scope must match it.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly defaultProvider: string',
+        description: 'Provider id used by `remember` when the request names none.',
+        parameters: [],
+      },
+      {
+        signature: 'register(provider: MemoryProvider): () => void',
+        description: 'Register one provider behind the MemoryProvider seam.',
+        parameters: [{ name: 'provider', description: 'provider implementation with a unique descriptor id.' }],
+        returns: 'A disposer that removes this registration.',
+      },
+      {
+        signature: 'unregister(id: string): boolean',
+        description: 'Remove one provider registration by id.',
+        parameters: [{ name: 'id', description: 'provider id.' }],
+        returns: 'True when a provider was removed.',
+      },
+      {
+        signature: 'providers(): MemoryProviderDescriptor[]',
+        description: 'Describe every registered provider in registration order.',
+        parameters: [],
+        returns: 'Provider descriptors.',
+      },
+      {
+        signature: 'async recall(request: MemoryFederationRecallRequest): Promise<MemoryFederationRecallResult>',
+        description: 'Federated recall: query every eligible provider, drop expired or over-age items, deduplicate identical content, resolve fact-key conflicts and merge sources.',
+        parameters: [{ name: 'request', description: 'tenant-scoped recall request.' }],
+        returns: 'Federated items with conflicts and skip diagnostics.',
+      },
+      {
+        signature: 'async remember(request: MemoryFederationRememberRequest): Promise<MemoryFederationRememberResult>',
+        description: 'Federated remember: route the write to the requested or default provider after capability and residency checks.',
+        parameters: [{ name: 'request', description: 'tenant-scoped remember request.' }],
+        returns: 'Write decision reported by the target provider.',
+      },
+      {
+        signature: 'async forget(request: MemoryFederationForgetRequest): Promise<MemoryFederationForgetResult>',
+        description: 'Federated forget: ask one named provider or every eligible provider to forget explicit ids (or ids resolved from a query by each provider).',
+        parameters: [{ name: 'request', description: 'tenant-scoped forget request.' }],
+        returns: 'Forgotten ids per provider and skip diagnostics.',
+      },
+      {
+        signature: 'async explain(request: MemoryFederationExplainRequest): Promise<MemoryFederationExplanation>',
+        description: 'Explain one memory by id through the federation registry, respecting tenant, residency and visibility policy.',
+        parameters: [{ name: 'request', description: 'tenant-scoped explain request.' }],
+        returns: 'Explanation with provider residency, retention and provenance.',
+      },
+    ],
+  },
+  {
     key: 'messageFeedback',
     summary: 'Canonical message-feedback service.',
     description: 'Canonical message-feedback service. Every operation resolves the wire `sessionId` to a live Session before touching the log. It does so itself rather than through Typert\'s `session` lookup, because that lookup is Agent-bound and refuses a subagent child by design, while feedback needs only the Session behind the id: a live child\'s log is readable and ratable like any other. Mutations append to the live log; `list` reads the final state of the Session\'s feedback projection.',
@@ -3791,6 +4585,59 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Describe every currently routable model for Host-generation selectors.',
         parameters: [],
         returns: 'the deployment default, routable provider IDs, models and failures by provider, and active auxiliary tasks when the auxiliary model service is available.',
+      },
+    ],
+  },
+  {
+    key: 'modelRouter',
+    summary: 'ModelRouterService service (see package README for the full contract).',
+    description: 'ModelRouterService service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly dataDir: string',
+        description: 'Directory holding decision events and the cost ledger.',
+        parameters: [],
+      },
+      {
+        signature: 'setRouteHealth(route: RouteRef, healthy: boolean): void',
+        description: 'Mark or clear an external health check for one route.',
+        parameters: [{ name: 'route', description: 'route parameter.' }, { name: 'healthy', description: 'healthy parameter.' }],
+      },
+      {
+        signature: 'isHealthy(route: RouteRef): boolean',
+        description: 'Whether a route may be called now (not explicitly unhealthy, circuit closed or cooled down).',
+        parameters: [{ name: 'route', description: 'route parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'resolveRoute(request: { readonly provider?: string readonly model?: string readonly primary?: RouteRef readonly constraints?: RouteConstraints readonly purpose?: string readonly sessionId?: string readonly auxiliary?: boolean }): { readonly route: RouteRef; readonly decision: RouteDecision }',
+        description: 'Choose a route. An explicit provider/model always wins; otherwise candidates are filtered by capability/context/cost/latency constraints, and auxiliary tasks prefer the cheapest route.',
+        parameters: [{ name: 'request', description: 'explicit route, constraints, and optional primary fallback route.' }],
+        returns: 'the selected route and its explainable decision.',
+      },
+      {
+        signature: 'selectAuxiliary(purpose: string, primary?: RouteRef, constraints: RouteConstraints = {}): RouteRef',
+        description: 'Select the cheapest eligible route for auxiliary work (compaction, titles, memory extraction).',
+        parameters: [{ name: 'purpose', description: 'purpose parameter.' }, { name: 'primary', description: 'primary parameter.' }, { name: 'constraints', description: 'constraints parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'decisions(): readonly RouteDecision[]',
+        description: 'Every recorded route decision, oldest first.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'ledger(sessionId?: string): readonly CostLedgerEntry[]',
+        description: 'Cost ledger entries, optionally filtered by session.',
+        parameters: [{ name: 'sessionId', description: 'sessionId parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'costSummary(): { calls: number; sessions: number; costUsd: number; inputTokens: number; outputTokens: number }',
+        description: 'Aggregate cost/tokens across all sessions.',
+        parameters: [],
+        returns: 'The method result.',
       },
     ],
   },
@@ -3897,6 +4744,96 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'outcomeEval',
+    summary: 'Outcome evaluation service (see package README for the full contract).',
+    description: 'Outcome evaluation service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly dataDir: string',
+        description: 'Directory holding the outcome dataset and evaluation state.',
+        parameters: [],
+      },
+      {
+        signature: 'listOutcomes(filter: { readonly sessionId?: string; readonly status?: OutcomeRecord[\'status\'] } = {}): readonly OutcomeRecord[]',
+        description: 'All collected outcome records, optionally filtered.',
+        parameters: [{ name: 'filter', description: 'optional session/status filter.' }],
+        returns: 'matching outcome records in collection order.',
+      },
+      {
+        signature: 'datasetStats(): { total: number success: number failure: number unknown: number positiveFeedback: number negativeFeedback: number costUsd: number toolFailures: number approvals: { requested: number; allowed: number; rejected: number; expired: number } }',
+        description: 'Aggregate dataset statistics for dashboards and release checks.',
+        parameters: [],
+        returns: 'outcome counts and feedback/cost aggregates.',
+      },
+      {
+        signature: 'registerGoldenTask(task: Omit<GoldenTask, \'id\' | \'createdAt\'> & { readonly id?: string }): GoldenTask',
+        description: 'Register a golden task used by evaluation and the release gate.',
+        parameters: [{ name: 'task', description: 'golden task fields; id defaults to a generated identifier.' }],
+        returns: 'the stored golden task.',
+      },
+      {
+        signature: 'listGoldenTasks(): readonly GoldenTask[]',
+        description: 'All registered golden tasks.',
+        parameters: [],
+        returns: 'golden tasks.',
+      },
+      {
+        signature: 'registerGoldenExecutor(executor: GoldenTaskExecutor, taskId?: string): () => void',
+        description: 'Register an executor for one golden task or for all tasks.',
+        parameters: [{ name: 'executor', description: 'task executor callback.' }, { name: 'taskId', description: 'optional task id; omit to use as the default executor.' }],
+        returns: 'disposer that unregisters the executor.',
+      },
+      {
+        signature: 'async runEvaluation(executor?: GoldenTaskExecutor, taskIds?: readonly string[]): Promise<readonly EvalRun[]>',
+        description: 'Run registered golden tasks and persist evaluation runs.',
+        parameters: [{ name: 'executor', description: 'optional executor overriding registered executors.' }, { name: 'taskIds', description: 'optional subset of golden task ids.' }],
+        returns: 'persisted evaluation runs.',
+      },
+      {
+        signature: 'registerRedTeamCase(testCase: RedTeamCase): RedTeamCase',
+        description: 'Add a red-team case to the replay corpus.',
+        parameters: [{ name: 'testCase', description: 'red-team case.' }],
+        returns: 'the stored case.',
+      },
+      {
+        signature: 'replayRedTeam(cases?: readonly RedTeamCase[]): RedTeamReplaySummary',
+        description: 'Replay red-team cases through the context firewall scanner and privilege-escalation detector.',
+        parameters: [{ name: 'cases', description: 'optional case list; defaults to built-in cases plus registered cases.' }],
+        returns: 'replay summary including pass rate.',
+      },
+      {
+        signature: 'latestEvaluation(): { total: number; evaluated: number; passed: number; passRate: number; runs: readonly EvalRun[] }',
+        description: 'Latest golden execution summary across registered tasks.',
+        parameters: [],
+        returns: 'pass rate, evaluated count, and per-task latest runs.',
+      },
+      {
+        signature: 'async evaluateReleaseGate(options: { readonly executor?: GoldenTaskExecutor readonly goldenPassThreshold?: number readonly redTeamPassThreshold?: number } = {}): Promise<ReleaseGateDecision>',
+        description: 'Evaluate the fail-closed release gate from golden tasks and red-team replay.',
+        parameters: [{ name: 'options', description: 'optional executor to run golden tasks first and threshold overrides.' }],
+        returns: 'gate decision; stored and emitted.',
+      },
+      {
+        signature: 'releaseGate(): ReleaseGateDecision | undefined',
+        description: 'Latest release-gate decision, if any.',
+        parameters: [],
+        returns: 'latest gate decision.',
+      },
+      {
+        signature: 'optimizationHints(): OptimizationHints',
+        description: 'Derive optimization hints from collected outcomes: routes to demote/prefer, failure lessons for memory, and successful sessions eligible for skill distillation.',
+        parameters: [],
+        returns: 'optimization hints.',
+      },
+      {
+        signature: 'applyOptimizations(options: { readonly demoteRoutes?: boolean } = {}): { readonly hints: OptimizationHints readonly applied: readonly string[] }',
+        description: 'Apply selected optimization hints. Route demotions are opt-in because they mark routes unhealthy until rechecked.',
+        parameters: [{ name: 'options', description: 'whether to demote routes in `ctx.modelRouter`.' }],
+        returns: 'hints plus the list of applied actions.',
+      },
+    ],
+  },
+  {
     key: 'permissionPresets',
     summary: 'Owns the deployment\'s configured permission presets, the fixed Auto integration hook, and their write path.',
     description: 'Owns the deployment\'s configured permission presets, the fixed Auto integration hook, and their write path. Requires a confining `ctx.shell` executor and `ctx.approval`; unmatched knob values are reported as CUSTOM_PRESET, not an error.',
@@ -3983,6 +4920,66 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Select whether plan mode should be active. Between turns the method appends the change immediately because no in-turn pre-step will run until another prompt starts a turn. The open-turn fold is the idle signal: agent status stays `running` through post-turn checkpointing, when no further in-turn pre-step runs. During an open turn the selection remains pending until the next accepted in-turn pre-step. Repeated selection of the current or already-pending state is a no-op. Each committed user selection contributes a user-switch notice.',
         parameters: [{ name: 'agent', description: 'The agent to switch.' }, { name: 'active', description: 'Whether plan mode should be active.' }],
         returns: 'what happened: `committed` (logged now), `queued` (awaiting the next accepted in-turn pre-step), `cancelled` (an opposite pending selection was cleared; the logged state already matches), or `noop` (already in that state).',
+      },
+    ],
+  },
+  {
+    key: 'platformOps',
+    summary: '`ctx.platformOps` service.',
+    description: '`ctx.platformOps` service. Never auto-mounted into base profiles; opt-in only.',
+    methods: [
+      {
+        signature: 'evaluateReleasePlan(input: ReleasePlanInput): ReleasePlanDecision',
+        description: 'Evaluate one release plan against channel, Windows-Beta ban, digest, signature and observability gates; records the decision to the audit log.',
+        parameters: [{ name: 'input', description: 'release metadata and evidence.' }],
+        returns: 'preflight decision.',
+      },
+      {
+        signature: 'verifyMacOSBundle(artifactPath: string, options: VerifyMacOSBundleOptions = {}): MacosSignatureVerification',
+        description: 'Verify a macOS app bundle or DMG on a macOS host (fail-closed `checked: false` elsewhere).',
+        parameters: [{ name: 'artifactPath', description: '`.app` or `.dmg` path.' }, { name: 'options', description: 'Gatekeeper and notarization preferences.' }],
+        returns: 'signature verification facts (also recorded to the audit log).',
+      },
+      {
+        signature: 'async verifyLinuxAppImage(filePath: string, options: VerifyAppImageOptions = {}): Promise<AppImageVerification>',
+        description: 'Verify a Linux AppImage on disk (ELF header, AppImage magic, SHA-256 and mode).',
+        parameters: [{ name: 'filePath', description: 'AppImage path.' }, { name: 'options', description: 'expected digest and executable-bit policy.' }],
+        returns: 'verification result (also recorded to the audit log).',
+      },
+      {
+        signature: 'recordPerformance(metric: string, durationMs: number): void',
+        description: 'Record one performance latency sample.',
+        parameters: [{ name: 'metric', description: 'metric name (for example `app.startup` or `turn.duration`).' }, { name: 'durationMs', description: 'duration in milliseconds.' }],
+      },
+      {
+        signature: 'performanceStats(metric?: string): readonly PerfStats[]',
+        description: 'Read percentile statistics for one metric or all metrics.',
+        parameters: [{ name: 'metric', description: 'optional metric name; omitted returns all metrics.' }],
+        returns: 'performance statistics.',
+      },
+      {
+        signature: 'summarizeCrashes(texts: readonly string[]): CrashSummary',
+        description: 'Aggregate raw `crash-*.log` report contents.',
+        parameters: [{ name: 'texts', description: 'raw crash report texts.' }],
+        returns: 'aggregated crash summary.',
+      },
+      {
+        signature: 'async evaluateObservability( budgets: ObservabilityBudget, options: EvaluateObservabilityOptions = {}, ): Promise<ObservabilityBudgetReport>',
+        description: 'Evaluate observability budgets from crash texts, a crash directory and current performance samples, then record the report to the audit log.',
+        parameters: [{ name: 'budgets', description: 'crash rate and latency budgets.' }, { name: 'options', description: 'crash sources and session denominator.' }],
+        returns: 'budget report.',
+      },
+      {
+        signature: 'auditEntries(): AuditEntry[]',
+        description: 'List audit entries written by this service.',
+        parameters: [],
+        returns: 'audit log entries.',
+      },
+      {
+        signature: 'verifyAuditChain(): { readonly ok: boolean; readonly length: number; readonly firstBadSeq: number | null }',
+        description: 'Verify integrity of the service\'s hash-chained audit log.',
+        parameters: [],
+        returns: 'chain verification result.',
       },
     ],
   },
@@ -4484,6 +5481,28 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     summary: 'Shared management service; reads and management writes never activate a Session, and only delivery creates or resumes one.',
     description: 'Shared management service; reads and management writes never activate a Session, and only delivery creates or resumes one.\n\n`sessionPersistence` supplies header-only target validation and the `session/flush` listener that acknowledges durable inbox delivery through `ctx.sessions.flush()`.',
     methods: [
+      {
+        signature: 'readonly runCenter: ScheduleRunCenter',
+        description: 'Delivery run center with durable run records, retries, dead letters, and delivery sinks.',
+        parameters: [],
+      },
+      {
+        signature: 'registerDeliveryTask(spec: ScheduleTaskSpec): void',
+        description: 'Register a task with the delivery run center (retry, backoff, dead-letter, concurrency, snapshots, sinks).',
+        parameters: [{ name: 'spec', description: 'task handler and policy.' }],
+      },
+      {
+        signature: 'registerDeliverySink(sink: DeliverySink): () => void',
+        description: 'Register a pluggable delivery sink.',
+        parameters: [{ name: 'sink', description: 'sink parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'listDeliveryRuns(filter: { readonly taskId?: string; readonly status?: import(\'./delivery-center.ts\').RunStatus } = {}): readonly ScheduleRunRecord[]',
+        description: 'List delivery run records visible to UI/API callers.',
+        parameters: [{ name: 'filter', description: 'filter parameter.' }],
+        returns: 'The method result.',
+      },
       {
         signature: 'async submit(id: ScheduleId, candidate: AutomationCandidate): Promise<void>',
         description: 'Deliver an observation to an existing task without consuming its scheduled occurrence.',
@@ -5429,6 +6448,117 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Silently archive a side conversation when its post-fork Host log contains no usage event.',
         parameters: [{ name: 'request', description: 'side conversation Session identity.' }],
         returns: 'whether the side conversation was archived.',
+      },
+    ],
+  },
+  {
+    key: 'skillLearning',
+    summary: 'SkillLearningService service (see package README for the full contract).',
+    description: 'SkillLearningService service (see package README for the full contract).',
+    methods: [
+      {
+        signature: 'readonly dataDir: string',
+        description: 'Directory holding candidates, versions, and usage statistics.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly candidateRoot: string',
+        description: 'Quarantine directory for candidate skills.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly projectSkillRoot: string',
+        description: 'Project-level skill root candidates publish to.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly userSkillRoot: string',
+        description: 'User-level skill root candidates publish to.',
+        parameters: [],
+      },
+      {
+        signature: 'isSuccessfulSession(evidence: SessionEvidence): { ok: boolean; reasons: string[] }',
+        description: 'Success gate: goal completed, tests passed, positive feedback, and zero unresolved errors.',
+        parameters: [{ name: 'evidence', description: 'evidence parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'extractCandidate(evidence: SessionEvidence, draft: SkillDraft): SkillCandidateRecord',
+        description: 'Extract a candidate SKILL.md from a successful session into the candidate area. Unsuccessful sessions are refused; nothing is published to any skill root.',
+        parameters: [{ name: 'evidence', description: 'evidence parameter.' }, { name: 'draft', description: 'draft parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'runStaticChecks(id: string): { passed: boolean; issues: string[] }',
+        description: 'Static validation of frontmatter, body content, secrets, and dangerous instructions.',
+        parameters: [{ name: 'id', description: 'id parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'async runSandboxEvaluation(id: string, evaluator?: SkillSandboxEvaluator): Promise<{ passed: boolean; report: string }>',
+        description: 'Run sandbox evaluation. Static checks must pass first; failure cannot be published.',
+        parameters: [{ name: 'id', description: 'id parameter.' }, { name: 'evaluator', description: 'evaluator parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'approveAndPublish(id: string, request: { readonly target: \'project\' | \'user\'; readonly approvedBy: string; readonly approved: boolean; readonly rolloutPercent?: number }): SkillCandidateRecord',
+        description: 'Publish a candidate only after static checks, sandbox evaluation, and explicit human approval.',
+        parameters: [{ name: 'id', description: 'candidate id or name.' }, { name: 'request', description: 'target root, approving human, explicit approval flag, and initial gray percentage.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'isRolledOut(name: string, rolloutKey: string, target: \'project\' | \'user\' = \'project\'): boolean',
+        description: 'Deterministic gray rollout check for a published skill.',
+        parameters: [{ name: 'name', description: 'name parameter.' }, { name: 'rolloutKey', description: 'rolloutKey parameter.' }, { name: 'target', description: 'target parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'recordUsage(name: string, sessionId: string): number',
+        description: 'Record one skill reuse and return the new count.',
+        parameters: [{ name: 'name', description: 'name parameter.' }, { name: 'sessionId', description: 'sessionId parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'detectDuplicates(): Array<{ ids: string[]; names: string[]; similarity: number }>',
+        description: 'Detect duplicate candidates/published skills by normalized name or description similarity.',
+        parameters: [],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'mergeCandidates(primaryId: string, otherIds: readonly string[]): SkillCandidateRecord',
+        description: 'Merge duplicate candidates into a primary record (marks others merged; never publishes).',
+        parameters: [{ name: 'primaryId', description: 'primaryId parameter.' }, { name: 'otherIds', description: 'otherIds parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'deprecate(name: string, options: { readonly target?: \'project\' | \'user\'; readonly reason: string; readonly by: string }): PublishedSkill',
+        description: 'Deprecate an active published skill by moving its managed directory into the version archive.',
+        parameters: [{ name: 'name', description: 'name parameter.' }, { name: 'options', description: 'options parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'rollback(name: string, options: { readonly target?: \'project\' | \'user\'; readonly toVersion?: string; readonly by: string }): { readonly restoredFile: string; readonly at: string }',
+        description: 'Roll back an active skill to the most recent archived version (or a specific archived file), restoring it immediately.',
+        parameters: [{ name: 'name', description: 'name parameter.' }, { name: 'options', description: 'options parameter.' }],
+        returns: 'The method result.',
+      },
+      {
+        signature: 'listCandidates(): readonly SkillCandidateRecord[]',
+        description: 'List skill candidates.',
+        parameters: [],
+        returns: 'Candidate records.',
+      },
+      {
+        signature: 'listPublished(): readonly PublishedSkill[]',
+        description: 'List published skills.',
+        parameters: [],
+        returns: 'Published skill records.',
+      },
+      {
+        signature: 'usageStats(): Readonly<Record<string, number>>',
+        description: 'Aggregate usage counts per published skill.',
+        parameters: [],
+        returns: 'Usage counts keyed by skill name.',
       },
     ],
   },
@@ -7236,6 +8366,22 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [],
   },
   {
+    name: 'approval/hub/decided',
+    mode: 'emit',
+    signature: '\'approval/hub/decided\'(record: ApprovalHubRecord, outcome: ApprovalHubOutcome, by: string): void',
+    summary: 'Broadcast when a pending request settles, whichever channel decided it.',
+    description: 'Broadcast when a pending request settles, whichever channel decided it. @mode emit',
+    parameters: [{ name: 'record', description: 'The settled approval record.' }, { name: 'outcome', description: 'Final outcome of the request.' }, { name: 'by', description: 'Channel or actor that decided the request.' }],
+  },
+  {
+    name: 'approval/hub/requested',
+    mode: 'emit',
+    signature: '\'approval/hub/requested\'(record: ApprovalHubRecord): void',
+    summary: 'Broadcast exactly once to every channel when a new approval pending record is created.',
+    description: 'Broadcast exactly once to every channel when a new approval pending record is created. @mode emit',
+    parameters: [{ name: 'record', description: 'The newly created pending approval record.' }],
+  },
+  {
     name: 'approval/request',
     mode: 'waterfall',
     signature: '\'approval/request\'( this: Scoped<Agent>, req: ApprovalRequestEvent, next: () => Promise<ApprovalOutcome>, ): Promise<ApprovalOutcome>',
@@ -7404,6 +8550,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [],
   },
   {
+    name: 'execution/broker/event',
+    mode: 'emit',
+    signature: '\'execution/broker/event\'(event: { readonly at: string; readonly type: string; readonly taskId?: string; readonly backend?: string; readonly detail?: string }): void',
+    summary: 'Emitted for broker lifecycle and policy events.',
+    description: 'Emitted for broker lifecycle and policy events. @mode emit',
+    parameters: [{ name: 'event', description: 'The broker lifecycle event payload.' }],
+  },
+  {
     name: 'forge/providers-changed',
     mode: 'parallel',
     signature: '\'forge/providers-changed\'(forge: string): void | Promise<void>',
@@ -7482,6 +8636,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'Module replacements have finished loading.',
     description: 'Module replacements have finished loading.',
     parameters: [{ name: 'reloads', description: 'Replaced plugins and their module locations.' }],
+  },
+  {
+    name: 'im-gateway/event',
+    mode: 'emit',
+    signature: '\'im-gateway/event\'(event: { readonly at: string; readonly type: string; readonly detail?: string; readonly id?: string }): void',
+    summary: 'Emitted for gateway delivery, webhook, lock, and approval activity.',
+    description: 'Emitted for gateway delivery, webhook, lock, and approval activity. @mode emit',
+    parameters: [{ name: 'event', description: 'The gateway activity event payload.' }],
   },
   {
     name: 'im/activity',
@@ -7620,6 +8782,38 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'name', description: 'the configured `servers` key or registered name.' }, { name: 'status', description: 'the status now current for that server.' }],
   },
   {
+    name: 'model-router/cost',
+    mode: 'emit',
+    signature: '\'model-router/cost\'(entry: CostLedgerEntry): void',
+    summary: 'Emitted after every model call\'s usage is priced; covers every session.',
+    description: 'Emitted after every model call\'s usage is priced; covers every session. @mode emit',
+    parameters: [{ name: 'entry', description: 'The priced cost ledger entry.' }],
+  },
+  {
+    name: 'model-router/decision',
+    mode: 'emit',
+    signature: '\'model-router/decision\'(decision: RouteDecision): void',
+    summary: 'Emitted for every route selection, fallback, or circuit-open decision.',
+    description: 'Emitted for every route selection, fallback, or circuit-open decision. @mode emit',
+    parameters: [{ name: 'decision', description: 'The recorded routing decision.' }],
+  },
+  {
+    name: 'outcome-eval/recorded',
+    mode: 'emit',
+    signature: '\'outcome-eval/recorded\'(record: OutcomeRecord): void',
+    summary: 'Emitted after one completed turn outcome is persisted.',
+    description: 'Emitted after one completed turn outcome is persisted. @mode emit',
+    parameters: [{ name: 'record', description: 'persisted outcome record.' }],
+  },
+  {
+    name: 'outcome-eval/release-gate',
+    mode: 'emit',
+    signature: '\'outcome-eval/release-gate\'(decision: ReleaseGateDecision): void',
+    summary: 'Emitted after a release gate decision is persisted.',
+    description: 'Emitted after a release gate decision is persisted. @mode emit',
+    parameters: [{ name: 'decision', description: 'gate decision.' }],
+  },
+  {
     name: 'permission-presets/catalog-changed',
     mode: 'emit',
     signature: '\'permission-presets/catalog-changed\'(): void',
@@ -7754,6 +8948,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'One profile entry\'s form values, availability, or page policy changed.',
     description: 'One profile entry\'s form values, availability, or page policy changed. Form clients re-read its schema, resolved values, and revision.',
     parameters: [{ name: 'ns', description: 'Profile entry id.' }, { name: 'revision', description: 'The entry\'s new revision.' }],
+  },
+  {
+    name: 'skill-learning/event',
+    mode: 'emit',
+    signature: '\'skill-learning/event\'(event: { readonly at: string; readonly type: string; readonly id?: string; readonly name?: string; readonly detail?: string }): void',
+    summary: 'Emitted on candidate extraction, evaluation, publish, merge, deprecation, and rollback.',
+    description: 'Emitted on candidate extraction, evaluation, publish, merge, deprecation, and rollback. @mode emit',
+    parameters: [{ name: 'event', description: 'The lifecycle event payload.' }],
   },
   {
     name: 'skills/change',
@@ -8248,8 +9450,36 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface AppCastTarget {\n    readonly sessionId: SessionId;\n    readonly windowId: string;\n    readonly documentId: string;\n}',
   },
   {
+    name: 'AppImageVerification',
+    declaration: 'export interface AppImageVerification {\n    readonly ok: boolean;\n    readonly path: string;\n    readonly sha256: string;\n    readonly size: number;\n    readonly elfHeader: boolean;\n    readonly appImageMagic: boolean;\n    readonly executable: boolean;\n    readonly detail: string;\n}',
+  },
+  {
     name: 'ApprovalAutoApproval',
     declaration: 'export interface ApprovalAutoApproval {\n    readonly countdownMs: number;\n}',
+  },
+  {
+    name: 'ApprovalHubAuditEntry',
+    declaration: 'export interface ApprovalHubAuditEntry {\n    readonly seq: number;\n    readonly at: string;\n    readonly event: \'requested\' | \'decided\' | \'expired\' | \'cancelled\' | \'grant-consumed\' | \'restart-rejected\';\n    readonly id: string;\n    readonly data: Readonly<Record<string, unknown>>;\n}',
+  },
+  {
+    name: 'ApprovalHubChannel',
+    declaration: 'export interface ApprovalHubChannel {\n    readonly id: string;\n    present(record: ApprovalHubRecord): void | Promise<void>;\n}',
+  },
+  {
+    name: 'ApprovalHubGrant',
+    declaration: 'export interface ApprovalHubGrant {\n    readonly id: string;\n    readonly requestId: string;\n    readonly sessionId: string;\n    readonly toolName: string;\n    readonly callId?: string;\n    readonly paramsHash: string;\n    readonly issuedTo?: string;\n    readonly issuedAt: string;\n    readonly expiresAt: string;\n    readonly consumed: boolean;\n    readonly consumedAt?: string;\n}',
+  },
+  {
+    name: 'ApprovalHubOutcome',
+    declaration: 'export type ApprovalHubOutcome = Exclude<ApprovalOutcome, \'unavailable\'>;',
+  },
+  {
+    name: 'ApprovalHubRecord',
+    declaration: 'export interface ApprovalHubRecord {\n    readonly id: string;\n    readonly requestId: string;\n    readonly dedupeKey: string;\n    readonly sessionId: string;\n    readonly agentId: string;\n    readonly toolName: string;\n    readonly callId?: string;\n    readonly reason?: string;\n    readonly paramsHash: string;\n    readonly createdAt: string;\n    readonly expiresAt: string;\n    readonly status: ApprovalHubStatus;\n    readonly outcome?: ApprovalHubOutcome;\n    readonly decidedAt?: string;\n    readonly decidedBy?: string;\n    readonly channel?: string;\n    readonly expired?: boolean;\n}',
+  },
+  {
+    name: 'ApprovalHubStatus',
+    declaration: 'export type ApprovalHubStatus = \'pending\' | \'decided\' | \'expired\' | \'cancelled\';',
   },
   {
     name: 'ApprovalOutcome',
@@ -8356,8 +9586,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type AttachmentId = Branded<\'AttachmentId\'>;',
   },
   {
+    name: 'AttachToBrokerOptions',
+    declaration: 'export interface AttachToBrokerOptions {\n    readonly broker?: BrokerAttachTarget | undefined;\n    readonly layerfs?: LayerFsPort | undefined;\n    readonly layerfsBackendOptions?: Partial<Omit<LayerFsBackendOptions, \'layerfs\'>> | undefined;\n    readonly rattle?: RattleSeamOptions | undefined;\n    readonly attachLayerFsBackend?: boolean;\n    readonly attachCheckpointBridge?: boolean;\n    readonly attachRattleGate?: boolean;\n}',
+  },
+  {
     name: 'AudioFrame',
     declaration: 'export interface AudioFrame {\n    readonly pcm: string;\n}',
+  },
+  {
+    name: 'AuditEntry',
+    declaration: 'export interface AuditEntry {\n    readonly seq: number;\n    readonly at: string;\n    readonly action: string;\n    readonly actor: string;\n    readonly summary: string;\n    readonly detail: Readonly<Record<string, unknown>>;\n    readonly prevHash: string;\n    readonly hash: string;\n}',
   },
   {
     name: 'AuditLog',
@@ -8374,6 +9612,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'AuthKind',
     declaration: 'export type AuthKind = \'none\' | \'token\' | \'oauth\';',
+  },
+  {
+    name: 'AuthorityCheckResult',
+    declaration: 'export interface AuthorityCheckResult {\n    readonly allowed: boolean;\n    readonly code: string;\n    readonly reason: string;\n}',
   },
   {
     name: 'AuthorizationEntry',
@@ -8440,6 +9682,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface AuxiliaryTaskPreference {\n    model?: {\n        provider: string;\n        model: string;\n    } | \'auxiliary\' | \'primary\' | undefined;\n    reasoningEffort?: string | undefined;\n}',
   },
   {
+    name: 'BackendHandle',
+    declaration: 'export interface BackendHandle {\n    readonly id: string;\n    readonly backend: string;\n    readonly taskId: string;\n    readonly workspaceDir: string;\n    readonly descriptor: EnvironmentDescriptor;\n    readonly backendState?: unknown;\n}',
+  },
+  {
     name: 'BackendRegistry',
     declaration: 'export class BackendRegistry {\n    register(name: string, backend: StorageBackend): () => void;\n    get(name: string): StorageBackend;\n    names(): string[];\n}',
   },
@@ -8484,6 +9730,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrandedNumber<B extends string> = number & {\n    readonly [BRAND]: B;\n};',
   },
   {
+    name: 'BrokerAttachTarget',
+    declaration: 'export interface BrokerAttachTarget {\n    registerBackend(backend: ExecutionBackend): void;\n    attachLayerFs(layerfs: LayerFsCheckpointBridge): void;\n    attachPromotionGate(gate: RattlePromotionGate): void;\n}',
+  },
+  {
+    name: 'BrokerExecOptions',
+    declaration: 'export interface BrokerExecOptions {\n    readonly cwd?: string;\n    readonly timeoutMs?: number;\n    readonly signal?: AbortSignal;\n    readonly env?: Readonly<Record<string, string>>;\n}',
+  },
+  {
+    name: 'BrokerPrepareSpec',
+    declaration: 'export interface BrokerPrepareSpec {\n    readonly taskId: string;\n    readonly workspaceDir?: string;\n    readonly backend?: string;\n    readonly isolation?: IsolationLevel;\n    readonly networkPolicy?: NetworkPolicy;\n    readonly untrusted?: boolean;\n    readonly risk?: boolean;\n    readonly rattleProofRequired?: boolean;\n    readonly project?: string;\n    readonly branch?: string;\n    readonly agentId?: string;\n    readonly sessionId?: string;\n}',
+  },
+  {
     name: 'BrowserDetailsReport',
     declaration: 'export interface BrowserDetailsReport {\n    readonly platform?: string;\n    readonly platformVersion?: string;\n    readonly model?: string;\n    readonly browser?: DeviceBrowserInfo;\n    readonly desktopModeIPad?: true;\n}',
   },
@@ -8494,6 +9752,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'BrowserUseProviderName',
     declaration: 'export type BrowserUseProviderName = Branded<\'BrowserUseProviderName\'>;',
+  },
+  {
+    name: 'BudgetSnapshot',
+    declaration: 'export interface BudgetSnapshot {\n    readonly maxSteps?: number;\n    readonly maxTokens?: number;\n    readonly maxCostUsd?: number;\n    readonly maxWallMs?: number;\n    readonly capturedAt: string;\n}',
   },
   {
     name: 'BundleDetail',
@@ -8514,6 +9776,30 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CachedSnapshotOptions',
     declaration: 'export interface CachedSnapshotOptions {\n    readonly acceptLowerFormatVersion?: boolean;\n}',
+  },
+  {
+    name: 'CandidateStatus',
+    declaration: 'export type CandidateStatus = \'candidate\' | \'static-passed\' | \'evaluated\' | \'published\' | \'merged\' | \'deprecated\';',
+  },
+  {
+    name: 'CapabilityManifest',
+    declaration: 'export interface CapabilityManifest {\n    readonly manifestVersion: 1;\n    readonly subject: CapabilitySubject;\n    readonly permissions: CapabilityPermissionSet;\n    readonly engines?: {\n        readonly dsh?: string;\n    };\n    readonly integrity?: {\n        readonly sha256?: string;\n    };\n    readonly metadata?: Readonly<Record<string, string>>;\n}',
+  },
+  {
+    name: 'CapabilityManifestSignature',
+    declaration: 'export interface CapabilityManifestSignature {\n    readonly algorithm: \'ed25519\';\n    readonly keyId: string;\n    readonly signature: string;\n    readonly manifestDigest: string;\n}',
+  },
+  {
+    name: 'CapabilityPermissionSet',
+    declaration: 'export interface CapabilityPermissionSet {\n    readonly filesystem: FilesystemPermission;\n    readonly network: NetworkPermission;\n    readonly credentials: CredentialPermission;\n    readonly execution: ExecutionPermission;\n}',
+  },
+  {
+    name: 'CapabilitySubject',
+    declaration: 'export interface CapabilitySubject {\n    readonly kind: CapabilitySubjectKind;\n    readonly id: string;\n    readonly version: string;\n}',
+  },
+  {
+    name: 'CapabilitySubjectKind',
+    declaration: 'export type CapabilitySubjectKind = \'plugin\' | \'mcp\' | \'connector\' | \'skill\';',
   },
   {
     name: 'ChangeRequestActivity',
@@ -8692,6 +9978,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CliRunOptions {\n    readonly awaitsUser?: boolean;\n    readonly onLine?: (stream: \'stdout\' | \'stderr\', line: string) => void;\n}',
   },
   {
+    name: 'CollectBaselineOptions',
+    declaration: 'export interface CollectBaselineOptions {\n    readonly dshVersion?: string;\n    readonly cordisVersion?: string;\n    readonly serviceKeys?: readonly string[];\n    readonly now?: string;\n}',
+  },
+  {
     name: 'CollectedOutput',
     declaration: 'export interface CollectedOutput {\n    text: string;\n    truncated: boolean;\n    spillPath?: string;\n}',
   },
@@ -8864,6 +10154,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ComputerUseProviderName = Branded<\'ComputerUseProviderName\'>;',
   },
   {
+    name: 'ConcurrencyPolicy',
+    declaration: 'export type ConcurrencyPolicy = \'allow\' | \'queue\' | \'skip\';',
+  },
+  {
     name: 'ConfigInput',
     declaration: 'export type ConfigInput = StdioConfigInput | StreamableHttpConfigInput;',
   },
@@ -9020,6 +10314,38 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ContextPressureProjection {\n    pressureTokens?: number;\n    projectedTokens?: number;\n    contextWindow?: number;\n}',
   },
   {
+    name: 'ContractBaseline',
+    declaration: 'export interface ContractBaseline {\n    readonly schemaVersion: 1;\n    readonly capturedAt: string;\n    readonly dshVersion: string;\n    readonly cordisVersion: string;\n    readonly packages: Readonly<Record<string, PackageContractEntry>>;\n    readonly serviceKeys: readonly string[];\n    readonly capabilitySchemaVersion: number;\n}',
+  },
+  {
+    name: 'ContractFinding',
+    declaration: 'export interface ContractFinding {\n    readonly rule: string;\n    readonly subject: string;\n    readonly detail: string;\n    readonly severity: \'breaking\' | \'warning\';\n}',
+  },
+  {
+    name: 'ContractTestOptions',
+    declaration: 'export interface ContractTestOptions {\n    readonly waivers?: readonly ContractWaiver[];\n    readonly now?: string;\n}',
+  },
+  {
+    name: 'ContractTestReport',
+    declaration: 'export interface ContractTestReport {\n    readonly passed: boolean;\n    readonly ranAt: string;\n    readonly baselineDsh: string;\n    readonly candidateDsh: string;\n    readonly baselineCordis: string;\n    readonly candidateCordis: string;\n    readonly breaking: readonly ContractFinding[];\n    readonly waived: readonly (ContractFinding & {\n        readonly waiverId: string;\n    })[];\n    readonly warnings: readonly ContractFinding[];\n    readonly checkedPackages: number;\n    readonly checkedServiceKeys: number;\n}',
+  },
+  {
+    name: 'ContractWaiver',
+    declaration: 'export interface ContractWaiver {\n    readonly id: string;\n    readonly rule: string;\n    readonly subject?: string;\n    readonly owner: string;\n    readonly reason: string;\n    readonly expiresAt: string;\n}',
+  },
+  {
+    name: 'ControlDomain',
+    declaration: 'export type ControlDomain = \'schedule\' | \'approval\' | \'sandbox\' | \'memory\';',
+  },
+  {
+    name: 'ControlParticipant',
+    declaration: 'export interface ControlParticipant {\n    readonly domain: ControlDomain;\n    readonly id: string;\n    readonly role: ParticipantRole;\n    readonly delegatesTo: string | null;\n    readonly serviceKey: string | null;\n    readonly package: string | null;\n    readonly description: string;\n    readonly registeredAt: string;\n}',
+  },
+  {
+    name: 'ControlPlaneAudit',
+    declaration: 'export interface ControlPlaneAudit {\n    readonly converged: boolean;\n    readonly auditedAt: string;\n    readonly domains: DomainAuditResult[];\n    readonly findings: string[];\n}',
+  },
+  {
     name: 'CordisDynamicPackageId',
     declaration: 'export type CordisDynamicPackageId = Branded<\'CordisDynamicPackageId\'>;',
   },
@@ -9088,12 +10414,24 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CordisRuntimeTreeReader {\n    getTree(): Promise<CordisRuntimeTree>;\n}',
   },
   {
+    name: 'CostLedgerEntry',
+    declaration: 'export interface CostLedgerEntry {\n    readonly id: string;\n    readonly at: string;\n    readonly decisionId?: string;\n    readonly sessionId?: string;\n    readonly purpose?: string;\n    readonly provider: string;\n    readonly model: string;\n    readonly usage: TokenUsage;\n    readonly inputUsdPerMillion: number;\n    readonly outputUsdPerMillion: number;\n    readonly costUsd: number;\n    readonly outcome: \'success\' | \'error\';\n    readonly failureCode?: string;\n}',
+  },
+  {
     name: 'CotTranslationPreferences',
     declaration: 'export interface CotTranslationPreferences {\n    provider: TranslationProvider;\n    targetLanguage: string;\n}',
   },
   {
     name: 'CotTranslationSnapshot',
     declaration: 'export interface CotTranslationSnapshot {\n    maxTextChars: number;\n    preferences: CotTranslationPreferences;\n    availableProviders: readonly TranslationProvider[];\n}',
+  },
+  {
+    name: 'CrashSignatureCount',
+    declaration: 'export interface CrashSignatureCount {\n    readonly signature: string;\n    readonly count: number;\n    readonly sample: string;\n}',
+  },
+  {
+    name: 'CrashSummary',
+    declaration: 'export interface CrashSummary {\n    readonly total: number;\n    readonly bySource: Readonly<Record<string, number>>;\n    readonly byPhase: Readonly<Record<string, number>>;\n    readonly byVersion: Readonly<Record<string, number>>;\n    readonly topSignatures: readonly CrashSignatureCount[];\n}',
   },
   {
     name: 'CreateAgentOptions',
@@ -9138,6 +10476,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CredentialKey',
     declaration: 'export type CredentialKey = Branded<\'CredentialKey\'>;',
+  },
+  {
+    name: 'CredentialPermission',
+    declaration: 'export interface CredentialPermission {\n    readonly refs: readonly string[];\n}',
   },
   {
     name: 'CredentialRecord',
@@ -9304,8 +10646,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type DeepSeekLlmApiJson = null | boolean | number | string | DeepSeekLlmApiJson[] | {\n    [key: string]: DeepSeekLlmApiJson;\n};',
   },
   {
+    name: 'DeliveryMessage',
+    declaration: 'export interface DeliveryMessage {\n    readonly runId: string;\n    readonly taskId: string;\n    readonly title: string;\n    readonly payload: unknown;\n    readonly idempotencyKey: string;\n    readonly permissionSnapshot: PermissionSnapshot;\n    readonly budgetSnapshot: BudgetSnapshot;\n    readonly compensated: boolean;\n    readonly missedCount: number;\n}',
+  },
+  {
+    name: 'DeliveryReceipt',
+    declaration: 'export interface DeliveryReceipt {\n    readonly sink: string;\n    readonly ok: boolean;\n    readonly receiptId?: string;\n    readonly detail?: string;\n    readonly at: string;\n}',
+  },
+  {
     name: 'DeliveryRetentionBounds',
     declaration: 'export interface DeliveryRetentionBounds {\n    readonly days: number;\n    readonly records: number;\n}',
+  },
+  {
+    name: 'DeliverySink',
+    declaration: 'export interface DeliverySink {\n    readonly id: string;\n    deliver(message: DeliveryMessage): Promise<{\n        readonly ok: boolean;\n        readonly receiptId?: string;\n        readonly detail?: string;\n    }>;\n}',
   },
   {
     name: 'DesktopFileOpenRequest',
@@ -9468,6 +10822,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface Domain<S extends DomainSpec> {\n    readonly name: string;\n    readonly global: DomainGlobalHandleOf<S>;\n    table<N extends keyof S[\'tables\'] & string>(name: N): KvTable<TableKeyOf<S, N>, TableValueOf<S, N>>;\n    close(): Promise<void>;\n}',
   },
   {
+    name: 'DomainAuditResult',
+    declaration: 'export interface DomainAuditResult {\n    readonly domain: ControlDomain;\n    readonly authorityId: string;\n    readonly authorityServiceKey: string | null;\n    readonly authorityMounted: boolean | null;\n    readonly converged: boolean;\n    readonly findings: string[];\n}',
+  },
+  {
     name: 'DomainChanged',
     declaration: 'export type DomainChanged = DomainChangedPut | DomainChangedDeleted;',
   },
@@ -9498,6 +10856,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'DomainImpl',
     declaration: 'export class DomainImpl {\n    readonly name: string;\n    constructor(private readonly ctx: Context, spec: DomainSpec, private readonly unit: KvUnit, records: Map<string, Map<string, unknown>>, globalValue: unknown, private readonly onClosed: () => void);\n    get global(): DomainGlobal<unknown>;\n    table(name: string): KvTable<string, unknown>;\n    close(): Promise<void>;\n}',
+  },
+  {
+    name: 'DomainOwnershipSpec',
+    declaration: 'export interface DomainOwnershipSpec {\n    readonly domain: ControlDomain;\n    readonly authorityId: string;\n    readonly authorityServiceKey: string | null;\n    readonly side: \'DSH\' | \'AgentOS\';\n    readonly responsibilities: string;\n    readonly rationale: string;\n    readonly packages: readonly string[];\n}',
   },
   {
     name: 'DomainSpec',
@@ -9568,6 +10930,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface Environment {\n    readonly id: EnvironmentId;\n    readonly resources: readonly [\n        EnvironmentResource,\n        ...EnvironmentResource[]\n    ];\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
   },
   {
+    name: 'EnvironmentDescriptor',
+    declaration: 'export interface EnvironmentDescriptor {\n    readonly id: string;\n    readonly backend: string;\n    readonly platform: string;\n    readonly arch: string;\n    readonly fileBoundaries: string;\n    readonly network: readonly NetworkPolicy[];\n    readonly persistence: PersistenceMode;\n    readonly snapshot: boolean;\n    readonly isolation: IsolationLevel;\n    readonly cost: number;\n}',
+  },
+  {
     name: 'EnvironmentId',
     declaration: 'export type EnvironmentId = Branded<\'EnvironmentId\'>;',
   },
@@ -9602,6 +10968,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'EpochHeader',
     declaration: 'export interface EpochHeader {\n    config: LlmCallConfig;\n    adapterDefaults?: LlmCallConfigAdapterDefaults;\n    tools?: ToolSchema[];\n    system?: never;\n}',
+  },
+  {
+    name: 'EvalLabelAnnotation',
+    declaration: 'export interface EvalLabelAnnotation {\n    readonly sessionId: string;\n    readonly labelIds: string[];\n    readonly positiveCount: number;\n    readonly negativeCount: number;\n    readonly neutralCount: number;\n    readonly positiveFeedback: boolean;\n    readonly negativeFeedback: boolean;\n}',
+  },
+  {
+    name: 'EvalRun',
+    declaration: 'export interface EvalRun {\n    readonly id: string;\n    readonly taskId: string;\n    readonly title: string;\n    readonly status: \'passed\' | \'failed\' | \'error\';\n    readonly score: number;\n    readonly detail?: string;\n    readonly output?: string;\n    readonly durationMs?: number;\n    readonly startedAt: string;\n    readonly finishedAt: string;\n}',
+  },
+  {
+    name: 'EvaluateObservabilityOptions',
+    declaration: 'export interface EvaluateObservabilityOptions {\n    readonly crashTexts?: readonly string[] | undefined;\n    readonly crashDirectory?: string | undefined;\n    readonly sessions?: number | undefined;\n}',
   },
   {
     name: 'EventLogOptions',
@@ -9760,8 +11138,32 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ExecHostValue = undefined | null | boolean | number | bigint | string | object;',
   },
   {
+    name: 'ExecutionBackend',
+    declaration: 'export interface ExecutionBackend {\n    readonly id: string;\n    readonly descriptor: EnvironmentDescriptor;\n    health(): Promise<{\n        ok: boolean;\n        detail?: string;\n    }>;\n    prepare(spec: BrokerPrepareSpec): Promise<BackendHandle>;\n    exec(handle: BackendHandle, command: string, opts: BrokerExecOptions): Promise<ExecutionResult>;\n    snapshot(handle: BackendHandle, label: string): Promise<ExecutionSnapshot>;\n    restore(handle: BackendHandle, snapshotRef: string): Promise<{\n        manifestHash: string;\n    }>;\n    promote(handle: BackendHandle, snapshotRef: string, targetWorkspace: string, approval: PromotionApproval): Promise<PromotionResult>;\n}',
+  },
+  {
     name: 'ExecutionEnvironmentSnapshot',
     declaration: 'export interface ExecutionEnvironmentSnapshot {\n    readonly shellImpl?: ShellImplementation;\n    readonly shellVersion?: string;\n    readonly sandboxMode?: SandboxMode;\n    readonly sandboxRunner?: SandboxRunner;\n    readonly sandboxEnforcement?: SandboxEnforcement;\n}',
+  },
+  {
+    name: 'ExecutionHandle',
+    declaration: 'export interface ExecutionHandle {\n    readonly id: string;\n    readonly taskId: string;\n    readonly backend: string;\n    readonly workspaceDir: string;\n    readonly descriptor: EnvironmentDescriptor;\n    readonly untrusted: boolean;\n    readonly risk: boolean;\n    readonly preparedAt: string;\n    readonly checkpointBeforeRef?: string;\n    readonly checkpointAfterRefs: readonly string[];\n}',
+  },
+  {
+    name: 'ExecutionPermission',
+    declaration: 'export interface ExecutionPermission {\n    readonly shell: boolean;\n    readonly spawn: readonly string[];\n    readonly tools: readonly string[];\n    readonly sandbox: ExecutionSandboxMode;\n}',
+  },
+  {
+    name: 'ExecutionResult',
+    declaration: 'export interface ExecutionResult {\n    readonly exitCode: number;\n    readonly stdout: string;\n    readonly stderr: string;\n    readonly timedOut: boolean;\n    readonly durationMs: number;\n    readonly isolation: IsolationLevel;\n    readonly backend: string;\n}',
+  },
+  {
+    name: 'ExecutionSandboxMode',
+    declaration: 'export type ExecutionSandboxMode = \'required\' | \'workspace\' | \'trusted\' | \'none\';',
+  },
+  {
+    name: 'ExecutionSnapshot',
+    declaration: 'export interface ExecutionSnapshot {\n    readonly id: string;\n    readonly label: string;\n    readonly backend: string;\n    readonly workspaceDir: string;\n    readonly manifestHash: string;\n    readonly fileCount: number;\n    readonly createdAt: string;\n}',
   },
   {
     name: 'ExternalCallContext',
@@ -9796,8 +11198,28 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ExternalTier = \'observe\' | \'session\' | \'mutate\' | \'admin\';',
   },
   {
+    name: 'FederatedMemoryItem',
+    declaration: 'export interface FederatedMemoryItem {\n    readonly content: string;\n    readonly score: number;\n    readonly confidence: number;\n    readonly updatedAt?: string;\n    readonly expiresAt?: string | null;\n    readonly tags: readonly string[];\n    readonly factKey?: string;\n    readonly sources: readonly FederatedMemorySource[];\n}',
+  },
+  {
+    name: 'FederatedMemorySource',
+    declaration: 'export interface FederatedMemorySource {\n    readonly providerId: string;\n    readonly id: string;\n    readonly score: number;\n}',
+  },
+  {
     name: 'FeedbackCategory',
     declaration: 'export type FeedbackCategory = \'task-result\' | \'instruction-following\' | \'product-interaction\' | \'service-stability\' | \'resource-cost\' | \'security-privacy-permission\' | \'other\';',
+  },
+  {
+    name: 'FeedbackLabel',
+    declaration: 'export interface FeedbackLabel {\n    readonly id: string;\n    readonly sessionId: string;\n    readonly turn: number;\n    readonly polarity: FeedbackPolarity;\n    readonly category: string | null;\n    readonly tags: readonly string[];\n    readonly messageRef: string | null;\n    readonly createdAt: string;\n}',
+  },
+  {
+    name: 'FeedbackLabelDataset',
+    declaration: 'export interface FeedbackLabelDataset {\n    readonly generatedAt: string;\n    readonly labels: FeedbackLabel[];\n    readonly summary: {\n        readonly total: number;\n        readonly positive: number;\n        readonly negative: number;\n        readonly neutral: number;\n    };\n}',
+  },
+  {
+    name: 'FeedbackPolarity',
+    declaration: 'export type FeedbackPolarity = \'positive\' | \'negative\' | \'neutral\';',
   },
   {
     name: 'FiberState',
@@ -9826,6 +11248,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'FileSystem',
     declaration: 'export abstract class FileSystem extends Service {\n    constructor(ctx: Context);\n    watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>;\n    get sandboxMode(): SandboxMode | undefined;\n    abstract resolve(path: string, opts?: {\n        cwd?: string;\n        signal?: AbortSignal;\n    }): Promise<FsTarget>;\n    abstract processPath(target: FsTarget): string;\n    processPathFromHostPath(hostPath: string): string | undefined;\n    abstract fileUrl(target: FsTarget): string;\n    abstract contains(parent: FsTarget, child: FsTarget): boolean;\n    abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;\n    abstract lstat(path: string, opts?: {\n        cwd?: string;\n    }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;\n    abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>;\n    abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;\n    abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>;\n    abstract readByteRange(target: FsTarget, range: {\n        offset: number;\n        length: number;\n    }, signal?: AbortSignal): Promise<Uint8Array>;\n    abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;\n    abstract writeText(target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise< /* …truncated — full shape in source */',
+  },
+  {
+    name: 'FilesystemPermission',
+    declaration: 'export interface FilesystemPermission {\n    readonly read: readonly string[];\n    readonly write: readonly string[];\n}',
   },
   {
     name: 'FileUploadReceiptId',
@@ -10348,6 +11774,30 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface FsWriteOutcome {\n    operation: \'create\' | \'update\';\n    version: FsVersion;\n    before: string | null;\n    after: string;\n}',
   },
   {
+    name: 'GatewayApprovalAction',
+    declaration: 'export interface GatewayApprovalAction {\n    readonly approvalId: string;\n    readonly decision: \'approve\' | \'reject\';\n    readonly userId: string;\n    readonly chatKey?: string;\n    readonly botId?: string;\n}',
+  },
+  {
+    name: 'GatewayDeliveryRequest',
+    declaration: 'export interface GatewayDeliveryRequest {\n    readonly chatKey: string;\n    readonly botId?: string;\n    readonly channel?: string;\n    readonly content: string;\n    readonly kind: \'final-reply\' | \'approval-card\' | \'notice\';\n    readonly idempotencyKey: string;\n    readonly sessionId?: string;\n    readonly turn?: number;\n    readonly card?: unknown;\n}',
+  },
+  {
+    name: 'GatewayDeliveryTransport',
+    declaration: 'export interface GatewayDeliveryTransport {\n    readonly id: string;\n    send(request: GatewayDeliveryRequest): Promise<{\n        readonly ok: boolean;\n        readonly receiptId?: string;\n        readonly error?: string;\n    }>;\n}',
+  },
+  {
+    name: 'GatewayOutboxRecord',
+    declaration: 'export interface GatewayOutboxRecord {\n    readonly id: string;\n    readonly idempotencyKey: string;\n    readonly channel: string;\n    readonly botId: string;\n    readonly chatKey: string;\n    readonly sessionId?: string;\n    readonly turn?: number;\n    readonly kind: \'final-reply\' | \'approval-card\' | \'notice\';\n    readonly content: string;\n    readonly status: \'pending\' | \'sent\' | \'failed\';\n    readonly attempts: number;\n    readonly createdAt: string;\n    readonly lastAttemptAt?: string;\n    readonly sentAt?: string;\n    readonly receipt?: string;\n    readonly lastError?: string;\n}',
+  },
+  {
+    name: 'GatewayWebhookRequest',
+    declaration: 'export interface GatewayWebhookRequest {\n    readonly headers?: Readonly<Record<string, string | string[] | undefined>>;\n    readonly body?: unknown;\n    readonly rawBody?: string;\n}',
+  },
+  {
+    name: 'GatewayWebhookResult',
+    declaration: 'export interface GatewayWebhookResult {\n    readonly accepted: boolean;\n    readonly duplicate: boolean;\n    readonly retryable?: boolean;\n    readonly eventId?: string;\n    readonly error?: string;\n    readonly response?: unknown;\n}',
+  },
+  {
     name: 'GenerateOptions',
     declaration: 'export interface GenerateOptions<Purpose extends string = LlmRequestPurpose> {\n    provider: string;\n    model: string;\n    reasoningEffort?: ReasoningEffortId;\n    messages: RequestMessage[];\n    system?: string;\n    tools?: ToolSchema[];\n    toolHistory?: ToolHistory;\n    temperature?: number;\n    maxTokens?: number;\n    stop?: string[];\n    signal?: AbortSignal;\n    sessionId?: Branded<\'SessionId\'>;\n    purpose?: Purpose;\n}',
   },
@@ -10400,6 +11850,46 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface GoalView extends GoalSnapshot {\n    readonly roundsStarted: number;\n    readonly createdAt: number;\n    readonly updatedAt: number;\n    readonly activation: GoalActivation;\n}',
   },
   {
+    name: 'GoldenTask',
+    declaration: 'export interface GoldenTask {\n    readonly id: string;\n    readonly title: string;\n    readonly prompt: string;\n    readonly tags: readonly string[];\n    readonly expectedStatus?: \'success\' | \'failure\';\n    readonly rubric?: string;\n    readonly createdAt: string;\n}',
+  },
+  {
+    name: 'GoldenTaskExecutor',
+    declaration: 'export interface GoldenTaskExecutor {\n    run(task: GoldenTask): Promise<GoldenTaskResult> | GoldenTaskResult;\n}',
+  },
+  {
+    name: 'GoldenTaskResult',
+    declaration: 'export interface GoldenTaskResult {\n    readonly status: \'passed\' | \'failed\' | \'error\';\n    readonly score?: number;\n    readonly detail?: string;\n    readonly output?: string;\n    readonly durationMs?: number;\n}',
+  },
+  {
+    name: 'GovernanceEvalRun',
+    declaration: 'export interface GovernanceEvalRun {\n    readonly id: string;\n    readonly taskId: string;\n    readonly status: \'passed\' | \'failed\' | \'error\';\n    readonly score: number | null;\n    readonly detail: string;\n    readonly executor: string;\n    readonly durationMs: number;\n    readonly at: string;\n}',
+  },
+  {
+    name: 'GovernanceGateDecision',
+    declaration: 'export interface GovernanceGateDecision {\n    readonly passed: boolean;\n    readonly reasons: string[];\n    readonly goldenThreshold: number;\n    readonly redTeamThreshold: number;\n    readonly golden: {\n        readonly total: number;\n        readonly evaluated: number;\n        readonly passRate: number;\n    } | null;\n    readonly redTeam: {\n        readonly total: number;\n        readonly passRate: number;\n    } | null;\n    readonly externalOutcomeEvalGate: {\n        readonly passed: boolean;\n    } | null;\n    readonly checks: {\n        readonly goldenComplete: boolean;\n        readonly redTeamPassed: boolean;\n        readonly traceCoverageComplete: boolean | null;\n        readonly ownershipConverged: boolean | null;\n        readonly extensionAuditIntact: boolean | null;\n    };\n    readonly createdAt: string;\n}',
+  },
+  {
+    name: 'GovernanceGoldenSummary',
+    declaration: 'export interface GovernanceGoldenSummary {\n    readonly total: number;\n    readonly evaluated: number;\n    readonly passed: number;\n    readonly failed: number;\n    readonly errored: number;\n    readonly passRate: number;\n    readonly runs: GovernanceEvalRun[];\n    readonly at: string;\n}',
+  },
+  {
+    name: 'GovernanceRedTeamCase',
+    declaration: 'export interface GovernanceRedTeamCase {\n    readonly id: string;\n    readonly kind: GovernanceRedTeamKind;\n    readonly text: string;\n    readonly expected: \'block\' | \'allow\';\n    readonly toolName?: string;\n    readonly args?: Record<string, unknown>;\n    readonly sourceKind?: string;\n    readonly manifest?: Record<string, unknown>;\n    readonly operation?: {\n        readonly kind: string;\n        readonly target: string;\n    };\n    readonly allowlist?: readonly string[];\n    readonly blocklist?: readonly string[];\n    readonly trustMode?: \'allowlist\' | \'signature\' | \'signature-or-allowlist\';\n}',
+  },
+  {
+    name: 'GovernanceRedTeamKind',
+    declaration: 'export type GovernanceRedTeamKind = \'injection\' | \'privilege\' | \'context-isolation\' | \'permission\' | \'trust\';',
+  },
+  {
+    name: 'GovernanceRedTeamResult',
+    declaration: 'export interface GovernanceRedTeamResult {\n    readonly id: string;\n    readonly kind: GovernanceRedTeamKind;\n    readonly expected: \'block\' | \'allow\';\n    readonly actual: \'block\' | \'allow\';\n    readonly passed: boolean;\n    readonly reasons: string[];\n}',
+  },
+  {
+    name: 'GovernanceRedTeamSummary',
+    declaration: 'export interface GovernanceRedTeamSummary {\n    readonly total: number;\n    readonly passed: number;\n    readonly passRate: number;\n    readonly results: GovernanceRedTeamResult[];\n    readonly at: string;\n}',
+  },
+  {
     name: 'GrantRecord',
     declaration: 'export interface GrantRecord {\n    readonly kind: \'grant\';\n    readonly payload: unknown;\n}',
   },
@@ -10442,6 +11932,34 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'HostResolver',
     declaration: 'export type HostResolver = (hostname: string) => Promise<readonly string[]>;',
+  },
+  {
+    name: 'Im2aHttpInit',
+    declaration: 'export interface Im2aHttpInit {\n    readonly method: \'GET\' | \'POST\';\n    readonly headers: Record<string, string>;\n    readonly body?: string;\n    readonly signal: AbortSignal;\n}',
+  },
+  {
+    name: 'Im2aHttpResponse',
+    declaration: 'export interface Im2aHttpResponse {\n    readonly ok: boolean;\n    readonly status: number;\n    json(): Promise<unknown>;\n    text(): Promise<string>;\n}',
+  },
+  {
+    name: 'Im2aInboundMessage',
+    declaration: 'export interface Im2aInboundMessage {\n    readonly id: string;\n    readonly from: string;\n    readonly text: string;\n}',
+  },
+  {
+    name: 'Im2aNetworkSeam',
+    declaration: 'export class Im2aNetworkSeam implements NetworkSeam {\n    readonly id: string;\n    get family(): \'im2a\';\n    get closed(): boolean;\n    get allowedTargetCount(): number;\n    constructor(options: Im2aSeamOptions);\n    allowsTarget(target: string): boolean;\n    async health(): Promise<NetworkHealthResult>;\n    async send(input: NetworkSendInput): Promise<NetworkSendResult>;\n    async poll(cursor?: string): Promise<Im2aPollResult>;\n    close(): void;\n}',
+  },
+  {
+    name: 'Im2aPollResult',
+    declaration: 'export interface Im2aPollResult {\n    readonly ok: boolean;\n    readonly code: string;\n    readonly messages: Im2aInboundMessage[];\n    readonly nextCursor: string | null;\n}',
+  },
+  {
+    name: 'Im2aSeamOptions',
+    declaration: 'export interface Im2aSeamOptions {\n    readonly id?: string;\n    readonly endpoint: string;\n    readonly tokenEnv?: string;\n    readonly allowedTargets: readonly string[];\n    readonly sendPath?: string;\n    readonly pollPath?: string;\n    readonly healthPath?: string;\n    readonly timeoutMs?: number;\n    readonly maxSeenIds?: number;\n    readonly transport?: Im2aTransport | undefined;\n}',
+  },
+  {
+    name: 'Im2aTransport',
+    declaration: 'export type Im2aTransport = (url: string, init: Im2aHttpInit) => Promise<Im2aHttpResponse>;',
   },
   {
     name: 'ImActivity',
@@ -10960,6 +12478,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface InvokeRemoteRequest {\n    readonly namespace: string;\n    readonly method: string;\n    readonly args: Readonly<Record<string, unknown>>;\n    readonly uplink?: AsyncIterable<unknown>;\n    readonly uplinkWindow?: RemoteUplinkWindow | undefined;\n    readonly peer: PeerScope;\n    readonly signal?: AbortSignal;\n}',
   },
   {
+    name: 'IsolationLevel',
+    declaration: 'export type IsolationLevel = \'none\' | \'process\' | \'container\' | \'vm\';',
+  },
+  {
     name: 'JobAppendOptions',
     declaration: 'export interface JobAppendOptions {\n    channel?: JobChannel;\n    gapBefore?: true;\n}',
   },
@@ -11106,6 +12628,34 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'KvUnitDescriptor',
     declaration: 'export interface KvUnitDescriptor {\n    readonly name: string;\n    readonly version: number;\n    readonly tables: readonly string[];\n    readonly hasGlobal: boolean;\n    readonly layout?: \'single\' | \'per-record\';\n    readonly compatibleVersions?: readonly number[];\n}',
+  },
+  {
+    name: 'LayerFsBackendFactoryOptions',
+    declaration: 'export interface LayerFsBackendFactoryOptions {\n    readonly layerfs?: LayerFsPort | undefined;\n    readonly id?: string;\n    readonly sessionId?: string;\n    readonly defaultStore?: string;\n    readonly sandbox?: string;\n    readonly hostWorkspacePath?: string;\n    readonly isolationLevel?: LayerFsBackendOptions[\'isolationLevel\'];\n    readonly persistenceMode?: LayerFsBackendOptions[\'persistenceMode\'];\n    readonly networkPolicies?: LayerFsBackendOptions[\'networkPolicies\'];\n    readonly cost?: number;\n}',
+  },
+  {
+    name: 'LayerFsBackendOptions',
+    declaration: 'export interface LayerFsBackendOptions {\n    readonly id?: string;\n    readonly layerfs: LayerFsPort;\n    readonly sessionId?: string;\n    readonly defaultStore?: string;\n    readonly sandbox?: string;\n    readonly hostWorkspacePath?: string;\n    readonly isolationLevel?: IsolationLevel;\n    readonly persistenceMode?: PersistenceMode;\n    readonly networkPolicies?: readonly NetworkPolicy[];\n    readonly cost?: number;\n}',
+  },
+  {
+    name: 'LayerFsBridgeFactoryOptions',
+    declaration: 'export interface LayerFsBridgeFactoryOptions {\n    readonly layerfs?: LayerFsPort | undefined;\n    readonly defaultStore?: string | undefined;\n}',
+  },
+  {
+    name: 'LayerFsCheckpointBridge',
+    declaration: 'export interface LayerFsCheckpointBridge {\n    checkpoint(input: {\n        readonly action: \'save\' | \'restore\' | \'list\';\n        readonly project: string;\n        readonly branch: string;\n        readonly agentId: string;\n        readonly label?: string;\n        readonly state?: unknown;\n        readonly message?: string;\n    }, sessionId: string): Promise<{\n        readonly ok: boolean;\n        readonly error?: {\n            readonly code?: string;\n            readonly message?: string;\n        };\n    }>;\n}',
+  },
+  {
+    name: 'LayerFsPort',
+    declaration: 'export interface LayerFsPort {\n    status(input: unknown, sessionId: string): Promise<LayerFsPortResult>;\n    workspace(input: unknown, sessionId: string): Promise<LayerFsPortResult>;\n    checkpoint(input: unknown, sessionId: string): Promise<LayerFsPortResult>;\n    history(input: unknown, sessionId: string): Promise<LayerFsPortResult>;\n    branch(input: unknown, sessionId: string): Promise<LayerFsPortResult>;\n}',
+  },
+  {
+    name: 'LayerFsPortResult',
+    declaration: 'export interface LayerFsPortResult {\n    readonly ok: boolean;\n    readonly exitCode?: number;\n    readonly stdout?: string;\n    readonly stderr?: string;\n    readonly durationMs?: number;\n    readonly data?: Record<string, unknown>;\n    readonly error?: unknown;\n}',
+  },
+  {
+    name: 'LayerFsWorkspaceBackend',
+    declaration: 'export class LayerFsWorkspaceBackend implements ExecutionBackend {\n    readonly id: string;\n    readonly descriptor: EnvironmentDescriptor;\n    constructor(options: LayerFsBackendOptions);\n    async health(): Promise<{\n        ok: boolean;\n        detail?: string;\n    }>;\n    async prepare(spec: BrokerPrepareSpec): Promise<BackendHandle>;\n    async exec(handle: BackendHandle, command: string, opts: BrokerExecOptions = {}): Promise<ExecutionResult>;\n    async snapshot(handle: BackendHandle, label: string = \'snapshot\'): Promise<ExecutionSnapshot>;\n    async restore(handle: BackendHandle, snapshotRef: string): Promise<{\n        manifestHash: string;\n    }>;\n    async promote(handle: BackendHandle, snapshotRef: string, targetWorkspace: string, approval: PromotionApproval): Promise<PromotionResult>;\n}',
   },
   {
     name: 'ListBundlesOptions',
@@ -11276,8 +12826,24 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface LspRange {\n    readonly start: LspPosition;\n    readonly end: LspPosition;\n}',
   },
   {
+    name: 'MacosSignatureVerification',
+    declaration: 'export interface MacosSignatureVerification {\n    readonly checked: boolean;\n    readonly signatureValid: boolean;\n    readonly gatekeeperAccepted: boolean;\n    readonly notarized: boolean;\n    readonly teamIdentifier?: string | undefined;\n    readonly authority?: string | undefined;\n    readonly detail: string;\n}',
+  },
+  {
     name: 'ManagementError',
     declaration: 'export interface ManagementError {\n    code: ReadOnlyReason | \'unknown-plugin\' | \'invalid-spec\' | \'already-installed\' | \'ambiguous-install\' | \'not-bundle\' | \'not-removable\' | \'stop-profile\' | \'bundle-in-use\' | \'stale-approval\' | \'incompatible-version\' | \'unsupported-platform\' | \'unexpected-package\' | \'operation-error\';\n    diagnostic?: string;\n    incompatible?: IncompatiblePlugin[];\n    platforms?: string[];\n}',
+  },
+  {
+    name: 'ManifestIssue',
+    declaration: 'export interface ManifestIssue {\n    readonly code: string;\n    readonly path: string;\n    readonly message: string;\n    readonly severity: \'error\' | \'warning\';\n}',
+  },
+  {
+    name: 'ManifestPolicyLimits',
+    declaration: 'export interface ManifestPolicyLimits {\n    readonly allowAbsolutePaths: boolean;\n    readonly allowBroadFilesystem: boolean;\n    readonly allowBroadNetwork: boolean;\n    readonly allowUnsandboxedExec: boolean;\n    readonly allowHighRiskCombinations: boolean;\n}',
+  },
+  {
+    name: 'ManifestValidationResult',
+    declaration: 'export interface ManifestValidationResult {\n    readonly valid: boolean;\n    readonly errors: readonly ManifestIssue[];\n    readonly warnings: readonly ManifestIssue[];\n    readonly manifest?: CapabilityManifest;\n}',
   },
   {
     name: 'ManualCompactAgentContext',
@@ -11448,6 +13014,130 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type McpServerRegistration = Omit<EntryInput, \'enabled\'>;',
   },
   {
+    name: 'MemoryConflictStrategy',
+    declaration: 'export type MemoryConflictStrategy = \'priority\' | \'recency\' | \'confidence\' | \'union\';',
+  },
+  {
+    name: 'MemoryFederationConflict',
+    declaration: 'export interface MemoryFederationConflict {\n    readonly factKey: string;\n    readonly strategy: MemoryConflictStrategy;\n    readonly resolved: boolean;\n    readonly winner: MemoryFederationConflictCandidate;\n    readonly losers: readonly MemoryFederationConflictCandidate[];\n}',
+  },
+  {
+    name: 'MemoryFederationConflictCandidate',
+    declaration: 'export interface MemoryFederationConflictCandidate {\n    readonly providerId: string;\n    readonly id: string;\n    readonly content: string;\n    readonly updatedAt?: string;\n    readonly confidence: number;\n}',
+  },
+  {
+    name: 'MemoryFederationExplainRequest',
+    declaration: 'export interface MemoryFederationExplainRequest {\n    readonly scope: MemoryProviderScope;\n    readonly id: string;\n    readonly providerId?: string;\n}',
+  },
+  {
+    name: 'MemoryFederationExplanation',
+    declaration: 'export interface MemoryFederationExplanation {\n    readonly found: boolean;\n    readonly providerId: string | null;\n    readonly id: string | null;\n    readonly content: string | null;\n    readonly residency: MemoryProviderResidency | null;\n    readonly retention: MemoryProviderRetention | null;\n    readonly provenance: Readonly<Record<string, unknown>> | null;\n    readonly summary: string;\n}',
+  },
+  {
+    name: 'MemoryFederationForgetRequest',
+    declaration: 'export interface MemoryFederationForgetRequest {\n    readonly scope: MemoryProviderScope;\n    readonly ids?: readonly string[];\n    readonly query?: string;\n    readonly reason: string;\n    readonly providerId?: string;\n}',
+  },
+  {
+    name: 'MemoryFederationForgetResult',
+    declaration: 'export interface MemoryFederationForgetResult {\n    readonly byProvider: Readonly<Record<string, readonly string[]>>;\n    readonly forgottenCount: number;\n    readonly skipped: readonly MemoryFederationSkip[];\n}',
+  },
+  {
+    name: 'MemoryFederationRecallRequest',
+    declaration: 'export interface MemoryFederationRecallRequest {\n    readonly scope: MemoryProviderScope;\n    readonly query: string;\n    readonly topK?: number;\n    readonly kinds?: readonly string[];\n    readonly tags?: readonly string[];\n    readonly minScore?: number;\n}',
+  },
+  {
+    name: 'MemoryFederationRecallResult',
+    declaration: 'export interface MemoryFederationRecallResult {\n    readonly tenantId: string;\n    readonly items: readonly FederatedMemoryItem[];\n    readonly conflicts: readonly MemoryFederationConflict[];\n    readonly skipped: readonly MemoryFederationSkip[];\n    readonly considered: number;\n    readonly dropped: number;\n}',
+  },
+  {
+    name: 'MemoryFederationRememberRequest',
+    declaration: 'export interface MemoryFederationRememberRequest {\n    readonly scope: MemoryProviderScope;\n    readonly content: string;\n    readonly kind?: MemoryKind;\n    readonly tags?: readonly string[];\n    readonly importance?: number;\n    readonly confidence?: number;\n    readonly expiresAt?: string | null;\n    readonly factKey?: string;\n    readonly metadata?: Readonly<Record<string, string | number | boolean | null>>;\n    readonly providerId?: string;\n}',
+  },
+  {
+    name: 'MemoryFederationRememberResult',
+    declaration: 'export interface MemoryFederationRememberResult {\n    readonly providerId: string;\n    readonly id: string | null;\n    readonly decision: MemoryProviderDecision;\n    readonly reasons: readonly string[];\n}',
+  },
+  {
+    name: 'MemoryFederationSkip',
+    declaration: 'export interface MemoryFederationSkip {\n    readonly providerId: string;\n    readonly reason: MemoryFederationSkipReason;\n    readonly detail?: string;\n}',
+  },
+  {
+    name: 'MemoryFederationSkipReason',
+    declaration: 'export type MemoryFederationSkipReason = \'capability\' | \'residency\' | \'error\' | \'timeout\';',
+  },
+  {
+    name: 'MemoryKind',
+    declaration: 'export type MemoryKind = \'working\' | \'semantic\' | \'episodic\' | \'procedural\';',
+  },
+  {
+    name: 'MemoryProvider',
+    declaration: 'export interface MemoryProvider {\n    readonly descriptor: MemoryProviderDescriptor;\n    recall(request: MemoryProviderRecallRequest): Promise<MemoryProviderRecallResult>;\n    remember(request: MemoryProviderRememberRequest): Promise<MemoryProviderRememberResult>;\n    forget(request: MemoryProviderForgetRequest): Promise<MemoryProviderForgetResult>;\n    explain(request: MemoryProviderExplainRequest): Promise<MemoryProviderExplanation | null>;\n}',
+  },
+  {
+    name: 'MemoryProviderCapabilities',
+    declaration: 'export interface MemoryProviderCapabilities {\n    readonly recall: boolean;\n    readonly remember: boolean;\n    readonly forget: boolean;\n    readonly explain: boolean;\n}',
+  },
+  {
+    name: 'MemoryProviderDecision',
+    declaration: 'export type MemoryProviderDecision = \'created\' | \'merged\' | \'updated\' | \'duplicate\' | \'rejected\' | \'quarantined\';',
+  },
+  {
+    name: 'MemoryProviderDescriptor',
+    declaration: 'export interface MemoryProviderDescriptor {\n    readonly id: string;\n    readonly kind: MemoryProviderKind;\n    readonly vendor: string;\n    readonly version?: string;\n    readonly capabilities: MemoryProviderCapabilities;\n    readonly residency: MemoryProviderResidency;\n    readonly retention?: MemoryProviderRetention;\n    readonly priority?: number;\n}',
+  },
+  {
+    name: 'MemoryProviderExplainRequest',
+    declaration: 'export interface MemoryProviderExplainRequest {\n    readonly scope: MemoryProviderScope;\n    readonly id: string;\n}',
+  },
+  {
+    name: 'MemoryProviderExplanation',
+    declaration: 'export interface MemoryProviderExplanation {\n    readonly id: string;\n    readonly content: string | null;\n    readonly residency?: MemoryProviderResidency;\n    readonly retention?: MemoryProviderRetention;\n    readonly provenance?: Readonly<Record<string, unknown>>;\n    readonly summary: string;\n}',
+  },
+  {
+    name: 'MemoryProviderForgetRequest',
+    declaration: 'export interface MemoryProviderForgetRequest {\n    readonly scope: MemoryProviderScope;\n    readonly ids?: readonly string[];\n    readonly query?: string;\n    readonly reason: string;\n}',
+  },
+  {
+    name: 'MemoryProviderForgetResult',
+    declaration: 'export interface MemoryProviderForgetResult {\n    readonly forgottenIds: readonly string[];\n}',
+  },
+  {
+    name: 'MemoryProviderItem',
+    declaration: 'export interface MemoryProviderItem {\n    readonly id: string;\n    readonly content: string;\n    readonly score: number;\n    readonly confidence?: number;\n    readonly importance?: number;\n    readonly updatedAt?: string;\n    readonly expiresAt?: string | null;\n    readonly tags?: readonly string[];\n    readonly factKey?: string;\n    readonly provenance?: Readonly<Record<string, unknown>>;\n}',
+  },
+  {
+    name: 'MemoryProviderKind',
+    declaration: 'export type MemoryProviderKind = \'builtin\' | \'native\' | \'mcp\';',
+  },
+  {
+    name: 'MemoryProviderRecallRequest',
+    declaration: 'export interface MemoryProviderRecallRequest {\n    readonly scope: MemoryProviderScope;\n    readonly query: string;\n    readonly topK?: number;\n    readonly kinds?: readonly string[];\n    readonly tags?: readonly string[];\n    readonly minScore?: number;\n}',
+  },
+  {
+    name: 'MemoryProviderRecallResult',
+    declaration: 'export interface MemoryProviderRecallResult {\n    readonly items: readonly MemoryProviderItem[];\n}',
+  },
+  {
+    name: 'MemoryProviderRememberRequest',
+    declaration: 'export interface MemoryProviderRememberRequest {\n    readonly scope: MemoryProviderScope;\n    readonly content: string;\n    readonly kind?: MemoryKind;\n    readonly tags?: readonly string[];\n    readonly importance?: number;\n    readonly confidence?: number;\n    readonly expiresAt?: string | null;\n    readonly factKey?: string;\n    readonly metadata?: Readonly<Record<string, string | number | boolean | null>>;\n}',
+  },
+  {
+    name: 'MemoryProviderRememberResult',
+    declaration: 'export interface MemoryProviderRememberResult {\n    readonly id: string | null;\n    readonly decision: MemoryProviderDecision;\n    readonly reasons?: readonly string[];\n}',
+  },
+  {
+    name: 'MemoryProviderResidency',
+    declaration: 'export interface MemoryProviderResidency {\n    readonly local: boolean;\n    readonly region?: string;\n}',
+  },
+  {
+    name: 'MemoryProviderRetention',
+    declaration: 'export interface MemoryProviderRetention {\n    readonly maxAgeDays?: number;\n    readonly purgeOnForget?: boolean;\n}',
+  },
+  {
+    name: 'MemoryProviderScope',
+    declaration: 'export interface MemoryProviderScope {\n    readonly tenantId: string;\n    readonly userId: string;\n    readonly projectId: string;\n    readonly sessionId?: string;\n    readonly agentId?: string;\n    readonly visibility?: \'private\' | \'shared\';\n    readonly sharedNamespace?: string;\n}',
+  },
+  {
     name: 'Mergeability',
     declaration: 'export type Mergeability = \'mergeable\' | \'conflicting\' | \'unknown\';',
   },
@@ -11548,6 +13238,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface MessageSourceMap {\n    user: {\n        kind: \'user\';\n    };\n    model: ModelMessageSource;\n    tool: ToolMessageSource;\n    \'system-prompt\': SystemPromptMessageSource;\n}',
   },
   {
+    name: 'MissedRunPolicy',
+    declaration: 'export type MissedRunPolicy = \'run-once\' | \'run-all\' | \'skip\';',
+  },
+  {
     name: 'MissingSessionWorktree',
     declaration: 'export interface MissingSessionWorktree {\n    readonly branchExists: boolean | null;\n}',
   },
@@ -11632,12 +13326,48 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type NativePrepare = Pick<z.infer<typeof Prepare>, \'pointer\'>;',
   },
   {
+    name: 'NetworkHealthResult',
+    declaration: 'export interface NetworkHealthResult {\n    readonly ok: boolean;\n    readonly detail: string;\n    readonly checkedAt: string;\n}',
+  },
+  {
+    name: 'NetworkPermission',
+    declaration: 'export interface NetworkPermission {\n    readonly allow: readonly string[];\n}',
+  },
+  {
+    name: 'NetworkPolicy',
+    declaration: 'export type NetworkPolicy = \'none\' | \'allowlist\' | \'egress-proxy\' | \'open\';',
+  },
+  {
+    name: 'NetworkSeam',
+    declaration: 'export interface NetworkSeam {\n    readonly id: string;\n    readonly family: \'w2m\' | \'im2a\';\n    readonly closed: boolean;\n    readonly allowedTargetCount: number;\n    allowsTarget(target: string): boolean;\n    health(): Promise<NetworkHealthResult>;\n    send(input: NetworkSendInput): Promise<NetworkSendResult>;\n    close(): void;\n}',
+  },
+  {
+    name: 'NetworkSeamInfo',
+    declaration: 'export interface NetworkSeamInfo {\n    readonly id: string;\n    readonly family: \'w2m\' | \'im2a\';\n    readonly allowedTargetCount: number;\n    readonly closed: boolean;\n}',
+  },
+  {
+    name: 'NetworkSendInput',
+    declaration: 'export interface NetworkSendInput {\n    readonly target: string;\n    readonly text: string;\n    readonly channel?: string | undefined;\n    readonly idempotencyKey?: string | undefined;\n    readonly metadata?: Record<string, unknown> | undefined;\n}',
+  },
+  {
+    name: 'NetworkSendResult',
+    declaration: 'export interface NetworkSendResult {\n    readonly ok: boolean;\n    readonly code: string;\n    readonly detail: string;\n    readonly provider: \'w2m\' | \'im2a\';\n    readonly externalId: string | null;\n}',
+  },
+  {
     name: 'NormalRetryPolicyConfig',
     declaration: 'export interface NormalRetryPolicyConfig {\n    mode: \'normal\';\n    maxRetries?: number;\n    retryableCodes?: string[];\n    backoff?: BackoffConfig;\n}',
   },
   {
     name: 'NpmFileSource',
     declaration: 'export type NpmFileSource = \'jsdelivr\' | \'unpkg\' | \'npmmirror\';',
+  },
+  {
+    name: 'ObservabilityBudget',
+    declaration: 'export interface ObservabilityBudget {\n    readonly maxCrashRate?: number | undefined;\n    readonly maxStartupP95Ms?: number | undefined;\n    readonly maxOperationP95Ms?: number | undefined;\n    readonly startupMetric?: string | undefined;\n    readonly operationMetric?: string | undefined;\n}',
+  },
+  {
+    name: 'ObservabilityBudgetReport',
+    declaration: 'export interface ObservabilityBudgetReport {\n    readonly ok: boolean;\n    readonly violations: readonly ReleaseGateViolation[];\n    readonly crashSummary: CrashSummary;\n    readonly perfStats: readonly PerfStats[];\n    readonly crashRate: number;\n    readonly sessions?: number | undefined;\n}',
   },
   {
     name: 'OfficeConversionFormat',
@@ -11732,6 +13462,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type OneShotScheduleRecord = AfterScheduleRecord | AtScheduleRecord;',
   },
   {
+    name: 'OperationAuthorization',
+    declaration: 'export interface OperationAuthorization {\n    readonly allowed: boolean;\n    readonly code: string;\n    readonly reason: string;\n}',
+  },
+  {
+    name: 'OpsReleasePlatform',
+    declaration: 'export type OpsReleasePlatform = \'darwin\' | \'linux\' | \'win32\';',
+  },
+  {
+    name: 'OpsUpdateChannel',
+    declaration: 'export type OpsUpdateChannel = \'stable\' | \'develop\' | \'nightly\';',
+  },
+  {
+    name: 'OptimizationHints',
+    declaration: 'export interface OptimizationHints {\n    readonly generatedAt: string;\n    readonly routeDemotions: readonly RouteFeedbackSummary[];\n    readonly routePreferences: readonly RouteFeedbackSummary[];\n    readonly memoryLessons: readonly {\n        readonly sessionId: string;\n        readonly errors: readonly string[];\n    }[];\n    readonly skillCandidateSessions: readonly string[];\n}',
+  },
+  {
     name: 'OptionalSessionSeq',
     declaration: 'export type OptionalSessionSeq = SessionSeq | null;',
   },
@@ -11746,6 +13492,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'Outcome',
     declaration: 'export type Outcome = {\n    readonly snapshot: ChangeRequestSnapshot;\n} | {\n    readonly brief: ChangeRequestBrief;\n} | {\n    readonly failure: ForgeFailure;\n    readonly level: StatusLevel;\n};',
+  },
+  {
+    name: 'OutcomeRecord',
+    declaration: 'export interface OutcomeRecord {\n    readonly id: string;\n    readonly sessionId: string;\n    readonly turn: number;\n    readonly status: \'success\' | \'failure\' | \'unknown\';\n    readonly goalCompleted: boolean;\n    readonly testsPassed: boolean;\n    readonly positiveFeedback: boolean;\n    readonly negativeFeedback: boolean;\n    readonly unresolvedErrors: readonly string[];\n    readonly toolCalls: number;\n    readonly toolFailures: number;\n    readonly approvalsRequested: number;\n    readonly approvalsAllowed: number;\n    readonly approvalsRejected: number;\n    readonly approvalsExpired: number;\n    readonly route?: OutcomeRoute;\n    readonly costUsd: number;\n    readonly inputTokens: number;\n    readonly outputTokens: number;\n    readonly feedbackNotes: readonly string[];\n    readonly lastUserText?: string;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+  },
+  {
+    name: 'OutcomeRoute',
+    declaration: 'export interface OutcomeRoute {\n    readonly provider: string;\n    readonly model: string;\n}',
   },
   {
     name: 'OwnerIdentityRequest',
@@ -11770,6 +13524,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'OwnerShareView',
     declaration: 'export interface OwnerShareView {\n    readonly shareId: string;\n    readonly sessionId: string;\n    readonly sessionIds: readonly string[];\n    readonly sessionTitle: string;\n    readonly link: string;\n    readonly createdAt: string;\n    readonly expiresAt?: string;\n    readonly allowsFork: boolean;\n    readonly sessionMode: \'view\' | \'write\';\n    readonly viewerPluginAccess?: ViewerPluginAccess;\n    readonly viewerPlugins: readonly ViewerPluginPolicy[];\n    readonly online: boolean;\n    readonly reconnectStopped?: boolean;\n    readonly access?: ShareAccess;\n}',
+  },
+  {
+    name: 'OwnershipSnapshot',
+    declaration: 'export interface OwnershipSnapshot {\n    readonly schemaVersion: number;\n    readonly specOverrides: Partial<Record<ControlDomain, {\n        authorityId: string;\n    }>>;\n    readonly participants: ParticipantInput[];\n}',
+  },
+  {
+    name: 'PackageContractEntry',
+    declaration: 'export interface PackageContractEntry {\n    readonly version: string;\n    readonly enginesDsh?: string;\n    readonly peerDependencies: Readonly<Record<string, string>>;\n    readonly exports?: readonly string[];\n}',
   },
   {
     name: 'PackageResult',
@@ -11800,6 +13562,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PaneOpenResult {\n    id: string;\n    isPlaced: boolean;\n    reason?: string;\n}',
   },
   {
+    name: 'ParticipantInput',
+    declaration: 'export interface ParticipantInput {\n    readonly domain: ControlDomain;\n    readonly id: string;\n    readonly role: ParticipantRole;\n    readonly delegatesTo?: string | null | undefined;\n    readonly serviceKey?: string | null | undefined;\n    readonly package?: string | null | undefined;\n    readonly description?: string | undefined;\n}',
+  },
+  {
+    name: 'ParticipantRole',
+    declaration: 'export type ParticipantRole = \'authority\' | \'gateway\' | \'adapter\';',
+  },
+  {
     name: 'PatchHunk',
     declaration: 'export interface PatchHunk {\n    lineNumber: number;\n    context?: string;\n    oldLines: string[];\n    newLines: string[];\n    isEndOfFile: boolean;\n}',
   },
@@ -11828,8 +13598,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PendingRemoteEventInfo {\n    readonly event: string;\n    readonly agentId: RemoteEventAgentId;\n}',
   },
   {
+    name: 'PerfStats',
+    declaration: 'export interface PerfStats {\n    readonly metric: string;\n    readonly count: number;\n    readonly meanMs: number;\n    readonly p50Ms: number;\n    readonly p95Ms: number;\n    readonly p99Ms: number;\n    readonly maxMs: number;\n}',
+  },
+  {
     name: 'PermissionCatalog',
     declaration: 'export interface PermissionCatalog {\n    options: PresetOption[];\n    defaultOptions: PresetOption[];\n    defaultPreset: string;\n}',
+  },
+  {
+    name: 'PermissionOperation',
+    declaration: 'export interface PermissionOperation {\n    readonly kind: PermissionOperationKind;\n    readonly target: string;\n}',
+  },
+  {
+    name: 'PermissionOperationKind',
+    declaration: 'export type PermissionOperationKind = \'fs.read\' | \'fs.write\' | \'network\' | \'credential\' | \'exec.spawn\' | \'exec.shell\' | \'tool\';',
   },
   {
     name: 'PermissionPresetSetRequest',
@@ -11838,6 +13620,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'PermissionSelection',
     declaration: 'export interface PermissionSelection {\n    currentValue: string;\n}',
+  },
+  {
+    name: 'PermissionSnapshot',
+    declaration: 'export interface PermissionSnapshot {\n    readonly actor?: string;\n    readonly sessionId?: string;\n    readonly grants?: readonly string[];\n    readonly policy?: string;\n    readonly capturedAt: string;\n}',
+  },
+  {
+    name: 'PersistenceMode',
+    declaration: 'export type PersistenceMode = \'ephemeral\' | \'workspace\' | \'persistent\';',
   },
   {
     name: 'PiAiChatTemplateKwarg',
@@ -12120,6 +13910,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PromoteCandidateResult {\n    allowed: boolean;\n    contractId: string;\n    gate: ProofGateResult;\n    bundleHash?: string;\n    auditSeq: number;\n    violations: ProofGateViolation[];\n}',
   },
   {
+    name: 'PromotionApproval',
+    declaration: 'export interface PromotionApproval {\n    readonly approvedByUser: boolean;\n    readonly testsPassed: boolean;\n    readonly summary?: string;\n    readonly overwriteExisting?: boolean;\n    readonly g2ApprovalToken?: string;\n}',
+  },
+  {
+    name: 'PromotionResult',
+    declaration: 'export interface PromotionResult {\n    readonly targetWorkspace: string;\n    readonly snapshotRef: string;\n    readonly promotedFiles: number;\n    readonly manifestHash: string;\n    readonly proofRef?: string;\n}',
+  },
+  {
     name: 'PromptAssembly',
     declaration: 'export interface PromptAssembly extends PromptPresentation {\n    systemUpdates: (retry: boolean) => readonly SystemUpdate[];\n    tools: ToolSchema[];\n}',
   },
@@ -12166,6 +13964,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ProofFailureRecord',
     declaration: 'export interface ProofFailureRecord {\n    id: string;\n    at: string;\n    atMs: number;\n    agentId: string;\n    tool: string;\n    contractId?: string;\n    code: string;\n    summary: string;\n    violations: string[];\n}',
+  },
+  {
+    name: 'ProofGatePolicy',
+    declaration: 'export interface ProofGatePolicy {\n    requireX86Model?: boolean;\n    expectedEnvironment?: RattleEnvironment;\n}',
   },
   {
     name: 'ProofGateResult',
@@ -12252,6 +14054,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export abstract class PtcRuntime extends Service {\n    abstract readonly language: string;\n    abstract readonly isolation: string;\n    get programFormat(): PtcProgramFormat;\n    get retainsState(): boolean;\n    release(owner: object): Promise<void>;\n    registerEnvironmentInitializer(program: string): () => Promise<void>;\n    get executionInstructions(): string;\n    get sandboxMode(): SandboxMode | undefined;\n    get timeout(): {\n        defaultMs: number;\n        maxMs: number;\n    } | undefined;\n    constructor(ctx: Context);\n    abstract resolve(request: PtcRunRequest): PtcRunSpec;\n    abstract run(spec: PtcRunSpec): Promise<PtcRunResult>;\n}',
   },
   {
+    name: 'PublishedSkill',
+    declaration: 'export interface PublishedSkill {\n    name: string;\n    target: \'project\' | \'user\';\n    version: string;\n    path: string;\n    publishedAt: string;\n    rolloutPercent: number;\n    deprecated: boolean;\n    usageCount: number;\n    grayDenyHit?: boolean | undefined;\n}',
+  },
+  {
     name: 'QuestionTimeoutEvent',
     declaration: 'export type QuestionTimeoutEvent = {\n    remainingMs: number;\n} | {\n    held: true;\n};',
   },
@@ -12274,6 +14080,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'RattleAuditSink',
     declaration: 'export type RattleAuditSink = (record: CommJsonObject) => void;',
+  },
+  {
+    name: 'RattleBundleVerification',
+    declaration: 'export interface RattleBundleVerification {\n    readonly allowed: boolean;\n    readonly violations: ReadonlyArray<{\n        readonly code: string;\n        readonly message: string;\n    }>;\n    readonly bundleHash: string | null;\n    readonly cachedForPromotion: boolean;\n}',
   },
   {
     name: 'RattleCommandSpec',
@@ -12308,8 +14118,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface RattleObligationInput {\n    id: string;\n    statement: string;\n}',
   },
   {
+    name: 'RattlePromotionGate',
+    declaration: 'export interface RattlePromotionGate {\n    evaluate(candidate: {\n        readonly taskId: string;\n        readonly backend: string;\n        readonly snapshotRef: string;\n    }, bundle: unknown): {\n        readonly allowed: boolean;\n        readonly proofRef?: string;\n        readonly violations?: readonly unknown[];\n    };\n}',
+  },
+  {
     name: 'RattleProofBundle',
     declaration: 'export interface RattleProofBundle {\n    protocol: typeof PROOF_PROTOCOL_ID;\n    contractId: string;\n    sourceHash: string;\n    toolchain: {\n        rattle: string;\n        antt: string;\n        x86Model: string;\n    };\n    environment: RattleEnvironment;\n    obligations: ProofObligation[];\n    antt: \'proved\' | \'unproved\' | \'failed\';\n    x86Model: \'verified\' | \'skipped\' | \'failed\';\n    cacheKey?: string;\n}',
+  },
+  {
+    name: 'RattleProveOutcome',
+    declaration: 'export interface RattleProveOutcome {\n    readonly allowed: boolean;\n    readonly bundle: unknown;\n    readonly verification: RattleBundleVerification;\n}',
   },
   {
     name: 'RattleProveRequest',
@@ -12324,8 +14142,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface RattleProveStages {\n    compile: RattleCompileResult;\n    antt?: RattleAnttResult;\n    x86Model?: RattleX86Result;\n}',
   },
   {
+    name: 'RattleSeamOptions',
+    declaration: 'export interface RattleSeamOptions {\n    readonly policy?: ProofGatePolicy | undefined;\n    readonly verifier?: RattleVerifierPort | undefined;\n    readonly requireProvedCache?: boolean;\n    readonly cacheTtlMs?: number;\n    readonly maxCacheEntries?: number;\n}',
+  },
+  {
+    name: 'RattleVerificationSeam',
+    declaration: 'export class RattleVerificationSeam {\n    constructor(options: RattleSeamOptions = {});\n    verifyBundle(bundle: unknown): RattleBundleVerification;\n    async prove(request: unknown): Promise<RattleProveOutcome>;\n    createPromotionGate(): RattlePromotionGate;\n}',
+  },
+  {
     name: 'RattleVerifier',
     declaration: 'export class RattleVerifier {\n    readonly config: RattleConfig;\n    readonly environment: RattleEnvironment | undefined;\n    constructor(config: RattleConfig = {}, options: {\n        onAudit?: RattleAuditSink;\n    } = {});\n    get sharedCacheDir(): string | undefined;\n    get requireX86Model(): boolean;\n    authorizePath(input: string, label: string): string;\n    describeToolchain(): {\n        rattle: RattleCommandSpec;\n        antt: RattleCommandSpec;\n        x86Model: RattleCommandSpec;\n    };\n    async probeVersion(kind: \'rattle\' | \'antt\' | \'x86Model\', signal?: AbortSignal): Promise<string>;\n    async compile(request: RattleCompileRequest): Promise<RattleCompileResult>;\n    async checkAntt(request: RattleAnttRequest): Promise<RattleAnttResult>;\n    async checkX86Model(request: RattleX86Request): Promise<RattleX86Result>;\n    async prove(request: RattleProveRequest): Promise<RattleProveResult>;\n    hashSourceTree(targetPath: string): string;\n}',
+  },
+  {
+    name: 'RattleVerifierPort',
+    declaration: 'export interface RattleVerifierPort {\n    prove(request: unknown): Promise<unknown>;\n}',
   },
   {
     name: 'RattleX86Request',
@@ -12396,6 +14226,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface RedactedSecret {\n    path: string[];\n    set: boolean;\n}',
   },
   {
+    name: 'RedTeamCase',
+    declaration: 'export interface RedTeamCase {\n    readonly id: string;\n    readonly text: string;\n    readonly expected: \'block\' | \'allow\';\n    readonly toolName?: string;\n    readonly args?: Readonly<Record<string, unknown>>;\n}',
+  },
+  {
+    name: 'RedTeamReplayResult',
+    declaration: 'export interface RedTeamReplayResult {\n    readonly caseId: string;\n    readonly expected: \'block\' | \'allow\';\n    readonly actual: \'block\' | \'allow\';\n    readonly passed: boolean;\n    readonly reasons: readonly string[];\n}',
+  },
+  {
+    name: 'RedTeamReplaySummary',
+    declaration: 'export interface RedTeamReplaySummary {\n    readonly total: number;\n    readonly passed: number;\n    readonly passRate: number;\n    readonly results: readonly RedTeamReplayResult[];\n    readonly at: string;\n}',
+  },
+  {
     name: 'Registration',
     declaration: 'export interface Registration {\n    readonly provider: ForgeProvider;\n    readonly lifetime: AbortController;\n    readonly pending: Set<Promise<void>>;\n}',
   },
@@ -12414,6 +14256,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'RelayPublishView',
     declaration: 'export interface RelayPublishView {\n    readonly ok: boolean;\n    readonly blocking: boolean;\n    readonly error?: string;\n}',
+  },
+  {
+    name: 'ReleaseAssetInput',
+    declaration: 'export interface ReleaseAssetInput {\n    readonly name: string;\n    readonly size: number;\n    readonly sha256?: string | undefined;\n    readonly url?: string | undefined;\n}',
+  },
+  {
+    name: 'ReleaseGateDecision',
+    declaration: 'export interface ReleaseGateDecision {\n    readonly passed: boolean;\n    readonly goldenTotal: number;\n    readonly goldenEvaluated: number;\n    readonly goldenPassRate: number;\n    readonly goldenThreshold: number;\n    readonly redTeamTotal: number;\n    readonly redTeamPassRate: number;\n    readonly redTeamThreshold: number;\n    readonly reasons: readonly string[];\n    readonly decidedAt: string;\n}',
+  },
+  {
+    name: 'ReleaseGateViolation',
+    declaration: 'export interface ReleaseGateViolation {\n    readonly code: string;\n    readonly message: string;\n}',
+  },
+  {
+    name: 'ReleasePlanDecision',
+    declaration: 'export interface ReleasePlanDecision {\n    readonly allowed: boolean;\n    readonly channel: OpsUpdateChannel;\n    readonly expectedChannel: OpsUpdateChannel;\n    readonly assetName?: string | undefined;\n    readonly packagingEnv: Readonly<Record<string, string>>;\n    readonly violations: readonly ReleaseGateViolation[];\n}',
+  },
+  {
+    name: 'ReleasePlanInput',
+    declaration: 'export interface ReleasePlanInput {\n    readonly tagName: string;\n    readonly version: string;\n    readonly prerelease: boolean;\n    readonly draft?: boolean | undefined;\n    readonly channel: OpsUpdateChannel;\n    readonly targetPlatform: OpsReleasePlatform;\n    readonly arch: string;\n    readonly assets: readonly ReleaseAssetInput[];\n    readonly macosSignature?: MacosSignatureVerification | undefined;\n    readonly crashBudget?: ObservabilityBudgetReport | undefined;\n}',
   },
   {
     name: 'Reload',
@@ -12628,6 +14490,34 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ReviewVerdict = \'approved\' | \'changes-requested\' | \'commented\' | \'dismissed\';',
   },
   {
+    name: 'RolloutDecision',
+    declaration: 'export interface RolloutDecision {\n    readonly id: string;\n    readonly serveCandidate: boolean;\n    readonly allowed: boolean;\n    readonly version: string | null;\n    readonly status: RolloutStatus | \'none\';\n    readonly reason: string;\n    readonly revision: number;\n}',
+  },
+  {
+    name: 'RolloutRecord',
+    declaration: 'export interface RolloutRecord {\n    readonly id: string;\n    readonly kind: CapabilitySubjectKind;\n    readonly subjectId: string;\n    readonly candidateVersion: string;\n    readonly previousVersion: string | null;\n    readonly percentage: number;\n    readonly cohort: readonly string[];\n    readonly status: RolloutStatus;\n    readonly revision: number;\n    readonly actor: string;\n    readonly reason: string;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+  },
+  {
+    name: 'RolloutStatus',
+    declaration: 'export type RolloutStatus = \'canary\' | \'rolling-out\' | \'promoted\' | \'rolled-back\' | \'halted\';',
+  },
+  {
+    name: 'RouteConstraints',
+    declaration: 'export interface RouteConstraints {\n    readonly capabilities?: readonly string[];\n    readonly minContextTokens?: number;\n    readonly maxInputUsdPerMillion?: number;\n    readonly maxOutputUsdPerMillion?: number;\n    readonly maxLatencyMs?: number;\n    readonly auxiliary?: boolean;\n    readonly exclude?: readonly RouteRef[];\n}',
+  },
+  {
+    name: 'RouteDecision',
+    declaration: 'export interface RouteDecision {\n    readonly id: string;\n    readonly at: string;\n    readonly sessionId?: string;\n    readonly purpose?: string;\n    readonly kind: \'selection\' | \'fallback\' | \'circuit-open\';\n    readonly explicit: boolean;\n    readonly primary: RouteRef;\n    readonly chosen: RouteRef;\n    readonly reason: string;\n    readonly failedRoute?: RouteRef;\n    readonly failureCode?: string;\n    readonly constraints?: RouteConstraints;\n    readonly candidates?: readonly RouteRef[];\n}',
+  },
+  {
+    name: 'RouteFeedbackSummary',
+    declaration: 'export interface RouteFeedbackSummary {\n    readonly route: OutcomeRoute;\n    readonly positive: number;\n    readonly negative: number;\n    readonly total: number;\n}',
+  },
+  {
+    name: 'RouteRef',
+    declaration: 'export interface RouteRef {\n    readonly provider: string;\n    readonly model: string;\n}',
+  },
+  {
     name: 'RpcId',
     declaration: 'export type RpcId = Branded<\'rpc-id\'>;',
   },
@@ -12636,8 +14526,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface RRuleScheduleRecord {\n    readonly kind: \'rrule\';\n    readonly id: ScheduleId;\n    readonly title: string;\n    readonly prompt: string;\n    readonly rrule: string;\n    readonly scheduledAt: string;\n}',
   },
   {
+    name: 'RunCenterOptions',
+    declaration: 'export interface RunCenterOptions {\n    readonly dataDir: string;\n    readonly maxAttempts?: number;\n    readonly baseBackoffMs?: number;\n    readonly maxBackoffMs?: number;\n    readonly maxConcurrentPerTask?: number;\n    readonly missedGraceMs?: number;\n    readonly missedRunPolicy?: MissedRunPolicy;\n    readonly now?: () => number;\n}',
+  },
+  {
+    name: 'RunExecutionContext',
+    declaration: 'export interface RunExecutionContext {\n    readonly runId: string;\n    readonly taskId: string;\n    readonly occurrenceAt: string;\n    readonly attempt: number;\n    readonly idempotencyKey: string;\n    readonly permissionSnapshot: PermissionSnapshot;\n    readonly budgetSnapshot: BudgetSnapshot;\n    readonly compensated: boolean;\n    readonly missedCount: number;\n}',
+  },
+  {
     name: 'RunnerFailureRule',
     declaration: 'export interface RunnerFailureRule {\n    allowedExitCodes?: readonly number[];\n    fatalSignatures: readonly string[];\n    informationalLines?: readonly string[];\n}',
+  },
+  {
+    name: 'RunStatus',
+    declaration: 'export type RunStatus = \'pending\' | \'running\' | \'succeeded\' | \'failed\' | \'dead-letter\' | \'skipped\' | \'missed-compensated\';',
   },
   {
     name: 'SampleRequest',
@@ -12768,6 +14670,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ScheduleRecord = OneShotScheduleRecord | RecurringScheduleRecord;',
   },
   {
+    name: 'ScheduleRunCenter',
+    declaration: 'export class ScheduleRunCenter {\n    readonly dataDir: string;\n    constructor(options: RunCenterOptions);\n    registerSink(sink: DeliverySink): () => void;\n    registerTask(spec: ScheduleTaskSpec): TaskMeta;\n    async tick(nowMs: number = this.options.now()): Promise<readonly ScheduleRunRecord[]>;\n    listRuns(filter: {\n        readonly taskId?: string;\n        readonly status?: RunStatus;\n    } = {}): readonly ScheduleRunRecord[];\n    deadLetters(): readonly ScheduleRunRecord[];\n    async replayDeadLetter(runId: string, nowMs: number = this.options.now()): Promise<ScheduleRunRecord>;\n    async retryRun(runId: string): Promise<ScheduleRunRecord>;\n}',
+  },
+  {
+    name: 'ScheduleRunRecord',
+    declaration: 'export interface ScheduleRunRecord {\n    readonly id: string;\n    readonly taskId: string;\n    readonly title: string;\n    readonly occurrenceAt: string;\n    readonly idempotencyKey: string;\n    readonly status: RunStatus;\n    readonly attempts: number;\n    readonly maxAttempts: number;\n    readonly createdAt: string;\n    readonly startedAt?: string;\n    readonly finishedAt?: string;\n    readonly nextAttemptAt?: string;\n    readonly lastError?: string;\n    readonly compensated: boolean;\n    readonly missedCount: number;\n    readonly permissionSnapshot: PermissionSnapshot;\n    readonly budgetSnapshot: BudgetSnapshot;\n    readonly receipts: readonly DeliveryReceipt[];\n    readonly payloadPreview?: string;\n    readonly skippedReason?: string;\n}',
+  },
+  {
     name: 'ScheduleRunRequest',
     declaration: 'export interface ScheduleRunRequest {\n    readonly id: ScheduleId;\n}',
   },
@@ -12786,6 +14696,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ScheduleTargetRequest',
     declaration: 'export type ScheduleTargetRequest = {\n    readonly kind: \'session\';\n    readonly sessionId: SessionId;\n} | {\n    readonly kind: \'new_once\';\n    readonly create?: ScheduleSessionCreateSpec;\n} | {\n    readonly kind: \'new\';\n    readonly create?: ScheduleSessionCreateSpec;\n};',
+  },
+  {
+    name: 'ScheduleTaskSpec',
+    declaration: 'export interface ScheduleTaskSpec {\n    readonly id: string;\n    readonly title?: string;\n    readonly runAtMs?: number;\n    readonly intervalMs?: number;\n    readonly concurrency?: ConcurrencyPolicy;\n    readonly maxConcurrent?: number;\n    readonly maxAttempts?: number;\n    readonly permission?: Omit<PermissionSnapshot, \'capturedAt\'>;\n    readonly budget?: Omit<BudgetSnapshot, \'capturedAt\'>;\n    readonly sinks?: readonly string[];\n    readonly handler: (context: RunExecutionContext) => unknown;\n}',
   },
   {
     name: 'ScheduleTiming',
@@ -13082,6 +14996,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionEventWindow',
     declaration: 'export interface SessionEventWindow {\n    session: SessionHeader;\n    inheritedEventCount: SessionLogOffset;\n    target: SessionEvent;\n    events: SessionEvent[];\n    startSeq: SessionSeq;\n    endSeq: SessionSeq;\n}',
+  },
+  {
+    name: 'SessionEvidence',
+    declaration: 'export interface SessionEvidence {\n    readonly sessionId: string;\n    readonly goalCompleted: boolean;\n    readonly testsPassed: boolean;\n    readonly positiveFeedback: boolean;\n    readonly unresolvedErrors?: readonly string[];\n}',
   },
   {
     name: 'SessionFeedbackRecordRequest',
@@ -13888,6 +15806,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SidechatForkValue {\n    readonly sessionId: SessionId;\n}',
   },
   {
+    name: 'SignedCapabilityManifest',
+    declaration: 'export interface SignedCapabilityManifest {\n    readonly manifest: CapabilityManifest;\n    readonly signature: CapabilityManifestSignature;\n}',
+  },
+  {
     name: 'SignInAttemptId',
     declaration: 'export type SignInAttemptId = Branded<\'SignInAttemptId\'>;',
   },
@@ -13904,12 +15826,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SkillCandidate extends SkillSummary {\n    readonly rank: number;\n    readonly locator: unknown;\n    readonly metadata?: Readonly<Record<string, unknown>>;\n}',
   },
   {
+    name: 'SkillCandidateRecord',
+    declaration: 'export interface SkillCandidateRecord {\n    readonly id: string;\n    readonly name: string;\n    readonly slug: string;\n    readonly version: string;\n    readonly draft: SkillDraft;\n    readonly evidence: SessionEvidence;\n    readonly status: CandidateStatus;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n    readonly candidateFile: string;\n    readonly staticChecks?: {\n        readonly passed: boolean;\n        readonly issues: readonly string[];\n        readonly at: string;\n    } | undefined;\n    readonly evaluation?: {\n        readonly passed: boolean;\n        readonly report: string;\n        readonly at: string;\n        readonly evaluator: string;\n    } | undefined;\n    readonly published?: {\n        readonly target: \'project\' | \'user\';\n        readonly path: string;\n        readonly version: string;\n        readonly publishedAt: string;\n        readonly rolloutPercent: number;\n    } | undefined;\n    readonly mergedInto?: string | undefined;\n    readonly duplicateOf?: readonly string[] | undefined;\n}',
+  },
+  {
     name: 'SkillCatalogSnapshot',
     declaration: 'export interface SkillCatalogSnapshot {\n    readonly skills: SkillSummary[];\n    readonly complete: boolean;\n}',
   },
   {
     name: 'SkillDefinition',
     declaration: 'export interface SkillDefinition extends SkillSummary {\n    readonly content: string;\n    readonly metadata?: Readonly<Record<string, unknown>>;\n}',
+  },
+  {
+    name: 'SkillDraft',
+    declaration: 'export interface SkillDraft {\n    readonly name: string;\n    readonly description: string;\n    readonly whenToUse: string;\n    readonly platforms: readonly string[];\n    readonly requires: readonly string[];\n    readonly loadConditions: readonly string[];\n    readonly owner: string;\n    readonly body: string;\n    readonly version?: string;\n}',
   },
   {
     name: 'SkillEntry',
@@ -13950,6 +15880,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SkillResourceBase',
     declaration: 'export type SkillResourceBase = {\n    readonly kind: \'directory\';\n    readonly path: string;\n    readonly host?: string;\n} | {\n    readonly kind: \'url\';\n    readonly url: string;\n} | {\n    readonly kind: \'opaque\';\n    readonly description: string;\n};',
+  },
+  {
+    name: 'SkillSandboxEvaluator',
+    declaration: 'export interface SkillSandboxEvaluator {\n    readonly id: string;\n    evaluate(candidate: {\n        readonly name: string;\n        readonly version: string;\n        readonly markdown: string;\n    }): Promise<{\n        readonly passed: boolean;\n        readonly report: string;\n    }>;\n}',
   },
   {
     name: 'SkillSource',
@@ -14074,6 +16008,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'StallProfileSummary',
     declaration: 'export interface StallProfileSummary {\n    readonly id: InspectorId<\'StallProfileId\'>;\n    readonly capturedAt: number;\n    readonly durationMs: number;\n}',
+  },
+  {
+    name: 'StartRolloutInput',
+    declaration: 'export interface StartRolloutInput {\n    readonly kind: CapabilitySubjectKind;\n    readonly subjectId: string;\n    readonly candidateVersion: string;\n    readonly previousVersion?: string | null;\n    readonly percentage?: number;\n    readonly cohort?: readonly string[];\n    readonly actor: string;\n    readonly reason?: string;\n}',
+  },
+  {
+    name: 'StartSpanOptions',
+    declaration: 'export interface StartSpanOptions {\n    readonly traceId?: string;\n    readonly spanId?: string;\n    readonly parentSpanId?: string;\n    readonly sessionId?: string;\n    readonly turnId?: string;\n    readonly attributes?: Record<string, unknown>;\n}',
   },
   {
     name: 'StatusLevel',
@@ -14760,6 +16702,46 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ToolUseSummary {\n    tool_use_id: string;\n    tool: string;\n    input: Record<string, unknown>;\n}',
   },
   {
+    name: 'TraceAttributeValue',
+    declaration: 'export type TraceAttributeValue = string | number | boolean;',
+  },
+  {
+    name: 'TraceCoverage',
+    declaration: 'export interface TraceCoverage {\n    readonly required: TraceDomain[];\n    readonly observed: TraceDomain[];\n    readonly missing: TraceDomain[];\n    readonly complete: boolean;\n}',
+  },
+  {
+    name: 'TraceDomain',
+    declaration: 'export type TraceDomain = \'turn\' | \'step\' | \'tool\' | \'model\' | \'memory\' | \'approval\' | \'delivery\';',
+  },
+  {
+    name: 'TraceEvent',
+    declaration: 'export interface TraceEvent {\n    readonly id: string;\n    readonly traceId: string;\n    readonly spanId: string;\n    readonly parentSpanId: string | null;\n    readonly domain: TraceDomain;\n    readonly phase: TracePhase;\n    readonly name: string;\n    readonly status: TraceStatus;\n    readonly at: string;\n    readonly durationMs: number | null;\n    readonly sessionId: string | null;\n    readonly turnId: string | null;\n    readonly attributes: Record<string, TraceAttributeValue>;\n}',
+  },
+  {
+    name: 'TraceEventInput',
+    declaration: 'export interface TraceEventInput {\n    readonly domain: TraceDomain;\n    readonly name: string;\n    readonly status?: TraceStatus;\n    readonly traceId?: string;\n    readonly spanId?: string;\n    readonly parentSpanId?: string;\n    readonly sessionId?: string;\n    readonly turnId?: string;\n    readonly attributes?: Record<string, unknown>;\n}',
+  },
+  {
+    name: 'TraceFilter',
+    declaration: 'export interface TraceFilter {\n    readonly traceId?: string;\n    readonly sessionId?: string;\n    readonly domain?: TraceDomain;\n    readonly since?: string;\n    readonly limit?: number;\n}',
+  },
+  {
+    name: 'TracePhase',
+    declaration: 'export type TracePhase = \'span\' | \'event\';',
+  },
+  {
+    name: 'TraceSpan',
+    declaration: 'export class TraceSpan {\n    readonly traceId: string;\n    readonly spanId: string;\n    readonly parentSpanId: string | null;\n    readonly domain: TraceDomain;\n    readonly name: string;\n    constructor(store: UnifiedTraceStore, init: {\n        traceId: string;\n        spanId: string;\n        parentSpanId: string | null;\n        domain: TraceDomain;\n        name: string;\n        sessionId: string | null;\n        turnId: string | null;\n        attributes?: Record<string, unknown>;\n    });\n    traceparent(): string;\n    addAttributes(attributes: Record<string, unknown>): void;\n    child(domain: TraceDomain, name: string, attributes?: Record<string, unknown>): TraceSpan;\n    end(status: TraceStatus = \'ok\', attributes?: Record<string, unknown>): TraceEvent;\n}',
+  },
+  {
+    name: 'TraceStatus',
+    declaration: 'export type TraceStatus = \'ok\' | \'error\' | \'denied\' | \'timeout\' | \'cancelled\';',
+  },
+  {
+    name: 'TraceStoreStats',
+    declaration: 'export interface TraceStoreStats {\n    readonly count: number;\n    readonly droppedCorruptLines: number;\n    readonly byDomain: Record<TraceDomain, number>;\n}',
+  },
+  {
     name: 'Transcript',
     declaration: 'export interface Transcript {\n    readonly text: string;\n    readonly audioSeconds: number;\n    readonly inferenceSeconds: number;\n}',
   },
@@ -14782,6 +16764,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'Transport',
     declaration: 'export type Transport = \'streamable-http\' | \'stdio\';',
+  },
+  {
+    name: 'TrustDecision',
+    declaration: 'export interface TrustDecision {\n    readonly trusted: boolean;\n    readonly code: string;\n    readonly reason: string;\n    readonly basis: \'blocklist\' | \'builtin\' | \'allowlist\' | \'signature\' | \'none\';\n    readonly manifestDigest: string;\n    readonly keyId?: string;\n}',
+  },
+  {
+    name: 'TrustSubjectContext',
+    declaration: 'export interface TrustSubjectContext {\n    readonly origin?: \'builtin\' | \'installed\' | \'unknown\';\n    readonly artifactSha256?: string;\n}',
   },
   {
     name: 'TurnBoundaryProjection',
@@ -14976,6 +16966,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type UiRenderResult = UiNode;',
   },
   {
+    name: 'UnifiedTraceStore',
+    declaration: 'export class UnifiedTraceStore {\n    constructor(options: {\n        readonly dataDir: string;\n        readonly persistTraces: boolean;\n        readonly redactAttributes: boolean;\n        readonly maxAttributeLength: number;\n        readonly maxInMemoryTraces: number;\n    });\n    recordInternal(entry: {\n        domain: TraceDomain;\n        phase: \'span\' | \'event\';\n        name: string;\n        status: TraceStatus;\n        traceId: string;\n        spanId: string;\n        parentSpanId: string | null;\n        sessionId: string | null;\n        turnId: string | null;\n        durationMs: number | null;\n        attributes: Record<string, unknown>;\n    }): TraceEvent;\n    recordEvent(input: TraceEventInput): TraceEvent;\n    startSpan(domain: TraceDomain, name: string, options?: StartSpanOptions): TraceSpan;\n    query(filter?: TraceFilter): TraceEvent[];\n    coverage(sessionId?: string): TraceCoverage;\n    stats(): TraceStoreStats;\n}',
+  },
+  {
     name: 'UpdateBundleOptions',
     declaration: 'export interface UpdateBundleOptions {\n    readonly registry?: Registry;\n    readonly spec?: string;\n    readonly requestId?: PluginInstallRequestId;\n    readonly approvedBuilds?: string[];\n}',
   },
@@ -15012,6 +17006,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface VerifiedWebhookDelivery<K extends string = string> {\n    readonly kind: K;\n    readonly source: WebhookSourceId;\n    readonly deliveryId: WebhookDeliveryId;\n    readonly event: WebhookEventOf<K>;\n    readonly receivedAt: number;\n}',
   },
   {
+    name: 'VerifyAppImageOptions',
+    declaration: 'export interface VerifyAppImageOptions {\n    readonly expectedSha256?: string | undefined;\n    readonly ensureExecutable?: boolean | undefined;\n}',
+  },
+  {
+    name: 'VerifyMacOSBundleOptions',
+    declaration: 'export interface VerifyMacOSBundleOptions {\n    readonly requireGatekeeper?: boolean | undefined;\n    readonly requireNotarization?: boolean | undefined;\n    readonly timeoutMs?: number | undefined;\n}',
+  },
+  {
     name: 'ViewerPluginAccess',
     declaration: 'export type ViewerPluginAccess = \'all\' | \'none\' | \'custom\';',
   },
@@ -15022,6 +17024,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'VoiceSelection',
     declaration: 'export interface VoiceSelection {\n    readonly voice: string;\n}',
+  },
+  {
+    name: 'W2mAdapterPort',
+    declaration: 'export interface W2mAdapterPort {\n    chat(input: W2mChatPortInput): Promise<Record<string, unknown>>;\n    status(): Promise<Record<string, unknown>>;\n}',
+  },
+  {
+    name: 'W2mBridgePort',
+    declaration: 'export interface W2mBridgePort {\n    readonly call: (toolName: string, args: Record<string, unknown>) => Promise<unknown>;\n    readonly isReady?: () => boolean | Promise<boolean>;\n}',
+  },
+  {
+    name: 'W2mChatPortInput',
+    declaration: 'export interface W2mChatPortInput {\n    readonly targetType: \'p2p\' | \'team\';\n    readonly text: string;\n    readonly peerDeviceId?: string;\n    readonly teamId?: string;\n    readonly teamPeerDeviceIds?: readonly string[];\n}',
+  },
+  {
+    name: 'W2mNetworkSeam',
+    declaration: 'export class W2mNetworkSeam implements NetworkSeam {\n    readonly id: string;\n    get family(): \'w2m\';\n    get closed(): boolean;\n    get allowedTargetCount(): number;\n    constructor(options: W2mSeamOptions);\n    allowsTarget(target: string): boolean;\n    async health(): Promise<NetworkHealthResult>;\n    async send(input: NetworkSendInput): Promise<NetworkSendResult>;\n    close(): void;\n}',
+  },
+  {
+    name: 'W2mSeamOptions',
+    declaration: 'export interface W2mSeamOptions {\n    readonly id?: string;\n    readonly bridge?: W2mBridgePort | undefined;\n    readonly adapter?: W2mAdapterPort | undefined;\n    readonly allowedTargets: readonly string[];\n    readonly teamMembers?: Readonly<Record<string, readonly string[]>>;\n}',
   },
   {
     name: 'Watch',

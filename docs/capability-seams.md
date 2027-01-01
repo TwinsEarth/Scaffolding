@@ -410,6 +410,18 @@ flowchart LR
   pkg_outcome_eval["outcome-eval"]
   svc_outcomeEval["ctx.outcomeEval<br/>Feedback outcome evaluation loop"]
   svc_imGateway["ctx.imGateway<br/>Formal IM gateway"]
+  pkg_memory_provider["memory-provider"]
+  svc_memoryFederation["ctx.memoryFederation<br/>External memory provider federation"]
+  pkg_extension_trust["extension-trust"]
+  svc_extensionTrust["ctx.extensionTrust<br/>Extension trust and compatibility governance"]
+  pkg_control_plane["control-plane"]
+  svc_controlPlane["ctx.controlPlane<br/>Control plane ownership and unified trace"]
+  pkg_eval_governance["eval-governance"]
+  svc_evalGovernance["ctx.evalGovernance<br/>Evaluation and release governance"]
+  pkg_integration_seams["integration-seams"]
+  svc_integrationSeams["ctx.integrationSeams<br/>External component integration seams"]
+  pkg_platform_ops["platform-ops"]
+  svc_platformOps["ctx.platformOps<br/>Platform operations and release gates"]
   pkg_comm["comm"]
   svc_comm["ctx.comm<br/>Communication service"]
   pkg_action_cards --> svc_actionCards
@@ -464,6 +476,7 @@ flowchart LR
   pkg_compaction_tool_result_pruner --> svc_toolResultPruner
   pkg_computer_use --> svc_computerUse
   pkg_config_editor --> svc_configEditor
+  pkg_control_plane --> svc_controlPlane
   pkg_cordis_host_runner --> svc_cordisInspect
   pkg_cordis_host_runner --> svc_dynamicCordisRunner
   pkg_credentials --> svc_credentials
@@ -478,6 +491,7 @@ flowchart LR
   pkg_deepseek_chat_import --> svc_deepseekChatImport
   pkg_deepseek_llm_api_extensions --> svc_deepseekLlmApiExtensions
   pkg_device_hub --> svc_deviceHub
+  pkg_eval_governance --> svc_evalGovernance
   pkg_exec_host --> svc_execHosts
   pkg_exec_host_local --> svc_execHosts
   pkg_exec_host_policy --> svc_execHostPolicy
@@ -507,6 +521,7 @@ flowchart LR
   pkg_experimental_speech_to_text_sensevoice --> svc_speechToText
   pkg_experimental_translator --> svc_translator
   pkg_experimental_worktree --> svc_worktrees
+  pkg_extension_trust --> svc_extensionTrust
   pkg_file_reference --> svc_fileReferences
   pkg_file_reference_local --> svc_fileReferences
   pkg_forge_gitlab --> svc_forge
@@ -528,6 +543,7 @@ flowchart LR
   pkg_im_connector --> svc_imConnector
   pkg_im_gateway --> svc_imGateway
   pkg_inspector --> svc_inspector
+  pkg_integration_seams --> svc_integrationSeams
   pkg_jobs --> svc_jobs
   pkg_jobs_local --> svc_jobs
   pkg_llm --> svc_llm
@@ -542,6 +558,7 @@ flowchart LR
   pkg_mcp_client --> svc_mcpResources
   pkg_mcp_manager --> svc_mcpManager
   pkg_mcp_resources --> svc_mcpResources
+  pkg_memory_provider --> svc_memoryFederation
   pkg_message_feedback --> svc_messageFeedback
   pkg_model_router --> svc_modelRouter
   pkg_office_kit --> svc_officeKit
@@ -549,6 +566,7 @@ flowchart LR
   pkg_outcome_eval --> svc_outcomeEval
   pkg_permission_presets --> svc_permissionPresets
   pkg_plan_mode --> svc_planMode
+  pkg_platform_ops --> svc_platformOps
   pkg_plugin_manager --> svc_pluginManager
   pkg_plugin_market --> svc_pluginMarket
   pkg_plugin_package_inventory_deepseek --> svc_deepseekLlmApiExtensions
@@ -952,8 +970,8 @@ flowchart LR
 | `ctx.messageFeedback` | `core` | [`message-feedback`](../packages/feedback/message-feedback) | - | - | - | Owns per-assistant-message feedback in the canonical Session log, target validation, per-item compare-and-set, and the Host unary Remote contract. Feedback stays outside model history; log export follows the consumer policy. |
 | `ctx.sessionFeedback` | `core` | [`command-feedback`](../packages/feedback/command-feedback) | - | - | - | Records one Session-level remark with its category as a log-only feedback/record event on a live Session through the Host unary Remote contract; the /feedback command shares the same producer. |
 | `ctx.workspaceRegistry` | `core` | [`workspace`](../packages/workspace/workspace) | - | [`api-workspace-controller`](../packages/api/workspace-controller), [`api-session-controller`](../packages/api/session-controller) | - | Owns WorkspaceId-branded records over the domain facility; stable sessionIds accounts drive Host RPC and GUI projections. |
-| `ctx.sessionQuery` | `seam` | [`session-query`](../packages/session-query/session-query) | [`session-query-sqlite`](../packages/session-query/session-query-sqlite) | [`session-reference`](../packages/context/session-reference), [`tool-session-query`](../packages/experimental/tool-session-query) | - | The interface supplies exact reads, filters, and traces; its concrete backend adds full-text reconciliation, ranking, snippets, and cursor generations. The model consumer reads traces and events here and searches through ctx.sessionSearch. |
-| `ctx.sessionSearch` | `seam` | [`session-search`](../packages/session-search/session-search) | [`session-search-sqlite`](../packages/session-search/session-search-sqlite) | [`api-session-controller`](../packages/api/session-controller), [`tool-session-query`](../packages/experimental/tool-session-query) | - | Declares streamed cross-session, workspace, and single-session full-text search with UTF-16 highlight spans, decoupled from persistence and observation APIs. |
+| `ctx.sessionQuery` | `seam` | [`session-query`](../packages/session-query/session-query) | [`session-query-sqlite`](../packages/session-query/session-query-sqlite) | [`session-reference`](../packages/context/session-reference), [`tool-session-query`](../packages/session-query/tool-session-query) | - | The interface supplies exact reads, filters, and traces; its concrete backend adds full-text reconciliation, ranking, snippets, and cursor generations. The model consumer reads traces and events here and searches through ctx.sessionSearch. |
+| `ctx.sessionSearch` | `seam` | [`session-search`](../packages/session-search/session-search) | [`session-search-sqlite`](../packages/session-search/session-search-sqlite) | [`api-session-controller`](../packages/api/session-controller), [`tool-session-query`](../packages/session-query/tool-session-query) | - | Declares streamed cross-session, workspace, and single-session full-text search with UTF-16 highlight spans, decoupled from persistence and observation APIs. |
 | `ctx.fileReferences` | `seam` | [`file-reference`](../packages/context/file-reference) | [`file-reference-local`](../packages/context/file-reference-local) | - | - | The interface returns path-only completion candidates within an Agent cwd and owns the `fileReferences` Remote namespace, so providers own namespace access and ranking without reading file contents or adding a transport adapter. |
 | `ctx.sessionReferenceResolver` | `core` | [`session-reference`](../packages/context/session-reference) | - | - | - | Projects bounded current-surface conversation snapshots into durable untrusted message context; host adapters own mention syntax. |
 | `ctx.sessionTitle` | `seam` | [`session-title`](../packages/session/session-title) | [`session-title-first-prompt-llm`](../packages/session/session-title-first-prompt-llm), [`session-title-all-prompts-llm`](../packages/experimental/session-title-all-prompts-llm) | - | - | Owns the deterministic fallback, latest-title fold, and sole optional asynchronous provider registration. |
@@ -1012,6 +1030,12 @@ flowchart LR
 | `ctx.skillLearning` | `core` | [`skill-learning`](../packages/skill/skill-learning) | - | - | - | Quarantined candidate extraction from successful sessions, static and sandbox evaluation, human-approved publishing, rollout, usage, merge, deprecation, and rollback. |
 | `ctx.outcomeEval` | `core` | [`outcome-eval`](../packages/feedback/outcome-eval) | - | - | - | Durable session outcome dataset, golden-task evaluation, red-team replay, fail-closed release gate, and optimization hints for routing, memory, and skill distillation. |
 | `ctx.imGateway` | `core` | [`im-gateway`](../packages/im/im-gateway) | - | - | - | Final-reply delivery, durable outbox recovery, signed deduplicated webhooks, process writer locks, and IM approval cards over existing IM hosts and connectors. |
+| `ctx.memoryFederation` | `core` | [`memory-provider`](../packages/agentos/memory-provider) | - | - | - | MemoryProvider seam (recall/remember/forget/explain) with the built-in AgentOS memory provider, MCP and native Mem0/RetainDB/Supermemory adapters, tenant isolation, residency, retention, and conflict resolution. |
+| `ctx.extensionTrust` | `service` | [`extension-trust`](../packages/extensions/extension-trust) | - | - | - | Unified capability manifest across plugin/MCP/connector/Skill, Ed25519 signatures and allowlists, DSH rc contract tests, canary rollout and one-click rollback. |
+| `ctx.controlPlane` | `service` | [`control-plane`](../packages/guard/control-plane) | - | - | - | Single-owner authority registry for schedule/approval/sandbox/memory, delegation convergence and cross-end approval ownership, and seven-domain unified trace with secret redaction. |
+| `ctx.evalGovernance` | `service` | [`eval-governance`](../packages/feedback/eval-governance) | - | - | - | Golden task suite, red-team replay, release gates and feedback labels restricted to evaluation annotations and hard-filtered out of model context. |
+| `ctx.integrationSeams` | `service` | [`integration-seams`](../packages/extensions/integration-seams) | - | - | - | W2M and IM2A through the network seam with fail-closed target allowlists, LayerFS through the execution seam on ExecutionBroker, and Rattle through the verification seam. |
+| `ctx.platformOps` | `service` | [`platform-ops`](../packages/boot/platform-ops) | - | - | - | macOS and Linux release preflight and channel policy with Windows Beta excluded, codesign and AppImage integrity verification, crash/performance budgets and hash-chained audit. |
 | `ctx.comm` | `core` | [`comm`](../packages/comm/comm) | - | - | - | Shared communication service discovered from the comm package; consumers mount its transports and connectors. |
 
 Maintenance mode: hybrid: services are discovered from Cordis declarations; interface/implementation/consumer roles are classified in `scripts/gen-doc-graphs.ts` with a completeness guard.

@@ -3966,7 +3966,7 @@
     "46f88dc622041a1b0e12e06730dce43d5fe21b8abcacba156c7bc5254bdc0fee": 1,
     "de3896b6e82bfed9e2d12d1fa8b2680c6d3821c2ab0cc944ead1abcdaf1fa9aa": 1
   },
-  "packages/experimental/tool-session-query/src/index.ts": {
+  "packages/session-query/tool-session-query/src/index.ts": {
     "6c6585bf5f61eb430ef26f0cfcffa35972d2e6554ba61e5593136c113a75e3b1": 1,
     "caab3d4c699c57b70c70544b0a84d2adc3f44f7ae77a8d269858c76c15ee9ba7": 1
   },

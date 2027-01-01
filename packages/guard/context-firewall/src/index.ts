@@ -18,7 +18,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type ContentBlock, type MessageSource } from '@deepseek-ai/dsh-llm'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEventMap } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { AuditLedger, canonicalJson, isRecord, sha256Hex } from '@deepseek-ai/dsh-agentos-core'
 import { classifyDeterministic, normalizeAction } from '@deepseek-ai/dsh-agentos-policy'
@@ -157,7 +157,11 @@ export function scanUntrustedContent(text: string): RiskHit[] {
   return hits
 }
 
-/** Map a message source to a trust label. */
+/**
+ * Map a message source to a trust label.
+ * @param source - Source text.
+ * @returns The resulting value.
+ */
 export function trustOfSource(source: MessageSource): ContextTrust {
   const kind: string = source.kind
   if (kind === 'user') return 'user'
@@ -171,7 +175,11 @@ export function trustOfSource(source: MessageSource): ContextTrust {
   return 'tool'
 }
 
-/** Map a tool name to the trust label of its output. */
+/**
+ * Map a tool name to the trust label of its output.
+ * @param toolName - Tool name.
+ * @returns The resulting value.
+ */
 export function trustOfTool(toolName: string): ContextTrust {
   const name = toolName.toLowerCase()
   if (/^mcp|(^|[_-])mcp([_-]|$)|__/u.test(name)) return 'mcp'
@@ -181,7 +189,12 @@ export function trustOfTool(toolName: string): ContextTrust {
   return 'tool'
 }
 
-/** Determine whether a tool call attempts privilege escalation forbidden for untrusted content. */
+/**
+ * Determine whether a tool call attempts privilege escalation forbidden for untrusted content.
+ * @param toolName - Tool name.
+ * @param params - Tool input parameters.
+ * @returns The matching entries.
+ */
 export function detectPrivilegeEscalation(toolName: string, params: Record<string, unknown>): string[] {
   const reasons: string[] = []
   const name = toolName.toLowerCase()
@@ -250,11 +263,11 @@ export function apply(ctx: Context, config: Config = {}): void {
     if (agent !== undefined) agentTainted.set(agent, false)
   }
 
-  const appendEvent = (session: Session | undefined, type: 'context/trust' | 'context/firewall', data: unknown): void => {
+  const appendEvent = <K extends 'context/trust' | 'context/firewall'>(session: Session | undefined, type: K, data: SessionEventMap[K]): void => {
     if (session === undefined) return
     try {
-      ;(session as unknown as { append: (type: string, data: unknown) => void }).append(type, data)
-    } catch {
+      session.append(type, data)
+    } catch (_sessionEventLogFailed) {
       // Session event logging must not break the safety path.
     }
   }
@@ -262,7 +275,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   const recordAudit = (action: string, payload: Record<string, unknown>): void => {
     try {
       ledger.append(action, payload, 'context-firewall')
-    } catch {
+    } catch (_auditLedgerFailed) {
       // Audit persistence errors must not silently allow a blocked action; the action itself is still denied.
     }
   }

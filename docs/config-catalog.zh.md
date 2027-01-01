@@ -493,6 +493,9 @@ export interface AppCastClientConfig {
 - `source`: [`packages/interaction/approval-hub/src/index.ts`](../packages/interaction/approval-hub/src/index.ts)
 
 ```ts config-catalog
+/**
+ * Configuration for the unified approval hub.
+ */
 export interface ApprovalHubConfig {
   /** Directory for durable approval records and audit log; defaults under `.scaffold/approval-hub`. */
   dataDir?: string
@@ -1854,6 +1857,9 @@ export interface Config {
 - `source`: [`packages/execution/execution-broker/src/index.ts`](../packages/execution/execution-broker/src/index.ts)
 
 ```ts config-catalog
+/**
+ * Configuration for the execution broker service.
+ */
 export interface ExecutionBrokerConfig {
   /** Directory for local snapshots and broker audit logs; defaults under `.scaffold/execution-broker`. */
   dataDir?: string
@@ -3110,6 +3116,9 @@ export interface ImConfig {
 - `source`: [`packages/im/im-gateway/src/index.ts`](../packages/im/im-gateway/src/index.ts)
 
 ```ts config-catalog
+/**
+ * Configuration for the IM gateway service.
+ */
 export interface ImGatewayConfig {
   /** Master switch; when false no renderer/policy/outbox flushing is active (default true). */
   enabled?: boolean
@@ -4014,6 +4023,9 @@ export interface Config {
 - `source`: [`packages/llm/model-router/src/index.ts`](../packages/llm/model-router/src/index.ts)
 
 ```ts config-catalog
+/**
+ * Configuration for the model router service.
+ */
 export interface ModelRouterConfig {
   /** Directory for decision and cost ledger JSONL files; defaults under `.scaffold/model-router`. */
   dataDir?: string
@@ -4029,6 +4041,9 @@ export interface ModelRouterConfig {
   fallbackCodes?: string[]
 }
 
+/**
+ * Routable model candidate with capability, cost, and latency limits.
+ */
 export interface ModelCandidate extends RouteRef {
   /** Advertised capabilities, e.g. `vision`, `tools`, `reasoning`, `long-context`. */
   capabilities: string[]
@@ -4044,6 +4059,9 @@ export interface ModelCandidate extends RouteRef {
   tags?: readonly string[]
 }
 
+/**
+ * Provider and model identifiers naming one route.
+ */
 export interface RouteRef {
   /** Provider adapter identifier, e.g. `deepseek`. */
   readonly provider: string
@@ -4181,6 +4199,9 @@ export interface Config {
 - `source`: [`packages/feedback/outcome-eval/src/index.ts`](../packages/feedback/outcome-eval/src/index.ts)
 
 ```ts config-catalog
+/**
+ * Configuration for the outcome evaluation service.
+ */
 export interface OutcomeEvalConfig {
   /** Directory for the durable outcome dataset and evaluation state; defaults under `.scaffold/outcome-eval`. */
   dataDir?: string
@@ -4765,6 +4786,9 @@ export interface Config {
   runTickIntervalMs?: number
 }
 
+/**
+ * How runs missed while the host was down are handled.
+ */
 export type MissedRunPolicy = 'run-once' | 'run-all' | 'skip'
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-schedule -->
@@ -5357,6 +5381,9 @@ export interface Config {
 - `source`: [`packages/skill/skill-learning/src/index.ts`](../packages/skill/skill-learning/src/index.ts)
 
 ```ts config-catalog
+/**
+ * Configuration for the skill learning service.
+ */
 export interface SkillLearningConfig {
   /** State and candidate storage; defaults under `.scaffold/skill-learning`. */
   dataDir?: string
@@ -6574,7 +6601,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-tool-session-query`
 
 - `inject`: `tools` · `systemPrompt` · `sessionQuery` · `agents`
-- `source`: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+- `source`: [`packages/session-query/tool-session-query/src/index.ts`](../packages/session-query/tool-session-query/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned search count and timeout bounds. */
@@ -7381,8 +7408,10 @@ export interface Config {
 | `@deepseek-ai/dsh-client-test-runtime` | — | [`packages/test-support/client-runtime/src/index.ts`](../packages/test-support/client-runtime/src/index.ts) |
 | `@deepseek-ai/dsh-client-web` | — | [`packages/client/web/src/index.ts`](../packages/client/web/src/index.ts) |
 | `@deepseek-ai/dsh-cmdline` | — | [`packages/boot/cmdline/src/index.ts`](../packages/boot/cmdline/src/index.ts) |
+| `@deepseek-ai/dsh-control-plane` | — | [`packages/guard/control-plane/src/index.ts`](../packages/guard/control-plane/src/index.ts) |
 | `@deepseek-ai/dsh-deque` | — | [`packages/util/deque/src/index.ts`](../packages/util/deque/src/index.ts) |
 | `@deepseek-ai/dsh-error` | — | [`packages/util/error/src/index.ts`](../packages/util/error/src/index.ts) |
+| `@deepseek-ai/dsh-eval-governance` | — | [`packages/feedback/eval-governance/src/index.ts`](../packages/feedback/eval-governance/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-badge-skill-bundle` | — | [`packages/experimental/badge-skill-bundle/src/index.ts`](../packages/experimental/badge-skill-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-browser-use-runtime` | — | [`packages/experimental/browser-use-runtime/src/index.ts`](../packages/experimental/browser-use-runtime/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-cot-translation-bundle` | — | [`packages/experimental/cot-translation-bundle/src/index.ts`](../packages/experimental/cot-translation-bundle/src/index.ts) |
@@ -7397,6 +7426,7 @@ export interface Config {
 | `@deepseek-ai/dsh-experimental-voice-input-bundle` | — | [`packages/experimental/voice-input-bundle/src/index.ts`](../packages/experimental/voice-input-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-webworker-packer` | — | [`packages/experimental/webworker-packer/src/index.ts`](../packages/experimental/webworker-packer/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-webworker-runtime` | — | [`packages/experimental/webworker-runtime/src/index.ts`](../packages/experimental/webworker-runtime/src/index.ts) |
+| `@deepseek-ai/dsh-extension-trust` | — | [`packages/extensions/extension-trust/src/index.ts`](../packages/extensions/extension-trust/src/index.ts) |
 | `@deepseek-ai/dsh-fs-exec-host` | — | [`packages/fs/fs-exec-host/src/index.ts`](../packages/fs/fs-exec-host/src/index.ts) |
 | `@deepseek-ai/dsh-fs-patch` | — | [`packages/fs/fs-patch/src/index.ts`](../packages/fs/fs-patch/src/index.ts) |
 | `@deepseek-ai/dsh-home-paths` | — | [`packages/util/home-paths/src/index.ts`](../packages/util/home-paths/src/index.ts) |
@@ -7405,16 +7435,19 @@ export interface Config {
 | `@deepseek-ai/dsh-http-proxy` | — | [`packages/util/http-proxy/src/index.ts`](../packages/util/http-proxy/src/index.ts) |
 | `@deepseek-ai/dsh-im-bundle` | — | [`packages/experimental/im-bundle/src/index.ts`](../packages/experimental/im-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-im-gateway-bundle` | — | [`packages/im/im-bundle/src/index.ts`](../packages/im/im-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-integration-seams` | — | [`packages/extensions/integration-seams/src/index.ts`](../packages/extensions/integration-seams/src/index.ts) |
 | `@deepseek-ai/dsh-launch-environment` | — | [`packages/util/launch-environment/src/index.ts`](../packages/util/launch-environment/src/index.ts) |
 | `@deepseek-ai/dsh-lazy-require` | — | [`packages/util/lazy-require/src/index.ts`](../packages/util/lazy-require/src/index.ts) |
 | `@deepseek-ai/dsh-llm-deepseek` | — | [`packages/llm/llm-deepseek/src/index.ts`](../packages/llm/llm-deepseek/src/index.ts) |
 | `@deepseek-ai/dsh-llm-mock-server` | — | [`packages/test-support/llm-mock-server/src/index.ts`](../packages/test-support/llm-mock-server/src/index.ts) |
 | `@deepseek-ai/dsh-loader-smoke` | — | [`packages/test-support/loader-smoke/src/index.ts`](../packages/test-support/loader-smoke/src/index.ts) |
+| `@deepseek-ai/dsh-memory-provider` | — | [`packages/agentos/memory-provider/src/index.ts`](../packages/agentos/memory-provider/src/index.ts) |
 | `@deepseek-ai/dsh-native-command` | — | [`packages/util/native-command/src/index.ts`](../packages/util/native-command/src/index.ts) |
 | `@deepseek-ai/dsh-office-frame-forwarding-bundle` | — | [`packages/experimental/office-frame-forwarding-bundle/src/index.ts`](../packages/experimental/office-frame-forwarding-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-official-bundles` | — | [`packages/util/official-bundles/src/index.ts`](../packages/util/official-bundles/src/index.ts) |
 | `@deepseek-ai/dsh-output-retention` | — | [`packages/util/output-retention/src/index.ts`](../packages/util/output-retention/src/index.ts) |
 | `@deepseek-ai/dsh-package-manifest` | — | [`packages/util/package-manifest/src/index.ts`](../packages/util/package-manifest/src/index.ts) |
+| `@deepseek-ai/dsh-platform-ops` | — | [`packages/boot/platform-ops/src/index.ts`](../packages/boot/platform-ops/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-detail` | — | [`packages/util/plugin-detail/src/index.ts`](../packages/util/plugin-detail/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-market-index` | — | [`packages/util/plugin-market-index/src/index.ts`](../packages/util/plugin-market-index/src/index.ts) |
 | `@deepseek-ai/dsh-read-aloud-bundle` | — | [`packages/experimental/read-aloud-bundle/src/index.ts`](../packages/experimental/read-aloud-bundle/src/index.ts) |

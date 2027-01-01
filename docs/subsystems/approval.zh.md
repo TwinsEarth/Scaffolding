@@ -143,9 +143,133 @@ Types: [Agent](core.zh.md) · [Session](session.zh.md)
 
 Source: [`packages/interaction/user-approval/src/index.ts`](../../packages/interaction/user-approval/src/index.ts)
 
+<a id="ctxapprovalhub--approvalhubservice"></a>
+
+### `ctx.approvalHub` — `ApprovalHubService`
+
+ApprovalHubService service (see package README for the full contract).
+
+```ts cordis-catalog
+/**
+ * Register one presentation channel. Each channel receives every new pending request once.
+ * @param channel - channel id and present callback.
+ * @returns disposer that unregisters the channel.
+ */
+registerChannel(channel: ApprovalHubChannel): () => void
+
+/**
+ * Number of registered presentation channels (used by tests and diagnostics).
+ * @returns The method result.
+ */
+channelCount(): number
+
+/**
+ * Compute the canonical argument hash for a tool call from the session event log (or call identity fallback).
+ * @param agent - agent parameter.
+ * @param toolName - toolName parameter.
+ * @param callId - callId parameter.
+ * @returns The method result.
+ */
+paramsHashFor( agent: { readonly session?: { readonly id?: unknown; readonly readEvents?: () => Promise<readonly unknown[]> } } | undefined, toolName: string, callId?: string, ): Promise<string>
+
+/**
+ * Create or join one durable pending approval. Re-submitting the same dedupe key returns the same pending promise.
+ * @param input - request identity and binding fields.
+ * @returns decision outcome; expiry settles as rejected.
+ */
+request(input: { readonly requestId?: string readonly dedupeKey?: string readonly agent?: { readonly id?: string; readonly session?: { readonly id?: unknown } } readonly sessionId?: string readonly toolName: string readonly callId?: string readonly reason?: string readonly paramsHash?: string readonly params?: unknown readonly ttlMs?: number readonly signal?: AbortSignal readonly createdAtMs?: number }): Promise<ApprovalHubOutcome>
+
+/**
+ * Record a decision from any channel. Only the first decision settles the pending request.
+ * @param id - approval request id or dedupe key.
+ * @param outcome - allowed-once, rejected, or cancelled.
+ * @param actor - channel id and optional user identity.
+ * @returns whether this decision settled the request.
+ */
+decide(id: string, outcome: ApprovalHubOutcome, actor: { readonly channel?: string; readonly userId?: string } = {}): boolean
+
+/**
+ * Consume a one-shot grant only when session, tool, argument hash, and expiry all match exactly.
+ * @param binding - caller identity and action parameters.
+ * @returns true only for the first valid matching consumption; default deny.
+ */
+consumeGrant(binding: { readonly sessionId: string readonly toolName: string readonly paramsHash?: string readonly params?: unknown readonly nowMs?: number }): boolean
+
+/**
+ * Inspect whether a matching grant is still valid without consuming it.
+ * @param binding - binding parameter.
+ * @returns The method result.
+ */
+hasValidGrant( binding: { readonly sessionId: string readonly toolName: string readonly paramsHash?: string readonly params?: unknown readonly nowMs?: number }, ): boolean
+
+/**
+ * All known records (pending and settled), newest last.
+ * @returns The method result.
+ */
+list(): readonly ApprovalHubRecord[]
+
+/**
+ * Current pending records.
+ * @returns The method result.
+ */
+pendingRecords(): readonly ApprovalHubRecord[]
+
+/**
+ * All one-shot grants.
+ * @returns The method result.
+ */
+listGrants(): readonly ApprovalHubGrant[]
+
+/**
+ * Ordered audit log for replay.
+ * @returns The method result.
+ */
+auditLog(): readonly ApprovalHubAuditEntry[]
+
+/**
+ * Replay audit entries into the terminal status of each request.
+ * @returns The method result.
+ */
+replayAudit(): Readonly<Record<string, { status: ApprovalHubStatus; outcome?: ApprovalHubOutcome; decidedAt?: string }>>
+```
+
+Source: [`packages/interaction/approval-hub/src/index.ts`](../../packages/interaction/approval-hub/src/index.ts)
+
 <a id="approval-events"></a>
 
 ### `approval/*` events
+
+<a id="approvalhubdecided--emit"></a>
+
+#### `approval/hub/decided` — emit
+
+Broadcast when a pending request settles, whichever channel decided it. @mode emit
+
+```ts cordis-catalog
+/** Broadcast when a pending request settles, whichever channel decided it. @mode emit
+ * @param record - The settled approval record.
+ * @param outcome - Final outcome of the request.
+ * @param by - Channel or actor that decided the request.
+ */
+'approval/hub/decided'(record: ApprovalHubRecord, outcome: ApprovalHubOutcome, by: string): void
+```
+
+Source: [`packages/interaction/approval-hub/src/index.ts`](../../packages/interaction/approval-hub/src/index.ts)
+
+<a id="approvalhubrequested--emit"></a>
+
+#### `approval/hub/requested` — emit
+
+Broadcast exactly once to every channel when a new approval pending record is created. @mode emit
+
+```ts cordis-catalog
+/** Broadcast exactly once to every channel when a new approval pending record is created. @mode emit
+ * @param record - The newly created pending approval record.
+ */
+'approval/hub/requested'(record: ApprovalHubRecord): void
+```
+
+Source: [`packages/interaction/approval-hub/src/index.ts`](../../packages/interaction/approval-hub/src/index.ts)
 
 <a id="approvalrequest--waterfall"></a>
 
