@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
 /scaffolding-twinsearth-harness:
-  en: 2251edf51ae555aa
-  zh: cf8367f18844e45a
+  en: ddb9dfd70c81ade7
+  zh: a4b0cc365e73e530
 /scaffolding-twinsearth-harness/upstream-deepseek-harness:
   en: 2921b92b634db8d6
   zh: 092cd6361798c7cc
