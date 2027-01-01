@@ -255,9 +255,33 @@ export function apply(ctx: Context, config: Config = {}): void {
     })
     : undefined
 
-  const appendEvent = <K extends keyof SessionEventMap>(session: Session, type: K, data: SessionEventMap[K]): void => {
+  function appendEvent(session: Session, type: 'runtime/ledger', data: SessionEventMap['runtime/ledger']): void
+  function appendEvent(session: Session, type: 'runtime/budget-warning', data: SessionEventMap['runtime/budget-warning']): void
+  function appendEvent(session: Session, type: 'runtime/budget-exceeded', data: SessionEventMap['runtime/budget-exceeded']): void
+  function appendEvent(session: Session, type: 'runtime/turn-summary', data: SessionEventMap['runtime/turn-summary']): void
+  function appendEvent(
+    session: Session,
+    type: 'runtime/ledger' | 'runtime/budget-warning' | 'runtime/budget-exceeded' | 'runtime/turn-summary',
+    data: SessionEventMap['runtime/ledger']
+      | SessionEventMap['runtime/budget-warning']
+      | SessionEventMap['runtime/budget-exceeded']
+      | SessionEventMap['runtime/turn-summary'],
+  ): void {
     try {
-      session.append(type, data)
+      switch (type) {
+        case 'runtime/ledger':
+          session.append(type, data as SessionEventMap['runtime/ledger'])
+          break
+        case 'runtime/budget-warning':
+          session.append(type, data as SessionEventMap['runtime/budget-warning'])
+          break
+        case 'runtime/budget-exceeded':
+          session.append(type, data as SessionEventMap['runtime/budget-exceeded'])
+          break
+        case 'runtime/turn-summary':
+          session.append(type, data as SessionEventMap['runtime/turn-summary'])
+          break
+      }
     } catch (_accountingLogFailed) {
       // Accounting/log persistence must not break the turn itself.
     }

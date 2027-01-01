@@ -342,6 +342,8 @@ function restoreRunRecord(value: unknown): ScheduleRunRecord | undefined {
     attempts,
     maxAttempts,
     createdAt,
+    compensated,
+    missedCount,
     ...(optionalFields['startedAt'] === undefined ? {} : { startedAt: optionalFields['startedAt'] }),
     ...(optionalFields['finishedAt'] === undefined ? {} : { finishedAt: optionalFields['finishedAt'] }),
     ...(optionalFields['nextAttemptAt'] === undefined ? {} : { nextAttemptAt: optionalFields['nextAttemptAt'] }),

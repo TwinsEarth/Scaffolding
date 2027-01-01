@@ -263,10 +263,20 @@ export function apply(ctx: Context, config: Config = {}): void {
     if (agent !== undefined) agentTainted.set(agent, false)
   }
 
-  const appendEvent = <K extends 'context/trust' | 'context/firewall'>(session: Session | undefined, type: K, data: SessionEventMap[K]): void => {
+  function appendEvent(session: Session | undefined, type: 'context/trust', data: SessionEventMap['context/trust']): void
+  function appendEvent(session: Session | undefined, type: 'context/firewall', data: SessionEventMap['context/firewall']): void
+  function appendEvent(
+    session: Session | undefined,
+    type: 'context/trust' | 'context/firewall',
+    data: SessionEventMap['context/trust'] | SessionEventMap['context/firewall'],
+  ): void {
     if (session === undefined) return
     try {
-      session.append(type, data)
+      if (type === 'context/trust') {
+        session.append(type, data as SessionEventMap['context/trust'])
+      } else {
+        session.append(type, data as SessionEventMap['context/firewall'])
+      }
     } catch (_sessionEventLogFailed) {
       // Session event logging must not break the safety path.
     }

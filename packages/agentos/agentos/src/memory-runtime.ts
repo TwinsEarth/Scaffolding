@@ -289,8 +289,10 @@ export class MemoryRuntimeBridge {
         if (text !== '') captured.assistantText = text
         return
       }
-      if (isRecord(event) && event.type === 'compaction/summary') {
-        this.captureCompactionSummary(session, event.data)
+      const eventType: string = event.type
+      if (eventType === 'compaction/summary') {
+        const data: unknown = 'data' in event ? event.data : undefined
+        this.captureCompactionSummary(session, data)
         return
       }
       if (event.type === 'turn/end') {

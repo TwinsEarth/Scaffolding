@@ -305,12 +305,8 @@ export class OutcomeEvalService extends Service {
     mkdirSync(this.dataDir, { recursive: true })
     this.state = this.load()
     ctx.on('session/event', (session, event) => { this.handleSessionEvent(session, event) }, { global: true })
-    ctx.effect(() => {
-      ctx.events.on('model-router/decision', (decision: unknown) => { this.handleRouteDecision(decision) })
-    })
-    ctx.effect(() => {
-      ctx.events.on('model-router/cost', (entry: unknown) => { this.handleRouteCost(entry) })
-    })
+    ctx.on('model-router/decision', (decision: unknown) => { this.handleRouteDecision(decision) })
+    ctx.on('model-router/cost', (entry: unknown) => { this.handleRouteCost(entry) })
   }
 
   private stateFile(): string { return join(this.dataDir, 'state.json') }
