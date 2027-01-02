@@ -43,6 +43,9 @@ export async function smokeDesktopRuntime(
   const hostEnvironment = {
     ...Object.fromEntries(Object.entries(environment).filter(([name]) => !/^(?:npm|pnpm|corepack)_/iu.test(name))),
     DSH_HOME: home, HOME: home, USERPROFILE: home,
+    // Staged plugin mounting defers third-party profile plugins (30s); this smoke
+    // asserts its temporary test plugin routes are mounted as soon as the host is ready.
+    DSH_STAGED_MOUNT: '0',
     XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home, XDG_STATE_HOME: home,
     APPDATA: home, LOCALAPPDATA: home,
     npm_config_userconfig: join(home, 'npmrc'), npm_config_globalconfig: join(home, 'npmrc'),
